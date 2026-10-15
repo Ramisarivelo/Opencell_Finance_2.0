@@ -83,7 +83,7 @@ function DateCell({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`Choisir la date dans le calendrier, ${label}`}
+          aria-label={`Calendrier : ${label}`}
           className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
           onClick={() => picker.current?.showPicker?.()}
         >
@@ -153,7 +153,12 @@ export function OverdueTable({
             <TableHead>Échéance</TableHead>
             <TableHead className="text-right">Retard</TableHead>
             <TableHead className="text-right">Solde restant</TableHead>
-            <TableHead className="text-right">Paiement attendu</TableHead>
+            <TableHead className="text-right">
+              Paiement attendu
+              <span className="block text-[11px] font-normal text-muted-foreground">
+                proposé : échéance + 60 j
+              </span>
+            </TableHead>
             <TableHead>Statut</TableHead>
             <TableHead className="w-10 pr-4">
               <span className="sr-only">Historique</span>
@@ -213,11 +218,6 @@ export function OverdueTable({
                     visual={visual}
                     onCommit={(date) => onDate(row, date)}
                   />
-                  {row.treatment === "À traiter" && !draft && (
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                      suggérée : échéance + 60 j
-                    </span>
-                  )}
                   {draft && (
                     <span className="mt-0.5 block text-[11px] text-brand-text">modifiée, à valider</span>
                   )}

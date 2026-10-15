@@ -436,11 +436,13 @@ export function OverdueWorkspace() {
           tone="brand"
           value={state ? String(counts["À traiter"]) : "…"}
           context={
-            state
-              ? summary.todo[0]
-                ? money(summary.todo[0].amount, summary.todo[0].currency)
-                : "Rien à traiter"
-              : undefined
+            state ? (
+              summary.todo[0] ? (
+                <span className="figure">{money(summary.todo[0].amount, summary.todo[0].currency)}</span>
+              ) : (
+                "Rien à traiter"
+              )
+            ) : undefined
           }
         />
         <KpiCard

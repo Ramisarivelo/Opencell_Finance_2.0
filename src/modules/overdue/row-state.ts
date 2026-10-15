@@ -22,7 +22,7 @@ export function monthRelation(date: IsoDate, today: IsoDate): MonthRelation {
 }
 
 export const ALERT_MESSAGE =
-  "Date attendue antérieure au mois en cours : un paiement attendu dans le passé ne se réalisera pas, corrigez la date.";
+  "Date attendue antérieure au mois en cours : corrigez-la pour refléter l’encaissement réellement espéré.";
 
 /** Écart en mois entre le mois de `date` et celui de `today` (positif si `date` est avant). */
 export function monthsBefore(date: IsoDate, today: IsoDate): number {
