@@ -11,6 +11,7 @@ import {
   scenarioFor,
 } from "@/modules/billing/engine/scenarios";
 import type { ContentLine, ContentPs, ContentScenario, MrrContent } from "./engine/model";
+import { type FileBlockAmount, type FileRole, type ReconciliationReport, reconcileMovements } from "./engine/reconcile";
 import { normalizeFrequency, vatString } from "./engine/schema";
 
 /**
@@ -36,6 +37,11 @@ export type ImportedMrr = {
   scenarios: { code: string; label: string; lines: number }[];
   psRows: number;
   warnings: string[];
+  /**
+   * Rapprochement des blocs de mouvements du classeur avec les mouvements dérivés par la règle DAX
+   * (code projet × scénario). La règle DAX fait autorité ; le classeur n'est qu'informatif.
+   */
+  reconciliation: ReconciliationReport;
 };
 
 const KNOWN_CODES = new Set(["BC", "MC", "WC"]);
@@ -116,9 +122,25 @@ export async function parseMrrWorkbook(
   const lines = new Map<string, ContentLine>();
   const ps = new Map<string, ContentPs>();
   const months: string[] = [];
+  const blockTotals = new Map<string, FileBlockAmount>();
+  const FILE_ROLES = new Set<string>(["Opening", "New", "Upsell", "Downsell", "Churn", "Closing"]);
   for (const row of source.records) {
     const month = row.period.slice(0, 7);
     months.push(month);
+    if (FILE_ROLES.has(row.sourceBlock) && row.projectCode) {
+      const sk = scenarioCodes.get(row.scenario) ?? row.scenario;
+      const key = [sk, row.projectCode, month, row.sourceBlock].join("");
+      const total = blockTotals.get(key);
+      if (total) total.amount = new D(total.amount).plus(row.amount).toFixed(2);
+      else
+        blockTotals.set(key, {
+          scenarioKey: sk,
+          projectCode: row.projectCode,
+          month,
+          role: row.sourceBlock as FileRole,
+          amount: new D(row.amount).toFixed(2),
+        });
+    }
     const scenarioKey = scenarioCodes.get(row.scenario) ?? row.scenario;
     if (row.sourceBlock === "Professional Services") {
       const amount = new D(row.amount);
@@ -206,6 +228,7 @@ export async function parseMrrWorkbook(
     scenarios: perScenario,
     psRows: content.ps.length,
     warnings,
+    reconciliation: reconcileMovements(content, [...blockTotals.values()]),
   };
 }
 
