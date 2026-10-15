@@ -13,7 +13,9 @@ import {
   mrrValue,
   mrrVersion,
 } from "@/lib/db/schema";
+import { versionToContent } from "../engine/content";
 import { type ControlResult, checkVersion } from "../engine/controls";
+import type { EditMeta } from "../engine/edit";
 import {
   isActualMonth,
   isTempId,
@@ -26,7 +28,7 @@ import {
   type VersionMeta,
   type VersionStatus,
 } from "../engine/model";
-import { isFrequency, vatString } from "../engine/schema";
+import { isFrequency, type MovementType, vatString } from "../engine/schema";
 
 /**
  * Persistance du module MRR (Neon / PGlite) : versions, contenu, journal.
@@ -58,6 +60,18 @@ export type MrrSummary = {
   versions: VersionMeta[];
 };
 
+/** Ligne de la liste des versions : méta, clôture effective et indicateurs clés. */
+export type VersionListItem = VersionMeta & {
+  closingMonth: IsoMonth;
+  horizon: { start: IsoMonth; end: IsoMonth };
+  scenarioCount: number;
+  lineCount: number;
+  /** MRR au mois de clôture et à la fin de l'exercice de clôture (premier scénario), en chaîne décimale. */
+  closingMrr: string;
+  yearEndMrr: string;
+  yearEndMonth: IsoMonth;
+};
+
 export type ChangeEntry = {
   id: string;
   at: string;
@@ -85,6 +99,7 @@ function toMeta(row: typeof mrrVersion.$inferSelect): VersionMeta {
     parentVersionId: row.parentVersionId,
     origin: row.origin,
     note: row.note,
+    label: row.label,
     actualsSource: row.actualsSource as VersionMeta["actualsSource"],
     actualsSyncedAt: iso(row.actualsSyncedAt),
     createdAt: row.createdAt.toISOString(),
@@ -129,7 +144,7 @@ export async function getVersionMeta(db: Executor, versionId: string) {
   const [owner] = await db.select().from(mrr).where(eq(mrr.id, row.mrrId));
   return {
     meta: toMeta(row),
-    closingMonth: owner.closingMonth,
+    closingMonth: row.closingMonth ?? owner.closingMonth,
     horizon: { start: row.horizonStart, end: row.horizonEnd },
   };
 }
@@ -169,7 +184,9 @@ export async function loadVersion(db: Executor, versionId: string): Promise<Vers
     scenarioId: row.scenarioId,
     client: row.client,
     projectCode: row.projectCode,
+    projectName: row.projectName,
     product: row.product,
+    startDate: row.startDate,
     frequency: isFrequency(row.frequency) ? row.frequency : "Monthly",
     vatPercent: vat(row.vatPercent),
     origin: row.origin as MrrLine["origin"],
@@ -182,6 +199,7 @@ export async function loadVersion(db: Executor, versionId: string): Promise<Vers
       scenarioId: row.scenarioId,
       client: row.client,
       projectCode: row.projectCode,
+      projectName: row.projectName,
       product: row.product,
       month: row.month,
       amount: amountString(row.amount),
@@ -194,35 +212,6 @@ export async function loadVersion(db: Executor, versionId: string): Promise<Vers
       a.month === b.month ? a.client.localeCompare(b.client, "fr") : a.month < b.month ? -1 : 1,
     );
   return { version: head.meta, closingMonth: head.closingMonth, horizon: head.horizon, scenarios, lines, ps };
-}
-
-export function versionToContent(data: VersionData): MrrContent {
-  return {
-    horizon: data.horizon,
-    scenarios: data.scenarios.map((s) => ({ key: s.id, code: s.code, label: s.label })),
-    lines: data.lines.map((line) => ({
-      scenarioKey: line.scenarioId,
-      client: line.client,
-      projectCode: line.projectCode,
-      product: line.product,
-      frequency: line.frequency,
-      vatPercent: line.vatPercent,
-      origin: line.origin,
-      values: line.values,
-    })),
-    ps: data.ps.map((row) => ({
-      scenarioKey: row.scenarioId,
-      client: row.client,
-      projectCode: row.projectCode,
-      product: row.product,
-      month: row.month,
-      amount: row.amount,
-      vatPercent: row.vatPercent,
-      source: row.source,
-      sourceSheet: row.sourceSheet,
-      sourceCell: row.sourceCell,
-    })),
-  };
 }
 
 export async function listChanges(db: Executor, mrrId: string, limit = 300): Promise<ChangeEntry[]> {
@@ -277,7 +266,9 @@ async function insertContent(tx: Executor, versionId: string, content: MrrConten
             scenarioId,
             client: line.client,
             projectCode: line.projectCode,
+            projectName: line.projectName?.trim() || null,
             product: line.product,
+            startDate: line.startDate || null,
             frequency: line.frequency,
             vatPercent: line.vatPercent,
             origin: line.origin,
@@ -310,6 +301,7 @@ async function insertContent(tx: Executor, versionId: string, content: MrrConten
       scenarioId,
       client: row.client,
       projectCode: row.projectCode,
+      projectName: row.projectName?.trim() || null,
       product: row.product,
       month: row.month,
       amount: new D(row.amount).toFixed(2),
@@ -358,20 +350,22 @@ async function nextNumber(tx: Executor, mrrId: string): Promise<number> {
   return (row?.value ?? 0) + 1;
 }
 
-async function existingDraft(tx: Executor, mrrId: string) {
-  const [row] = await tx
-    .select()
-    .from(mrrVersion)
-    .where(and(eq(mrrVersion.mrrId, mrrId), eq(mrrVersion.status, "DRAFT")));
-  return row ?? null;
-}
-
+/** Dernière famille créée pour ce mois de clôture (ses versions v1, v2… s'y ajoutent). */
 export async function findMrrByClosing(db: Executor, closingMonth: IsoMonth) {
-  const [row] = await db.select().from(mrr).where(eq(mrr.closingMonth, closingMonth));
+  const [row] = await db
+    .select()
+    .from(mrr)
+    .where(eq(mrr.closingMonth, closingMonth))
+    .orderBy(desc(mrr.createdAt))
+    .limit(1);
   return row ?? null;
 }
 
-/** Crée un MRR (mois de clôture) et sa première version brouillon. */
+/**
+ * Crée une version brouillon pour un mois de clôture. Si une famille existe déjà pour
+ * ce mois, la version s'y ajoute (v2, v3…) : plus d'erreur d'unicité, plusieurs
+ * brouillons peuvent coexister. Sinon la famille est créée (v1).
+ */
 export async function createMrr(
   db: Db,
   input: {
@@ -381,25 +375,29 @@ export async function createMrr(
     actualsSource: VersionMeta["actualsSource"];
     actor: string;
     summary: string;
+    label?: string | null;
     detail?: unknown;
   },
-): Promise<{ mrrId: string; versionId: string }> {
+): Promise<{ mrrId: string; versionId: string; number: number }> {
   checkContent(input.content);
   if (!/^\d{4}-\d{2}$/.test(input.closingMonth)) throw new MrrError("Mois de clôture invalide.");
   return db.transaction(async (tx) => {
-    if (await findMrrByClosing(tx, input.closingMonth)) {
-      throw new MrrError("Un MRR existe déjà pour ce mois de clôture : importez dans ce MRR ou modifiez-le.");
+    let owner = await findMrrByClosing(tx, input.closingMonth);
+    if (!owner) {
+      [owner] = await tx
+        .insert(mrr)
+        .values({ closingMonth: input.closingMonth, createdBy: input.actor })
+        .returning();
     }
-    const [owner] = await tx
-      .insert(mrr)
-      .values({ closingMonth: input.closingMonth, createdBy: input.actor })
-      .returning();
+    const number = await nextNumber(tx, owner.id);
     const [version] = await tx
       .insert(mrrVersion)
       .values({
         mrrId: owner.id,
-        number: 1,
+        number,
         status: "DRAFT",
+        closingMonth: input.closingMonth,
+        label: input.label?.trim() || null,
         origin: input.origin,
         horizonStart: input.content.horizon.start,
         horizonEnd: input.content.horizon.end,
@@ -413,7 +411,7 @@ export async function createMrr(
     await journal(tx, {
       mrrId: owner.id,
       versionId: version.id,
-      versionNumber: 1,
+      versionNumber: number,
       actor: input.actor,
       kind: "mrr.create",
       summary: input.summary,
@@ -425,24 +423,26 @@ export async function createMrr(
       action: "create",
       entity: "mrr",
       entityId: owner.id,
-      after: { closingMonth: input.closingMonth, versionId: version.id, origin: input.origin },
+      after: { closingMonth: input.closingMonth, versionId: version.id, number, origin: input.origin },
     });
-    return { mrrId: owner.id, versionId: version.id };
+    return { mrrId: owner.id, versionId: version.id, number };
   });
 }
 
 /**
- * Remplace le contenu du brouillon d'un MRR (import, actualisation des mois
- * réels) ou crée ce brouillon s'il n'existe pas.
+ * Remplace le contenu d'un brouillon (import, actualisation des mois réels, changement
+ * de clôture) en conservant son numéro. Les identifiants de lignes sont régénérés.
  */
 export async function replaceDraftContent(
   db: Db,
   input: {
-    mrrId: string;
+    versionId: string;
     expectedRevision?: number | null;
     content: MrrContent;
     origin: string;
     actualsSource: VersionMeta["actualsSource"];
+    /** Nouvelle clôture du brouillon (inchangée si absente). */
+    closingMonth?: IsoMonth;
     actor: string;
     kind: string;
     summary: string;
@@ -451,85 +451,55 @@ export async function replaceDraftContent(
 ): Promise<{ versionId: string; revision: number; number: number }> {
   checkContent(input.content);
   return db.transaction(async (tx) => {
-    const draft = await existingDraft(tx, input.mrrId);
-    let versionId: string;
-    let number: number;
-    let revision: number;
-    if (draft) {
-      if (input.expectedRevision !== undefined && input.expectedRevision !== null) {
-        if (draft.revision !== input.expectedRevision) {
-          throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
-        }
-      }
-      await tx.delete(mrrScenario).where(eq(mrrScenario.versionId, draft.id));
-      const [updated] = await tx
-        .update(mrrVersion)
-        .set({
-          revision: draft.revision + 1,
-          origin: input.origin,
-          horizonStart: input.content.horizon.start,
-          horizonEnd: input.content.horizon.end,
-          actualsSource: input.actualsSource,
-          actualsSyncedAt: input.actualsSource === "fact_revenue" ? new Date() : draft.actualsSyncedAt,
-          updatedAt: new Date(),
-          updatedBy: input.actor,
-        })
-        .where(and(eq(mrrVersion.id, draft.id), eq(mrrVersion.revision, draft.revision)))
-        .returning();
-      if (!updated)
-        throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
-      versionId = draft.id;
-      number = draft.number;
-      revision = updated.revision;
-    } else {
-      const [parent] = await tx
-        .select()
-        .from(mrrVersion)
-        .where(and(eq(mrrVersion.mrrId, input.mrrId), eq(mrrVersion.status, "VALIDATED")))
-        .orderBy(desc(mrrVersion.number))
-        .limit(1);
-      number = await nextNumber(tx, input.mrrId);
-      const [created] = await tx
-        .insert(mrrVersion)
-        .values({
-          mrrId: input.mrrId,
-          number,
-          status: "DRAFT",
-          parentVersionId: parent?.id ?? null,
-          origin: input.origin,
-          horizonStart: input.content.horizon.start,
-          horizonEnd: input.content.horizon.end,
-          actualsSource: input.actualsSource,
-          actualsSyncedAt: input.actualsSource === "fact_revenue" ? new Date() : null,
-          createdBy: input.actor,
-          updatedBy: input.actor,
-        })
-        .returning();
-      versionId = created.id;
-      revision = created.revision;
+    const [draft] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
+    if (!draft) throw new MrrError("Version introuvable.", "NOT_FOUND");
+    if (draft.status !== "DRAFT") throw new MrrError("Une version validée ou archivée est figée.", "LOCKED");
+    if (
+      input.expectedRevision !== undefined &&
+      input.expectedRevision !== null &&
+      draft.revision !== input.expectedRevision
+    ) {
+      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
     }
-    await insertContent(tx, versionId, input.content);
+    await tx.delete(mrrScenario).where(eq(mrrScenario.versionId, draft.id));
+    const [updated] = await tx
+      .update(mrrVersion)
+      .set({
+        revision: draft.revision + 1,
+        origin: input.origin,
+        horizonStart: input.content.horizon.start,
+        horizonEnd: input.content.horizon.end,
+        actualsSource: input.actualsSource,
+        actualsSyncedAt: input.actualsSource === "fact_revenue" ? new Date() : draft.actualsSyncedAt,
+        ...(input.closingMonth ? { closingMonth: input.closingMonth } : {}),
+        updatedAt: new Date(),
+        updatedBy: input.actor,
+      })
+      .where(and(eq(mrrVersion.id, draft.id), eq(mrrVersion.revision, draft.revision)))
+      .returning();
+    if (!updated)
+      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
+    await insertContent(tx, draft.id, input.content);
     await journal(tx, {
-      mrrId: input.mrrId,
-      versionId,
-      versionNumber: number,
+      mrrId: draft.mrrId,
+      versionId: draft.id,
+      versionNumber: draft.number,
       actor: input.actor,
       kind: input.kind,
       summary: input.summary,
       detail: input.detail,
     });
-    return { versionId, revision, number };
+    return { versionId: draft.id, revision: updated.revision, number: draft.number };
   });
 }
 
-/** Copie une version validée en un nouveau brouillon ; renvoie les correspondances d'identifiants. */
-async function copyToDraft(tx: Tx, source: VersionData, actor: string) {
-  if (await existingDraft(tx, source.version.mrrId)) {
-    throw new MrrError(
-      "Un brouillon existe déjà pour ce MRR : ouvrez-le pour poursuivre les modifications.",
-      "LOCKED",
-    );
-  }
+/** Copie une version (quel que soit son statut) en un nouveau brouillon de la même famille. */
+async function copyToDraft(
+  tx: Tx,
+  source: VersionData,
+  actor: string,
+  options: { label?: string | null; summary?: string; kind?: string } = {},
+) {
   const number = await nextNumber(tx, source.version.mrrId);
   const [created] = await tx
     .insert(mrrVersion)
@@ -538,6 +508,8 @@ async function copyToDraft(tx: Tx, source: VersionData, actor: string) {
       number,
       status: "DRAFT",
       parentVersionId: source.version.id,
+      closingMonth: source.closingMonth,
+      label: options.label?.trim() || null,
       origin: "copy",
       horizonStart: source.horizon.start,
       horizonEnd: source.horizon.end,
@@ -555,10 +527,48 @@ async function copyToDraft(tx: Tx, source: VersionData, actor: string) {
     versionId: created.id,
     versionNumber: number,
     actor,
-    kind: "version.draft",
-    summary: `Brouillon v${number} créé depuis la version validée v${source.version.number}`,
+    kind: options.kind ?? "version.draft",
+    summary: options.summary ?? `Brouillon v${number} créé depuis la version v${source.version.number}`,
   });
   return { version: created, scenarioMap: ids.scenarios, lineMap, psMap };
+}
+
+/** « Nouvelle version à partir de vN » ou « Dupliquer » : nouveau brouillon vN+1 copié depuis une version. */
+export async function duplicateVersion(
+  db: Db,
+  input: { versionId: string; actor: string; label?: string | null },
+): Promise<{ versionId: string; number: number }> {
+  return db.transaction(async (tx) => {
+    const source = await loadVersion(tx, input.versionId);
+    if (!source) throw new MrrError("Version introuvable.", "NOT_FOUND");
+    const copy = await copyToDraft(tx, source, input.actor, { label: input.label });
+    return { versionId: copy.version.id, number: copy.version.number };
+  });
+}
+
+/** Libellé libre d'une version (brouillon ou validée ; ne change pas son contenu). */
+export async function renameVersion(
+  db: Db,
+  input: { versionId: string; label: string | null; actor: string },
+) {
+  return db.transaction(async (tx) => {
+    const [version] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
+    if (!version) throw new MrrError("Version introuvable.", "NOT_FOUND");
+    if (version.status === "ARCHIVED") throw new MrrError("Version archivée : lecture seule.", "LOCKED");
+    const label = input.label?.trim() || null;
+    await tx.update(mrrVersion).set({ label }).where(eq(mrrVersion.id, version.id));
+    await journal(tx, {
+      mrrId: version.mrrId,
+      versionId: version.id,
+      versionNumber: version.number,
+      actor: input.actor,
+      kind: "version.rename",
+      summary: label
+        ? `Version v${version.number} renommée « ${label} »`
+        : `Libellé de v${version.number} retiré`,
+      detail: { before: version.label, after: label },
+    });
+  });
 }
 
 function remapPatch(
@@ -627,6 +637,8 @@ export async function applyPatch(
     actor: string;
     kind: string;
     summary: string;
+    /** Métadonnées structurées (mouvement, identité, avant / après) pour l'historique. */
+    meta?: unknown;
   },
 ): Promise<PatchResult> {
   return db.transaction(async (tx) => {
@@ -729,7 +741,9 @@ export async function applyPatch(
           scenarioId,
           client: line.client.trim(),
           projectCode: line.projectCode.trim(),
+          projectName: line.projectName?.trim() || null,
           product: line.product.trim(),
+          startDate: line.startDate || null,
           frequency: line.frequency,
           vatPercent: vatString(line.vatPercent),
           origin: "manual",
@@ -757,6 +771,8 @@ export async function applyPatch(
           ...(update.client !== undefined ? { client: update.client.trim() } : {}),
           ...(update.projectCode !== undefined ? { projectCode: update.projectCode.trim() } : {}),
           ...(update.product !== undefined ? { product: update.product.trim() } : {}),
+          ...(update.projectName !== undefined ? { projectName: update.projectName?.trim() || null } : {}),
+          ...(update.startDate !== undefined ? { startDate: update.startDate || null } : {}),
           ...(update.frequency !== undefined ? { frequency: update.frequency } : {}),
           ...(update.vatPercent !== undefined ? { vatPercent: vatString(update.vatPercent) } : {}),
         })
@@ -819,6 +835,7 @@ export async function applyPatch(
           scenarioId,
           client: row.client.trim(),
           projectCode: row.projectCode?.trim() || null,
+          projectName: row.projectName?.trim() || null,
           product: row.product?.trim() || null,
           month: row.month,
           amount: amount.toFixed(2),
@@ -839,6 +856,7 @@ export async function applyPatch(
           ...(update.client !== undefined ? { client: update.client.trim() } : {}),
           ...(update.projectCode !== undefined ? { projectCode: update.projectCode?.trim() || null } : {}),
           ...(update.product !== undefined ? { product: update.product?.trim() || null } : {}),
+          ...(update.projectName !== undefined ? { projectName: update.projectName?.trim() || null } : {}),
           ...(update.month !== undefined ? { month: update.month } : {}),
           ...(update.amount !== undefined
             ? { amount: assertAmount(update.amount, "Montant PS", true).toFixed(2) }
@@ -870,7 +888,7 @@ export async function applyPatch(
       actor: input.actor,
       kind: input.kind,
       summary: input.summary,
-      detail: { patch: input.patch, before },
+      detail: { patch: input.patch, before, meta: input.meta ?? null },
     });
     return { versionId, versionNumber, revision: updated.revision, forked, ids };
   });
@@ -901,7 +919,9 @@ async function insertLinesInto(
           scenarioId,
           client: line.client,
           projectCode: line.projectCode,
+          projectName: line.projectName ?? null,
           product: line.product,
+          startDate: line.startDate ?? null,
           frequency: line.frequency,
           vatPercent: line.vatPercent,
           origin: line.origin,
@@ -1045,7 +1065,10 @@ export async function archiveVersion(db: Db, input: { versionId: string; actor: 
 /** Versions validées (non archivées), de la plus récente à la plus ancienne. */
 export async function validatedVersions(db: Executor) {
   const rows = await db
-    .select({ version: mrrVersion, closingMonth: mrr.closingMonth })
+    .select({
+      version: mrrVersion,
+      closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`,
+    })
     .from(mrrVersion)
     .innerJoin(mrr, eq(mrr.id, mrrVersion.mrrId))
     .where(eq(mrrVersion.status, "VALIDATED"))
@@ -1056,11 +1079,140 @@ export async function validatedVersions(db: Executor) {
 /** Dernière version validée d'un MRR antérieur au mois donné (report de prévision). */
 export async function latestValidatedBefore(db: Executor, closingMonth: IsoMonth) {
   const [row] = await db
-    .select({ version: mrrVersion, closingMonth: mrr.closingMonth })
+    .select({
+      version: mrrVersion,
+      closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`,
+    })
     .from(mrrVersion)
     .innerJoin(mrr, eq(mrr.id, mrrVersion.mrrId))
-    .where(and(inArray(mrrVersion.status, ["VALIDATED", "DRAFT"]), lt(mrr.closingMonth, closingMonth)))
-    .orderBy(desc(mrr.closingMonth), desc(mrrVersion.number))
+    .where(
+      and(
+        inArray(mrrVersion.status, ["VALIDATED", "DRAFT"]),
+        lt(sql`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`, closingMonth),
+      ),
+    )
+    .orderBy(desc(sql`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`), desc(mrrVersion.number))
     .limit(1);
   return row ?? null;
+}
+
+/** Toutes les versions (brouillons, validées, archivées) avec clôture effective et indicateurs clés. */
+export async function listVersions(db: Executor): Promise<VersionListItem[]> {
+  const owners = new Map((await db.select().from(mrr)).map((row) => [row.id, row]));
+  const versions = await db.select().from(mrrVersion);
+  const scenarioCounts = new Map(
+    (
+      await db
+        .select({ versionId: mrrScenario.versionId, count: sql<number>`count(*)::int` })
+        .from(mrrScenario)
+        .groupBy(mrrScenario.versionId)
+    ).map((row) => [row.versionId, row.count]),
+  );
+  const lineCounts = new Map(
+    (
+      await db
+        .select({ versionId: mrrLine.versionId, count: sql<number>`count(*)::int` })
+        .from(mrrLine)
+        .innerJoin(mrrScenario, eq(mrrScenario.id, mrrLine.scenarioId))
+        .where(eq(mrrScenario.position, 0))
+        .groupBy(mrrLine.versionId)
+    ).map((row) => [row.versionId, row.count]),
+  );
+  const sums = await db
+    .select({
+      versionId: mrrValue.versionId,
+      month: mrrValue.month,
+      total: sql<string>`sum(${mrrValue.amount})::text`,
+    })
+    .from(mrrValue)
+    .innerJoin(mrrLine, eq(mrrLine.id, mrrValue.lineId))
+    .innerJoin(mrrScenario, eq(mrrScenario.id, mrrLine.scenarioId))
+    .where(eq(mrrScenario.position, 0))
+    .groupBy(mrrValue.versionId, mrrValue.month);
+  const totals = new Map<string, Map<string, string>>();
+  for (const row of sums) {
+    const map = totals.get(row.versionId) ?? new Map<string, string>();
+    map.set(row.month, row.total);
+    totals.set(row.versionId, map);
+  }
+  const items = versions.map((row): VersionListItem => {
+    const closingMonth = row.closingMonth ?? owners.get(row.mrrId)?.closingMonth ?? row.horizonStart;
+    const byMonth = totals.get(row.id);
+    const yearEndMonth = `${closingMonth.slice(0, 4)}-12`;
+    return {
+      ...toMeta(row),
+      closingMonth,
+      horizon: { start: row.horizonStart, end: row.horizonEnd },
+      scenarioCount: scenarioCounts.get(row.id) ?? 0,
+      lineCount: lineCounts.get(row.id) ?? 0,
+      closingMrr: amountString(byMonth?.get(closingMonth) ?? "0"),
+      yearEndMrr: amountString(byMonth?.get(yearEndMonth) ?? "0"),
+      yearEndMonth,
+    };
+  });
+  return items.sort((a, b) =>
+    a.closingMonth === b.closingMonth ? b.number - a.number : a.closingMonth < b.closingMonth ? 1 : -1,
+  );
+}
+
+export type MovementHistoryEntry = {
+  id: string;
+  at: string;
+  actor: string;
+  versionNumber: number | null;
+  kind: string;
+  summary: string;
+  meta: EditMeta | null;
+};
+
+export type MovementHistoryFilter = {
+  scenarioCode?: string;
+  client?: string;
+  projectCode?: string;
+  product?: string;
+  month?: IsoMonth;
+  type?: MovementType;
+};
+
+const same = (a: string | undefined, b: string | undefined) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/**
+ * Historique d'un mouvement : modifications du journal de la famille de versions, filtrées
+ * par identité (client / code projet / produit), mois d'effet et type de mouvement.
+ */
+export async function movementHistory(
+  db: Executor,
+  mrrId: string,
+  filter: MovementHistoryFilter,
+  limit = 100,
+): Promise<MovementHistoryEntry[]> {
+  const rows = await db
+    .select()
+    .from(mrrChange)
+    .where(and(eq(mrrChange.mrrId, mrrId), inArray(mrrChange.kind, ["mrr.edit", "mrr.undo"])))
+    .orderBy(desc(mrrChange.at))
+    .limit(1000);
+  const entries: MovementHistoryEntry[] = [];
+  for (const row of rows) {
+    const meta = ((row.detail as { meta?: EditMeta | null } | null)?.meta ?? null) as EditMeta | null;
+    if (!meta) continue;
+    if (filter.scenarioCode && !same(meta.scenarioCode, filter.scenarioCode)) continue;
+    if (filter.client !== undefined && !same(meta.identity.client, filter.client)) continue;
+    if (filter.projectCode !== undefined && !same(meta.identity.projectCode, filter.projectCode)) continue;
+    if (filter.product !== undefined && !same(meta.identity.product, filter.product)) continue;
+    if (filter.month && meta.month !== filter.month) continue;
+    if (filter.type && meta.type !== filter.type) continue;
+    entries.push({
+      id: row.id,
+      at: row.at.toISOString(),
+      actor: row.actor,
+      versionNumber: row.versionNumber,
+      kind: row.kind,
+      summary: row.summary,
+      meta,
+    });
+    if (entries.length >= limit) break;
+  }
+  return entries;
 }

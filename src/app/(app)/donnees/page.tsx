@@ -7,7 +7,7 @@ import { frDate, frNumber } from "@/lib/core/format";
 import { getDb } from "@/lib/db";
 import { factRevenueSnapshot } from "@/lib/db/schema";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
-import { microsoftConfig, powerBiConfig, sharePointConfig } from "@/lib/server/env";
+import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
 
 export const metadata = { title: "Sources de données" };
 
@@ -31,7 +31,6 @@ export default async function DataSourcesPage() {
     powerBiError = (error as Error).message;
   }
   const pennylane = pennylaneStatus();
-  const sharePoint = sharePointConfig();
 
   return (
     <>
@@ -68,7 +67,7 @@ export default async function DataSourcesPage() {
       <div className="glass divide-y divide-line">
         <Row
           title="Microsoft Entra ID"
-          detail="Connexion des utilisateurs et accès applicatif Power BI / SharePoint (TENANT_ID, CLIENT_ID, CLIENT_SECRET)."
+          detail="Connexion des utilisateurs et accès applicatif Power BI (TENANT_ID, CLIENT_ID, CLIENT_SECRET)."
           status={<Status ok={!!microsoft} />}
         />
         <Row
@@ -98,11 +97,14 @@ export default async function DataSourcesPage() {
           }
         />
         <Row
-          title="SharePoint (factures en retard)"
-          detail={
-            sharePoint.sourceUrl ?? "Classeur source découvert depuis les sources du jeu de données Power BI."
+          title="Base Neon (Power BI)"
+          detail="Tables lues par Power BI : dates de paiement attendues (retards) et accruals FAE validés."
+          status={
+            <Status
+              ok={!!process.env.DATABASE_URL}
+              label={process.env.DATABASE_URL ? "Connectée" : "Locale"}
+            />
           }
-          status={<Status ok={!!microsoft} label={microsoft ? "Via Entra" : undefined} />}
         />
       </div>
     </>

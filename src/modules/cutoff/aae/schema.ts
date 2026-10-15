@@ -1,4 +1,3 @@
-import type { TableSpec } from "../core/detection";
 import type { ColumnDef } from "../core/engine";
 
 /** Schéma AAE (onglet AAE du classeur de référence, `cutoff/schema.py`). */
@@ -48,64 +47,3 @@ export const AAE_GRID_COLUMNS: ColumnDef[] = [
   { key: "Raisons", kind: "text", width: 200 },
   { key: "Actions", kind: "text", width: 200 },
 ];
-
-export const AAE_SPEC: TableSpec = {
-  nom: "AAE",
-  champs: [
-    {
-      key: "client",
-      libelle: "Client",
-      synonymes: ["Customer", "Nom client", "Tiers", "Raison sociale"],
-      obligatoire: true,
-      type: "texte",
-    },
-    {
-      key: "libelle_facture",
-      libelle: "Libellé facture",
-      synonymes: ["Libelle facture", "Libellé", "Désignation", "Description", "Objet"],
-      obligatoire: true,
-      type: "texte",
-    },
-    {
-      key: "montant_ht",
-      libelle: "Montant HT",
-      synonymes: ["HT", "Total HT", "Base HT", "Montant hors taxe"],
-      obligatoire: true,
-      type: "montant",
-    },
-    {
-      key: "code_analytique",
-      libelle: "Code analytique",
-      synonymes: ["Analytique", "Section analytique"],
-      type: "code",
-    },
-    { key: "tva_pct", libelle: "TVA %", synonymes: ["Taux TVA", "% TVA", "Taux de TVA"], type: "taux" },
-    { key: "tva", libelle: "TVA", synonymes: ["Montant TVA"], type: "montant", role: "controle" },
-    {
-      key: "ttc",
-      libelle: "TTC",
-      synonymes: ["Total TTC", "Montant TTC"],
-      type: "montant",
-      role: "controle",
-    },
-    {
-      key: "n_compte",
-      libelle: "N° compte",
-      synonymes: ["N compte", "Compte", "Compte général", "Numéro de compte"],
-      type: "compte",
-    },
-    {
-      key: "date_debut",
-      libelle: "Date début",
-      synonymes: ["Date debut", "Début", "Start date"],
-      type: "date",
-    },
-    { key: "date_fin", libelle: "Date fin", synonymes: ["Date fin", "Fin", "End date"], type: "date" },
-    { key: "raisons", libelle: "Raisons", synonymes: ["Raison", "Motif"], type: "texte" },
-    { key: "actions", libelle: "Actions", synonymes: ["Action", "Action à effectuer"], type: "texte" },
-  ],
-  indicesNomFeuille: ["aae", "avoirs a etablir", "avoirs etablir"],
-  colonnesSignature: ["libelle facture", "tva pct", "raisons", "actions"],
-  colonnesSignatureNegative: ["date facturation anticipee", "jours", "prorata", "ca p l", "pca bilan"],
-  emptyGapLookahead: 10,
-};

@@ -22,7 +22,11 @@ export type MrrLine = {
   scenarioId: string;
   client: string;
   projectCode: string;
+  /** Nom du projet (facultatif) : affiché à côté du code partout. */
+  projectName?: string | null;
   product: string;
+  /** Date de début / d'ancrage de facturation (AAAA-MM-JJ), facultative. */
+  startDate?: string | null;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
   origin: LineOrigin;
@@ -36,6 +40,7 @@ export type PsRow = {
   scenarioId: string;
   client: string;
   projectCode: string | null;
+  projectName?: string | null;
   product: string | null;
   month: IsoMonth;
   amount: string;
@@ -54,6 +59,8 @@ export type VersionMeta = {
   parentVersionId: string | null;
   origin: string;
   note: string | null;
+  /** Libellé libre de la version. */
+  label: string | null;
   actualsSource: "fact_revenue" | "import" | "none";
   actualsSyncedAt: string | null;
   createdAt: string;
@@ -79,7 +86,9 @@ export type ContentLine = {
   scenarioKey: string;
   client: string;
   projectCode: string;
+  projectName?: string | null;
   product: string;
+  startDate?: string | null;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
   origin: LineOrigin;
@@ -89,6 +98,7 @@ export type ContentPs = {
   scenarioKey: string;
   client: string;
   projectCode: string | null;
+  projectName?: string | null;
   product: string | null;
   month: IsoMonth;
   amount: string;
@@ -111,7 +121,9 @@ export type NewLine = {
   scenarioId: string;
   client: string;
   projectCode: string;
+  projectName?: string | null;
   product: string;
+  startDate?: string | null;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
 };
@@ -119,7 +131,9 @@ export type LineUpdate = {
   id: string;
   client?: string;
   projectCode?: string;
+  projectName?: string | null;
   product?: string;
+  startDate?: string | null;
   frequency?: Frequency;
   vatPercent?: "0" | "20" | null;
 };
@@ -148,6 +162,14 @@ export function isTempId(id: string): boolean {
 /** Mois réel (verrouillé) ? */
 export function isActualMonth(month: IsoMonth, closingMonth: IsoMonth): boolean {
   return month <= closingMonth;
+}
+
+/** « SU-ACME-01 · Plateforme » : code projet suivi du nom s'il existe (le tiret du classeur = vide). */
+export function projectLabel(code: string | null | undefined, name?: string | null): string {
+  const trimmed = (name ?? "").trim();
+  const base = (code ?? "").trim();
+  if (!trimmed || trimmed === "-" || trimmed === "—") return base;
+  return base ? `${base} · ${trimmed}` : trimmed;
 }
 
 export const VERSION_STATUS_LABELS: Record<VersionStatus, string> = {

@@ -105,7 +105,7 @@ describe("cycle de vie MRR en Postgres", () => {
     const billing = buildBillingSource(frozen);
     expect(billing.records.some((r) => r.sourceBlock === "Professional Services")).toBe(true);
     const workbook = await exportMrr(frozen);
-    expect(workbook.worksheets[1].getCell("G5").formula).toContain("SUMIFS");
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(["Summary", "Board - Forecast"]);
     const buffer = await workbook.xlsx.writeBuffer();
     const imported = await importMrr(new File([new Uint8Array(buffer)], "MRR.xlsx"), "2026-01");
     expect(imported.lines[0].values["2026-02"]).toBe("150.00");

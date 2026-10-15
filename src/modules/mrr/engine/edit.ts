@@ -2,7 +2,7 @@ import type { IsoMonth } from "@/lib/core/dates";
 import { frMoney, frMonth } from "@/lib/core/format";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import type { Horizon, LineUpdate, MrrLine, MrrPatch, NewLine } from "./model";
-import { isActualMonth, NEW_ID_PREFIX } from "./model";
+import { isActualMonth, NEW_ID_PREFIX, projectLabel } from "./model";
 import { MovementOperationError, type MovementScope, shiftLevel, simulateMovement } from "./operations";
 import { computeScenario, horizonMonths, linesToRows, type MonthBridge } from "./scenario";
 import type { Frequency, MovementType } from "./schema";
@@ -17,7 +17,9 @@ import type { Frequency, MovementType } from "./schema";
 export type NewLineDraft = {
   client: string;
   projectCode: string;
+  projectName?: string | null;
   product: string;
+  startDate?: string | null;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
 };
@@ -46,6 +48,24 @@ export type EditRequest =
   | { kind: "attributes"; lineId: string; update: Omit<LineUpdate, "id"> }
   | { kind: "delete-line"; lineId: string };
 
+/**
+ * Métadonnées structurées d'une édition, rangées dans le journal (`detail.meta`)
+ * pour reconstituer l'historique d'un mouvement (identité + mois + type).
+ */
+export type EditMeta = {
+  kind: "movement" | "level" | "attributes" | "delete-line" | "undo";
+  action?: "add" | "modify" | "cancel";
+  type?: MovementType;
+  scenarioCode: string;
+  identity: { client: string; projectCode: string; projectName: string | null; product: string };
+  month?: IsoMonth;
+  endMonth?: IsoMonth | null;
+  scope?: MovementScope;
+  /** Montant du mouvement (signé) ou MRR du mois avant / après l'édition, chaînes décimales. */
+  before?: string | null;
+  after?: string | null;
+};
+
 export type EditContext = {
   scenarioId: string;
   lines: MrrLine[];
@@ -60,6 +80,8 @@ export type EditPlan = {
   changedLineIds: string[];
   notes: string[];
   summary: string;
+  /** Métadonnées pour l'historique (le code du scénario est ajouté par le serveur). */
+  meta: Omit<EditMeta, "scenarioCode">;
 };
 
 export const SCOPE_LABELS: Record<MovementScope, string> = {
@@ -81,12 +103,21 @@ export function newTempId(): string {
   return `${NEW_ID_PREFIX}${Date.now().toString(36)}-${tempCounter}`;
 }
 
-function describeLine(line: Pick<MrrLine, "client" | "projectCode" | "product">): string {
-  return `${line.client} · ${line.projectCode} · ${line.product}`;
+function describeLine(line: Pick<MrrLine, "client" | "projectCode" | "product" | "projectName">): string {
+  return `${line.client} · ${projectLabel(line.projectCode, line.projectName)} · ${line.product}`;
+}
+
+function identityOf(line: Pick<MrrLine, "client" | "projectCode" | "product" | "projectName">) {
+  return {
+    client: line.client,
+    projectCode: line.projectCode,
+    projectName: line.projectName ?? null,
+    product: line.product,
+  };
 }
 
 function signedMoney(value: Dec | string): string {
-  const text = frMoney(value);
+  const text = frMoney(value, 0);
   return typeof value === "string" ? text : value.gt(0) ? `+${text}` : text;
 }
 
@@ -121,7 +152,9 @@ function resolveLine(ctx: EditContext, lineId: string | null, draft?: NewLineDra
     scenarioId: ctx.scenarioId,
     client,
     projectCode,
+    projectName: draft.projectName?.trim() || null,
     product,
+    startDate: draft.startDate || null,
     frequency: draft.frequency,
     vatPercent: draft.vatPercent,
   };
@@ -130,6 +163,8 @@ function resolveLine(ctx: EditContext, lineId: string | null, draft?: NewLineDra
     scenarioId: ctx.scenarioId,
     client,
     projectCode,
+    projectName: draft.projectName?.trim() || null,
+    startDate: draft.startDate || null,
     product,
     frequency: draft.frequency,
     vatPercent: draft.vatPercent,
@@ -192,6 +227,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
       changedLineIds: [line.id],
       notes: [],
       summary: `Ligne modifiée — ${describeLine(updated)}`,
+      meta: { kind: "attributes", identity: identityOf(updated) },
     };
   }
   if (request.kind === "delete-line") {
@@ -208,6 +244,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
       changedLineIds: [line.id],
       notes: [],
       summary: `Ligne supprimée — ${describeLine(line)}`,
+      meta: { kind: "delete-line", identity: identityOf(line) },
     };
   }
 
@@ -222,6 +259,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   let afterValues: Record<IsoMonth, string>;
   let notes: string[] = [];
   let summary: string;
+  let meta: EditPlan["meta"];
   if (request.kind === "movement") {
     const simulation = simulateMovement(
       rows,
@@ -253,6 +291,17 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
           ? `${signedMoney(oldAmount)} → ${signedMoney(simulation.operation.amount)}`
           : signedMoney(oldAmount);
     summary = `${TYPE_LABELS[request.type]} ${verb} — ${describeLine(line)}, ${frMonth(request.month)} : ${amountText} (${SCOPE_LABELS[request.scope]})`;
+    meta = {
+      kind: "movement",
+      action: request.action,
+      type: request.type,
+      identity: identityOf(line),
+      month: request.month,
+      endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
+      scope: request.scope,
+      before: request.action === "add" ? null : oldAmount.toFixed(2),
+      after: request.action === "cancel" ? null : new D(simulation.operation.amount).toFixed(2),
+    };
   } else {
     const result = shiftLevel(rows, {
       seriesId: line.id,
@@ -263,12 +312,22 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     });
     afterValues = valuesFromRows(result.afterRows);
     const before = line.values[request.month] ?? "0";
-    summary = `MRR modifié — ${describeLine(line)}, ${frMonth(request.month)} : ${frMoney(before)} → ${frMoney(
+    summary = `MRR modifié — ${describeLine(line)}, ${frMonth(request.month)} : ${frMoney(before, 0)} → ${frMoney(
       request.value.replace(",", "."),
+      0,
     )} (${SCOPE_LABELS[request.scope]})`;
     if (request.scope === "month") {
       notes.push("Le mois suivant comporte un mouvement compensatoire ; vérifiez l'aperçu.");
     }
+    meta = {
+      kind: "level",
+      identity: identityOf(line),
+      month: request.month,
+      endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
+      scope: request.scope,
+      before: new D(before).toFixed(2),
+      after: new D(request.value.replace(",", ".")).toFixed(2),
+    };
   }
   const afterLine: MrrLine = { ...line, values: afterValues };
   const values = valuePatch(line, afterLine, allMonths, ctx.closingMonth);
@@ -280,7 +339,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   const afterLines = created
     ? [...ctx.lines, afterLine]
     : ctx.lines.map((candidate) => (candidate.id === line.id ? afterLine : candidate));
-  return { patch, afterLines, changedLineIds: [line.id], notes, summary };
+  return { patch, afterLines, changedLineIds: [line.id], notes, summary, meta };
 }
 
 export type ImpactRow = { month: IsoMonth; actual: boolean; before: MonthBridge; after: MonthBridge };
@@ -345,4 +404,66 @@ export function previewImpact(
     }
   }
   return { rows, yearEnds };
+}
+
+/**
+ * Patch inverse d'une édition appliquée (« Annuler » du toast) : remet les valeurs
+ * d'avant, supprime les lignes créées, recrée les lignes supprimées, restaure leurs attributs.
+ * `before` = lignes du scénario avant l'édition ; `ids` = identifiants temporaires → réels.
+ */
+export function inversePatch(before: MrrLine[], patch: MrrPatch, ids: Record<string, string>): MrrPatch {
+  const byId = new Map(before.map((line) => [line.id, line]));
+  const real = (id: string) => ids[id] ?? id;
+  const created = new Set((patch.lines?.create ?? []).map((line) => real(line.tempId)));
+  const inverse: MrrPatch = {};
+  const values = (patch.values ?? [])
+    .map((v) => ({ lineId: real(v.lineId), month: v.month }))
+    .filter((v) => !created.has(v.lineId) && byId.has(v.lineId))
+    .map((v) => ({ ...v, amount: byId.get(v.lineId)?.values[v.month] ?? "0" }));
+  if (values.length) inverse.values = values;
+  const lines: NonNullable<MrrPatch["lines"]> = {};
+  if (created.size) lines.delete = [...created];
+  const updates = (patch.lines?.update ?? []).flatMap((update) => {
+    const line = byId.get(update.id);
+    if (!line) return [];
+    const restore: LineUpdate = { id: line.id };
+    for (const key of [
+      "client",
+      "projectCode",
+      "projectName",
+      "product",
+      "startDate",
+      "frequency",
+      "vatPercent",
+    ] as const) {
+      if (update[key] !== undefined) (restore as Record<string, unknown>)[key] = line[key] ?? null;
+    }
+    return [restore];
+  });
+  if (updates.length) lines.update = updates;
+  const recreated: NewLine[] = [];
+  const restoredValues: NonNullable<MrrPatch["values"]> = [];
+  for (const id of patch.lines?.delete ?? []) {
+    const line = byId.get(id);
+    if (!line) continue;
+    const tempId = `${NEW_ID_PREFIX}undo-${id}`;
+    recreated.push({
+      tempId,
+      scenarioId: line.scenarioId,
+      client: line.client,
+      projectCode: line.projectCode,
+      projectName: line.projectName ?? null,
+      product: line.product,
+      startDate: line.startDate ?? null,
+      frequency: line.frequency,
+      vatPercent: line.vatPercent,
+    });
+    for (const [month, amount] of Object.entries(line.values)) {
+      restoredValues.push({ lineId: tempId, month, amount });
+    }
+  }
+  if (recreated.length) lines.create = recreated;
+  if (restoredValues.length) inverse.values = [...(inverse.values ?? []), ...restoredValues];
+  if (Object.keys(lines).length) inverse.lines = lines;
+  return inverse;
 }

@@ -1,4 +1,3 @@
-import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -15,10 +14,13 @@ import { createdAt, money } from "./shared";
 /**
  * Module « Créer / gérer mon MRR ».
  *
- * - `mrr` : un MRR par mois de clôture (YYYY-MM). Les mois ≤ clôture sont réels
+ * - `mrr` : famille de versions créée pour un mois de clôture (YYYY-MM). Plusieurs
+ *   familles peuvent exister pour un même mois. Les mois ≤ clôture sont réels
  *   (factures Fact_Revenue), les suivants sont prévisionnels.
- * - `mrr_version` : versions successives d'un MRR. Un seul brouillon (DRAFT) par
- *   MRR ; une version VALIDATED est figée ; ARCHIVED la retire des listes.
+ * - `mrr_version` : versions successives (v1, v2…). Plusieurs brouillons (DRAFT) peuvent
+ *   coexister ; une version VALIDATED est figée ; ARCHIVED la retire des listes.
+ *   `closing_month` (nullable) porte la clôture propre à la version, modifiable en
+ *   brouillon ; nul = `mrr.closing_month`.
  *   `revision` sert au verrouillage optimiste (deux onglets / deux utilisateurs).
  * - `mrr_scenario`, `mrr_line`, `mrr_value`, `mrr_ps_row` : contenu d'une version
  *   (copié à la création d'un brouillon depuis une version validée).
@@ -26,7 +28,8 @@ import { createdAt, money } from "./shared";
  */
 export const mrr = pgTable("mrr", {
   id: uuid().primaryKey().defaultRandom(),
-  closingMonth: text().notNull().unique(),
+  /** Mois de clôture d'origine de la famille (plusieurs familles possibles pour un même mois). */
+  closingMonth: text().notNull(),
   createdAt: createdAt(),
   createdBy: text().notNull(),
 });
@@ -43,6 +46,10 @@ export const mrrVersion = pgTable(
     status: text().notNull(),
     revision: integer().notNull().default(1),
     parentVersionId: uuid(),
+    /** Libellé libre de la version (facultatif). */
+    label: text(),
+    /** Clôture propre à la version (modifiable en brouillon) ; nul = `mrr.closing_month`. */
+    closingMonth: text(),
     /** Origine du contenu : fact_revenue, import, roll_forward, copy. */
     origin: text().notNull(),
     note: text(),
@@ -58,11 +65,7 @@ export const mrrVersion = pgTable(
     validatedAt: timestamp({ withTimezone: true }),
     validatedBy: text(),
   },
-  (t) => [
-    uniqueIndex("mrr_version_number_idx").on(t.mrrId, t.number),
-    // Un seul brouillon par MRR.
-    uniqueIndex("mrr_version_single_draft_idx").on(t.mrrId).where(sql`status = 'DRAFT'`),
-  ],
+  (t) => [uniqueIndex("mrr_version_number_idx").on(t.mrrId, t.number)],
 );
 
 export const mrrScenario = pgTable(
@@ -92,7 +95,11 @@ export const mrrLine = pgTable(
       .references(() => mrrScenario.id, { onDelete: "cascade" }),
     client: text().notNull(),
     projectCode: text().notNull(),
+    /** Nom du projet (« Project Name » du classeur, « Project » de Fact_Revenue). */
+    projectName: text(),
     product: text().notNull(),
+    /** Date de début / d'ancrage de facturation (AAAA-MM-JJ), colonne « Start date ». */
+    startDate: text(),
     /** Monthly / Quarterly / Semi-annual / Annual */
     frequency: text().notNull(),
     /** 0 ou 20 (points de pourcentage), null si inconnu. */
@@ -136,6 +143,7 @@ export const mrrPsRow = pgTable(
       .references(() => mrrScenario.id, { onDelete: "cascade" }),
     client: text().notNull(),
     projectCode: text(),
+    projectName: text(),
     product: text(),
     month: text().notNull(),
     amount: money().notNull(),

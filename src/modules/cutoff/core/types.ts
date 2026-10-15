@@ -1,7 +1,7 @@
 import type { IsoDate, IsoMonth } from "@/lib/core/dates";
 
 /**
- * Types communs aux écritures de cut-off (PCA, FAE, AAE, CCA, FNP).
+ * Types communs aux écritures de cut-off (PCA, FAE, AAE).
  *
  * Une ligne de saisie est un dictionnaire « colonne métier → texte » : les
  * en-têtes sont ceux de l'ancienne application (« Montant HT », « Date
@@ -10,8 +10,8 @@ import type { IsoDate, IsoMonth } from "@/lib/core/dates";
  * sinon le texte saisi tel quel pour que la validation le signale. Aucune
  * valeur illisible n'est convertie silencieusement en zéro.
  */
-export type ActionCode = "PCA" | "FAE" | "AAE" | "CCA" | "FNP";
-export const ACTION_CODES: readonly ActionCode[] = ["PCA", "FAE", "AAE", "CCA", "FNP"];
+export type ActionCode = "PCA" | "FAE" | "AAE";
+export const ACTION_CODES: readonly ActionCode[] = ["PCA", "FAE", "AAE"];
 
 export type CellValue = string | null;
 export type Row = Record<string, CellValue>;
@@ -26,15 +26,7 @@ export type Problem = {
   message: string;
 };
 
-export type RowStatus =
-  | "vide"
-  | "valide"
-  | "valide_avertissement"
-  | "invalide"
-  | "exclue"
-  | "sans_pca"
-  | "sans_cca"
-  | "sans_fnp";
+export type RowStatus = "vide" | "valide" | "valide_avertissement" | "invalide" | "exclue" | "sans_pca";
 
 export type ValidationResult = {
   problems: Problem[];
@@ -65,7 +57,7 @@ export type JournalLine = {
   credit: string | null;
   family: string | null;
   category: string | null;
-  /** « Ligne source » : ligne du fichier importé, sinon de la grille. */
+  /** « Ligne source » : numéro de ligne de la grille. */
   sourceLine: number | string | null;
   /** Position unique dans la grille (0-based), pour les filtres ; null pour une ligne agrégée. */
   position: number | null;

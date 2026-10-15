@@ -1,70 +1,49 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Download, FileSpreadsheet, Plus, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { KpiCard } from "@/components/shell/kpi-card";
-import { PageHeader } from "@/components/shell/page-header";
+import { PageHeader, SectionTitle } from "@/components/shell/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { addMonths, lastDay } from "@/lib/core/dates";
 import { frMoney } from "@/lib/core/format";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { cutoffState, saveCutoff, simulateCutoff } from "./actions";
-import { detectTable } from "./core/detection";
 import { checkBalance } from "./core/journal";
 import { ACTION_CODES, type ActionCode, type Row } from "./core/types";
-import { readUploadedWorkbook } from "./core/workbook-reader";
 import { engines } from "./engines";
-import { loadFaeWorkbook } from "./fae/import";
+import { EntryPanel } from "./ui/entry-panel";
+import { FaePanel } from "./ui/fae-panel";
+import { FaeValidationCard } from "./ui/fae-validation";
+import { CutoffGrid } from "./ui/grid";
+import { PcaPanel } from "./ui/pca-panel";
+
+const TAB_LABEL: Record<ActionCode, string> = {
+  PCA: "PCA · Produits constatés d’avance",
+  FAE: "FAE · Factures à établir",
+  AAE: "AAE · Avoirs à établir",
+};
+
+type State = Awaited<ReturnType<typeof cutoffState>>;
 
 export function CutoffWorkspace() {
   const [action, setAction] = useState<ActionCode>("PCA");
   const [month, setMonth] = useState(addMonths(new Date().toISOString().slice(0, 7), -1));
-  const [state, setState] = useState<Awaited<ReturnType<typeof cutoffState>> | null>(null);
+  const [state, setState] = useState<State | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const extractionId = useRef<string | undefined>(undefined);
-  const stopExtraction = useRef(false);
-  async function extractPca() {
-    stopExtraction.current = false;
-    while (!stopExtraction.current) {
-      const response = await fetch("/api/cutoff/pca", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month, id: extractionId.current }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      extractionId.current = result.id;
-      setMessage(
-        `Extraction PCA : ${result.invoices} factures · ${result.phase === "listing" ? "lecture de la liste" : "lecture des lignes"}`,
-      );
-      if (result.complete) {
-        const extracted: Row[] = [];
-        let offset: number | null = 0;
-        while (offset !== null) {
-          const page: Response = await fetch(
-            `/api/cutoff/pca?id=${encodeURIComponent(result.id)}&offset=${offset}`,
-          );
-          const body: { rows: Row[]; next: number | null; error?: string } = await page.json();
-          if (!page.ok) throw new Error(body.error);
-          extracted.push(...body.rows);
-          offset = body.next;
-        }
-        setRows(extracted);
-        setDirty(true);
-        extractionId.current = undefined;
-        setMessage(`${extracted.length} lignes PCA extraites. ${result.warnings.join(" · ")}`);
-        break;
-      }
-    }
-  }
+  const [reload, setReload] = useState(0);
   const engine = engines[action];
+
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       await fn();
     } catch (e) {
@@ -73,12 +52,13 @@ export function CutoffWorkspace() {
       setBusy(false);
     }
   }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` relance volontairement le chargement.
   useEffect(() => {
     let active = true;
     setState(null);
     setRows([]);
     setError("");
-    extractionId.current = undefined;
     setBusy(true);
     cutoffState(action, month)
       .then((next) => {
@@ -97,7 +77,8 @@ export function CutoffWorkspace() {
     return () => {
       active = false;
     };
-  }, [action, month]);
+  }, [action, month, reload]);
+
   const context = { month, closingDate: lastDay(month), vat: state?.vat };
   let calculationError = "";
   let computed = rows;
@@ -110,256 +91,267 @@ export function CutoffWorkspace() {
   const journal = engine.buildJournal(computed, context, validation);
   const totals = engine.totals(computed);
   const balance = checkBalance(journal.lines);
+  const canGenerate =
+    !validation.hasBlocking && journal.exportAllowed && balance.balanced && journal.lines.length > 0;
+  const generateHint = !rows.length
+    ? "Ajoutez ou extrayez des lignes."
+    : validation.hasBlocking
+      ? "Corrigez les contrôles bloquants."
+      : !journal.lines.length
+        ? "Le brouillon ne produit aucune écriture."
+        : !balance.balanced
+          ? "L’écriture est déséquilibrée."
+          : null;
+  const entryHint =
+    generateHint ?? ((state?.revision ?? 0) === 0 ? "Enregistrez d’abord le brouillon." : null);
+
   function edit(index: number, key: string, value: string) {
-    setRows(
-      rows.map((r, i) =>
-        i === index ? (engine.onEdit?.(r, { ...r, [key]: value }) ?? { ...r, [key]: value }) : r,
-      ),
-    );
+    setRows(rows.map((r, i) => (i === index ? { ...r, [key]: value } : r)));
     setDirty(true);
   }
   async function save() {
     const next = await saveCutoff(action, month, state?.revision ?? 0, rows);
     setState((s) => (s ? { ...s, revision: next.revision } : s));
     setDirty(false);
-    setMessage("Brouillon enregistré.");
+    toast.success("Brouillon enregistré.");
   }
+  const exportBook = (variant: "input" | "both", file: string) =>
+    run(async () =>
+      downloadWorkbook(
+        await engine.exportWorkbook({
+          computed,
+          statuses: validation.statuses,
+          journal,
+          variant,
+          context,
+          customColumns: [],
+        }),
+        file,
+      ),
+    );
+
+  const pennylane = state?.pennylane;
   return (
     <div className="space-y-6">
       <PageHeader
         title="Écritures de cut-off"
-        description="Préparez, contrôlez et exportez vos écritures de clôture."
+        description="Contrôlez les PCA, FAE et AAE du mois de clôture, puis générez les écritures dans Pennylane."
         actions={
-          <Button disabled={busy || !state} onClick={() => run(save)}>
+          <Button disabled={busy || !state || !dirty} onClick={() => run(save)}>
             Enregistrer le brouillon
           </Button>
         }
       />
-      <div className="glass flex flex-wrap items-center gap-3 p-4">
-        {ACTION_CODES.map((a) => (
-          <Button
-            key={a}
-            disabled={busy || dirty}
-            variant={a === action ? "default" : "outline"}
-            onClick={() => setAction(a)}
+      <Card size="sm">
+        <CardContent className="flex flex-wrap items-center gap-4">
+          <Tabs
+            value={action}
+            onValueChange={(value) => !dirty && !busy && setAction(value as ActionCode)}
+            aria-label="Type d’écriture"
           >
-            {a}
-          </Button>
-        ))}
-        <Input
-          aria-label="Mois de clôture"
-          className="w-44"
-          type="month"
-          value={month}
-          disabled={busy || dirty}
-          onChange={(e) => {
-            if (e.target.value) setMonth(e.target.value);
-          }}
-        />
-        <span className="text-sm text-muted-foreground">Pennylane : lecture seule · simulation</span>
-      </div>
-      {action === "PCA" && (
-        <div className="flex gap-3">
-          <Button
-            variant="outline"
-            disabled={busy || dirty || rows.length > 0}
-            onClick={() => run(extractPca)}
-          >
-            {extractionId.current ? "Reprendre l’extraction PCA" : "Extraire les PCA depuis Pennylane"}
-          </Button>
-          {busy && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                stopExtraction.current = true;
+            <TabsList>
+              {ACTION_CODES.map((a) => (
+                <TabsTrigger key={a} value={a} disabled={busy || dirty} title={TAB_LABEL[a]}>
+                  {a}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <span className="hidden text-sm text-muted-foreground md:inline">
+            {TAB_LABEL[action].split(" · ")[1]}
+          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <Input
+              aria-label="Mois de clôture"
+              className="w-44"
+              type="month"
+              value={month}
+              disabled={busy || dirty}
+              onChange={(e) => {
+                if (e.target.value) setMonth(e.target.value);
               }}
-            >
-              Arrêter après ce lot
-            </Button>
-          )}
-        </div>
-      )}
+            />
+            {pennylane &&
+              (pennylane.writesEnabled ? (
+                <Badge variant="danger">Pennylane : écriture activée</Badge>
+              ) : (
+                <Badge variant="warning" title="PENNYLANE_READ_ONLY / PENNYLANE_DRY_RUN">
+                  <ShieldCheck strokeWidth={1.8} />
+                  Pennylane : lecture seule · simulation
+                </Badge>
+              ))}
+          </div>
+        </CardContent>
+      </Card>
       {dirty && (
         <p className="text-sm text-brand-text">
-          Modifications non enregistrées. Enregistrez avant de changer de période.
+          Modifications non enregistrées. Enregistrez avant de changer de période ou de type.
         </p>
       )}
-      {(error || calculationError) && (
+      {action === "PCA" && (
+        <PcaPanel
+          key={month}
+          month={month}
+          hasRows={rows.length > 0}
+          disabled={busy || dirty || !state}
+          onExtracted={(extracted) => {
+            setRows(extracted);
+            setDirty(true);
+          }}
+        />
+      )}
+      {action === "FAE" && (
+        <FaePanel
+          key={month}
+          month={month}
+          hasRows={rows.length > 0}
+          disabled={busy || dirty || !state}
+          onStart={(started) => {
+            setRows(started);
+            setDirty(true);
+          }}
+          onClear={() => {
+            setRows([engine.newRow()]);
+            setDirty(true);
+          }}
+        />
+      )}
+      {error || calculationError ? (
         <div role="alert" className="glass p-4 text-destructive">
           {error || calculationError}
         </div>
-      )}
-      {message && <output className="glass block p-4">{message}</output>}
+      ) : null}
       <div className="grid gap-4 md:grid-cols-3">
         {totals.items.map((t) => (
           <KpiCard key={t.key} label={t.label} value={frMoney(t.value)} />
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setRows([...rows, engine.newRow()]);
-            setDirty(true);
-          }}
-        >
-          Ajouter une ligne
-        </Button>
-        <label htmlFor="cutoff-file" className="text-sm">
-          Importer Excel / CSV
-          <Input
-            id="cutoff-file"
-            type="file"
-            accept=".xlsx,.xlsm,.csv"
+      <Card size="sm" className="gap-0 py-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+          <SectionTitle>
+            Lignes {action} <span className="figure text-muted-foreground">({rows.length})</span>
+          </SectionTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setRows([...rows, engine.newRow()]);
+                setDirty(true);
+              }}
+            >
+              <Plus strokeWidth={1.8} />
+              Ajouter une ligne
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => exportBook("input", `${action}-${month}-saisie.xlsx`)}
+            >
+              <FileSpreadsheet strokeWidth={1.8} />
+              Exporter la saisie
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy || !canGenerate}
+              onClick={() => exportBook("both", `${action}-${month}.xlsx`)}
+            >
+              <Download strokeWidth={1.8} />
+              Exporter l’écriture
+            </Button>
+            {action === "AAE" && (
+              <Button
+                variant="outline"
+                disabled={busy || dirty || !canGenerate}
+                onClick={() =>
+                  run(async () => {
+                    toast.success((await simulateCutoff(action, month)).message);
+                  })
+                }
+              >
+                Simuler (journal local)
+              </Button>
+            )}
+          </div>
+        </div>
+        {rows.length > 0 ? (
+          <CutoffGrid
+            engine={engine}
+            rows={rows}
+            computed={computed}
+            statuses={validation.statuses}
             disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file)
-                run(async () => {
-                  const book = await readUploadedWorkbook(await file.arrayBuffer(), file.name);
-                  let imported: Row[];
-                  if (action === "FAE") imported = loadFaeWorkbook(book).rows;
-                  else {
-                    if (!engine.importSpec || !engine.importRows) throw new Error("Import indisponible.");
-                    const detection = detectTable(book, engine.importSpec);
-                    const outcome = engine.importRows(detection, { vat: state?.vat });
-                    imported = outcome.rows;
-                    setMessage(outcome.warnings.join(" · "));
-                  }
-                  setRows([...rows, ...imported]);
-                  setDirty(true);
-                });
+            onEdit={edit}
+            onDelete={(index) => {
+              setRows(rows.filter((_, n) => n !== index));
+              setDirty(true);
             }}
           />
-        </label>
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            run(async () =>
-              downloadWorkbook(
-                await engine.exportWorkbook({
-                  computed,
-                  statuses: validation.statuses,
-                  journal,
-                  variant: "input",
-                  context,
-                  customColumns: [],
-                }),
-                `${action}-${month}-saisie.xlsx`,
-              ),
-            )
-          }
-        >
-          Exporter la saisie
-        </Button>
-        <Button
-          disabled={busy || !journal.exportAllowed || !balance.balanced || !journal.lines.length}
-          onClick={() =>
-            run(async () =>
-              downloadWorkbook(
-                await engine.exportWorkbook({
-                  computed,
-                  statuses: validation.statuses,
-                  journal,
-                  variant: "both",
-                  context,
-                  customColumns: [],
-                }),
-                `${action}-${month}.xlsx`,
-              ),
-            )
-          }
-        >
-          Exporter l’écriture
-        </Button>
-        <Button
-          variant="outline"
-          disabled={busy || dirty || !journal.exportAllowed || !journal.lines.length}
-          onClick={() => run(async () => setMessage((await simulateCutoff(action, month)).message))}
-        >
-          Simuler dans Pennylane
-        </Button>
-      </div>
-      <div className="glass overflow-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr>
-              <th className="p-3">Statut</th>
-              {engine.columns.map((c) => (
-                <th className="whitespace-nowrap p-3 text-left" key={c.key}>
-                  {c.label ?? c.key}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {computed.map((row, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: grille contrôlée sans état local dans les cellules, ordre métier conservé.
-              <tr key={i} className="border-t">
-                <td className="px-3 text-xs">{validation.statuses[i]}</td>
-                {engine.columns.map((c) => (
-                  <td className="p-1" key={c.key}>
-                    {c.calculated || c.readOnly ? (
-                      <span className="figure px-2">{row[c.key] ?? "—"}</span>
-                    ) : (
-                      <Input
-                        aria-label={`${c.label ?? c.key}, ligne ${i + 1}`}
-                        className="min-w-32"
-                        disabled={busy}
-                        value={rows[i]?.[c.key] ?? ""}
-                        placeholder={c.placeholder}
-                        onChange={(e) => edit(i, c.key, e.target.value)}
-                      />
-                    )}
-                  </td>
-                ))}
-                <td>
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setRows(rows.filter((_, n) => n !== i));
-                      setDirty(true);
-                    }}
-                  >
-                    Supprimer
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rows.length && (
-          <p className="p-8 text-center text-muted-foreground">
-            Aucune ligne. Importez un fichier ou ajoutez une ligne de {action}.
+        ) : (
+          <p className="p-10 text-center text-muted-foreground">
+            {state
+              ? `Aucune ligne. Ajoutez une ligne de ${action}${action === "PCA" ? " ou extrayez les factures depuis Pennylane" : ""}.`
+              : "Chargement…"}
           </p>
         )}
-      </div>
-      <div className="glass p-4">
-        <h2 className="font-semibold">Contrôles et équilibre</h2>
-        <p className="figure mt-2">
-          Débit {frMoney(balance.totalDebit)} · Crédit {frMoney(balance.totalCredit)} · Écart{" "}
-          {frMoney(balance.difference)}
-        </p>
-        {validation.problems.map((p) => (
-          <p
-            key={`${p.line}-${p.code}-${p.message}`}
-            className={`mt-2 text-sm ${p.severity === "bloquant" ? "text-destructive" : "text-muted-foreground"}`}
-          >
-            Ligne {p.line} · {p.code} · {p.message}
+      </Card>
+      <Card size="sm">
+        <CardContent className="space-y-2">
+          <SectionTitle>Contrôles et équilibre</SectionTitle>
+          <p className="figure">
+            Débit {frMoney(balance.totalDebit)} · Crédit {frMoney(balance.totalCredit)} · Écart{" "}
+            {frMoney(balance.difference)}{" "}
+            <Badge variant={balance.balanced ? "success" : "danger"}>
+              {balance.balanced ? "Équilibrée" : "Déséquilibrée"}
+            </Badge>
           </p>
-        ))}
-      </div>
+          {totals.coherenceMessage && rows.length > 0 && (
+            <p className={`text-sm ${totals.coherent ? "text-success" : "text-destructive"}`}>
+              {totals.coherenceMessage}
+            </p>
+          )}
+          {validation.problems.length === 0 && (
+            <p className="text-sm text-muted-foreground">Aucun contrôle en alerte.</p>
+          )}
+          <div className="max-h-56 overflow-auto">
+            {validation.problems.map((p) => (
+              <p
+                key={`${p.line}-${p.code}-${p.message}`}
+                className={`mt-1 text-sm ${p.severity === "bloquant" ? "text-destructive" : "text-muted-foreground"}`}
+              >
+                Ligne {p.line} · {p.code} · {p.message}
+              </p>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+      {(action === "PCA" || action === "FAE") && (
+        <EntryPanel
+          type={action}
+          month={month}
+          dirty={dirty}
+          canGenerate={canGenerate && (state?.revision ?? 0) > 0}
+          generateHint={entryHint}
+        />
+      )}
+      {action === "FAE" && (
+        <FaeValidationCard
+          month={month}
+          revision={state?.revision ?? 0}
+          dirty={dirty}
+          canValidate={!validation.hasBlocking && journal.lines.length > 0 && (state?.revision ?? 0) > 0}
+          hint={entryHint}
+          current={state?.faeValidation ?? null}
+          onValidated={() => setReload((n) => n + 1)}
+        />
+      )}
       <details className="glass overflow-auto p-4">
-        <summary>Aperçu de l’écriture ({journal.lines.length} lignes)</summary>
+        <summary className="cursor-pointer">Aperçu de l’écriture ({journal.lines.length} lignes)</summary>
         <table className="mt-4 w-full text-sm">
           <thead>
             <tr>
               {["Date", "Compte", "Libellé", "Débit", "Crédit", "Analytique"].map((h) => (
-                <th key={h} className="p-2 text-left">
+                <th key={h} className={`p-2 ${h === "Débit" || h === "Crédit" ? "text-right" : "text-left"}`}>
                   {h}
                 </th>
               ))}
@@ -367,14 +359,14 @@ export function CutoffWorkspace() {
           </thead>
           <tbody>
             {journal.lines.map((l, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: Read-only journal rows have no component state or unique invoice identifier.
+              // biome-ignore lint/suspicious/noArrayIndexKey: lignes d'aperçu en lecture seule, sans identifiant propre.
               <tr key={i} className="border-t">
                 <td className="p-2">{l.date}</td>
                 <td>{l.account}</td>
                 <td>{l.lineLabel}</td>
-                <td className="figure">{frMoney(l.debit)}</td>
-                <td className="figure">{frMoney(l.credit)}</td>
-                <td>{l.category}</td>
+                <td className="figure text-right">{frMoney(l.debit)}</td>
+                <td className="figure text-right">{frMoney(l.credit)}</td>
+                <td>{l.category ?? "—"}</td>
               </tr>
             ))}
           </tbody>

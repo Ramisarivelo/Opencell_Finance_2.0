@@ -1,9 +1,8 @@
 import type { CutoffEngine } from "../core/engine";
 import { applyPca, computePcaTotals } from "./calc";
 import { exportPca } from "./export";
-import { reconcilePca, toPcaRows } from "./import";
 import { buildPcaJournal } from "./journal";
-import { ALLOWED_PCA_REVENUE_ACCOUNTS, PCA_GRID_COLUMNS, PCA_JOURNAL_CODE, PCA_SPEC } from "./schema";
+import { ALLOWED_PCA_REVENUE_ACCOUNTS, PCA_GRID_COLUMNS, PCA_JOURNAL_CODE } from "./schema";
 import { validatePca } from "./validation";
 
 export const pcaEngine: CutoffEngine = {
@@ -35,10 +34,4 @@ export const pcaEngine: CutoffEngine = {
   },
   exportWorkbook: ({ computed, journal, variant, context, customColumns }) =>
     exportPca({ computed, journal, variant, customColumns, report: context.report }),
-  importSpec: PCA_SPEC,
-  importRows: (detection, options) => {
-    const { rows, warnings } = toPcaRows(detection, { defaultAccount: options.defaultAccount });
-    return { rows, warnings, reconciliation: null };
-  },
-  reconcile: (rows, detection, context) => reconcilePca(rows, detection, context.closingDate),
 };

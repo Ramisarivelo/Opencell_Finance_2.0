@@ -63,7 +63,23 @@ export type CellPrimitive = string | number | boolean | Date | null | CellError;
  */
 export function cellValue(cell: ExcelJS.Cell | undefined): CellPrimitive {
   if (!cell) return null;
-  return normalizeValue(cell.value);
+  return normalizeValue(withZeroResult(cell));
+}
+
+/** exceljs perd un résultat de formule égal à 0 dans `cell.value` : on le retrouve dans le modèle. */
+function withZeroResult(cell: ExcelJS.Cell): ExcelJS.CellValue {
+  const value = cell.value;
+  if (
+    value &&
+    typeof value === "object" &&
+    ("formula" in value || "sharedFormula" in value) &&
+    !("result" in value)
+  ) {
+    const result = (cell as unknown as { model?: { result?: ExcelJS.CellFormulaValue["result"] } }).model
+      ?.result;
+    if (result !== undefined) return { ...value, result } as ExcelJS.CellValue;
+  }
+  return value;
 }
 
 export function normalizeValue(value: ExcelJS.CellValue): CellPrimitive {
@@ -88,8 +104,8 @@ export function isFormula(cell: ExcelJS.Cell | undefined): boolean {
 
 /** `true` si la formule n'a pas de résultat en cache (classeur jamais recalculé). */
 export function missingFormulaCache(cell: ExcelJS.Cell | undefined): boolean {
-  if (!isFormula(cell)) return false;
-  const result = (cell?.value as ExcelJS.CellFormulaValue).result;
+  if (!cell || !isFormula(cell)) return false;
+  const result = (withZeroResult(cell) as ExcelJS.CellFormulaValue).result;
   return result === undefined || result === null;
 }
 

@@ -4,6 +4,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -16,6 +17,8 @@ import { createdAt } from "./shared";
 // Tables du module « overdue » (Factures en retard).
 
 /**
+ * @deprecated Remplacée par `overdue_invoice` + `overdue_sync_state` (synchronisation
+ * incrémentale). Plus lue ni écrite ; table à supprimer par l'intégrateur.
  * Extraction Pennylane des factures en retard, construite par lots bornés
  * (`state` = état sérialisé de `ExtractionState`). Seule la dernière extraction
  * complète d'une société est conservée ; une extraction en échec n'efface rien.
@@ -83,6 +86,8 @@ export const overdueDateChange = pgTable(
 );
 
 /**
+ * @deprecated Publication SharePoint / Power BI supprimée : remplacée par
+ * `overdue_payment_date`. Plus lue ni écrite ; table à supprimer par l'intégrateur.
  * Dernière publication SharePoint / Power BI par périmètre (espace de travail,
  * jeu de données, société) : remplace `last_publication.json`. La copie locale
  * du classeur d'origine est remplacée par l'historique des versions SharePoint :
@@ -110,6 +115,7 @@ export const overduePublication = pgTable("overdue_publication", {
 });
 
 /**
+ * @deprecated Voir `overdue_publication`.
  * Verrou de publication (remplace le fichier `.lock` créé en O_EXCL) : une
  * ligne par périmètre. Un verrou plus ancien que la durée maximale d'une
  * fonction est considéré comme abandonné.
@@ -120,3 +126,107 @@ export const overduePublicationLock = pgTable("overdue_publication_lock", {
   actor: text().notNull(),
   acquiredAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Factures clients échues et impayées, miroir local de Pennylane
+ * (`GET /customer_invoices`), tenu à jour de façon incrémentale. Une ligne par
+ * facture ; une facture soldée, annulée ou supprimée est retirée. Le statut
+ * « À traiter » / « Traité » n'est pas stocké ici : une facture est « Traitée »
+ * si une ligne existe dans `overdue_correction`.
+ */
+export const overdueInvoice = pgTable(
+  "overdue_invoice",
+  {
+    companyId: text().notNull(),
+    invoiceId: text().notNull(),
+    invoiceNumber: text().notNull(),
+    customerId: text().notNull(),
+    customer: text().notNull(),
+    currency: text().notNull(),
+    invoiceDate: date().notNull(),
+    dueDate: date().notNull(),
+    /** Total TTC de la facture. */
+    total: numeric({ precision: 18, scale: 2 }).notNull(),
+    /** Solde restant dû TTC (`remaining_amount_with_tax`). */
+    remaining: numeric({ precision: 18, scale: 2 }).notNull(),
+    /** Lignes `[{ lineId, amountInclVat, baseAmountExVat }]`, lues une fois par version de facture. */
+    lines: jsonb().notNull(),
+    /** `updated_at` Pennylane de la version synchronisée. */
+    pennylaneUpdatedAt: text(),
+    /** Première apparition dans la liste des retards (met en avant les nouvelles factures). */
+    firstSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.companyId, t.invoiceId] }),
+    index("overdue_invoice_due_idx").on(t.companyId, t.dueDate),
+  ],
+);
+
+/**
+ * État de la synchronisation incrémentale d'une société : filigrane `updated_at`
+ * de la dernière synchronisation terminée et exécution en cours (par lots,
+ * reprise par curseur, verrou optimiste `step`).
+ */
+export const overdueSyncState = pgTable("overdue_sync_state", {
+  companyId: text().primaryKey(),
+  /** Filigrane : les modifications Pennylane antérieures sont déjà intégrées. */
+  watermark: text(),
+  /** Date de référence (« aujourd'hui ») de la dernière synchronisation terminée. */
+  lastAsOfDate: date(),
+  lastSyncAt: timestamp({ withTimezone: true }),
+  /** Première synchronisation complète terminée (« Nouvelle » ne s'applique qu'après). */
+  initialSyncAt: timestamp({ withTimezone: true }),
+  lastFullSyncAt: timestamp({ withTimezone: true }),
+  lastStats: jsonb(),
+  /** idle | running | failed */
+  status: text().notNull().default("idle"),
+  /** État sérialisé de l'exécution en cours (`SyncRun`), null au repos. */
+  run: jsonb(),
+  step: integer().notNull().default(0),
+  error: text(),
+  startedBy: text(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * POINT D'INTÉGRATION POWER BI. Dates de paiement attendues validées, une ligne
+ * par ligne de facture (granularité de `Fact_Revenue`). Écrite dans la même
+ * transaction que la validation. Voir `docs/retards-powerbi.md`.
+ *
+ * Clé de fusion Power BI : `invoice_id` = « Invoice ID » (numéro de facture) et
+ * `invoice_line_id` = « Invoice Line ID » (identifiant de ligne Pennylane ;
+ * chaîne vide si Pennylane ne renvoie aucune ligne). `pennylane_invoice_id` est
+ * l'identifiant technique.
+ */
+export const overduePaymentDate = pgTable(
+  "overdue_payment_date",
+  {
+    companyId: text().notNull(),
+    /** Identifiant technique Pennylane de la facture. */
+    pennylaneInvoiceId: text().notNull(),
+    /** Identifiant de ligne Pennylane ('' si facture sans ligne). */
+    invoiceLineId: text().notNull(),
+    /** Numéro de facture affiché (« Invoice ID » de Fact_Revenue). */
+    invoiceId: text().notNull(),
+    customer: text().notNull(),
+    dueDate: date().notNull(),
+    currency: text().notNull(),
+    amountInclVat: numeric({ precision: 18, scale: 2 }).notNull(),
+    baseAmountExVat: numeric({ precision: 18, scale: 2 }).notNull(),
+    /** Solde restant de la facture entière à la validation. */
+    invoiceRemaining: numeric({ precision: 18, scale: 2 }).notNull(),
+    /** « Date payment expected ». */
+    expectedPaymentDate: date().notNull(),
+    revision: integer().notNull(),
+    validatedBy: text().notNull(),
+    validatedAt: timestamp({ withTimezone: true }).notNull(),
+    /** validated (facture encore due) | closed (facture soldée ou retirée de Pennylane). */
+    status: text().notNull().default("validated"),
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.companyId, t.pennylaneInvoiceId, t.invoiceLineId] }),
+    index("overdue_payment_date_invoice_idx").on(t.companyId, t.invoiceId),
+  ],
+);
