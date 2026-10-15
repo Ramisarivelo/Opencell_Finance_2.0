@@ -20,11 +20,9 @@ import type {
  * Publication des écritures de cut-off dans Pennylane (port de
  * `pca_publishing.py` et `fae_publishing.py`).
  *
- * L'ancienne application publiait PCA et FAE avec ce plan strict v2, et
- * AAE / CCA / FNP avec l'exporteur générique plus ancien (`exporter.py`).
- * Ici les cinq types passent par le même plan strict et le même publieur
- * idempotent ; seul le journal attendu diffère : « SI » pour l'AAE, « SIT »
- * pour les autres.
+ * Le plan strict v2 et le publieur idempotent sont communs aux types ; seul
+ * le journal attendu diffère : « SI » pour l'AAE, « SIT » pour PCA et FAE.
+ * L'application publie PCA et FAE ; l'AAE reste en export Excel et simulation.
  */
 
 export type CutoffType = ActionCode;
@@ -35,8 +33,6 @@ type CompanyReader = PennylaneReader & { getCurrentCompany(): Promise<{ id: stri
 export const EXPECTED_JOURNAL_CODE: Record<CutoffType, string> = {
   PCA: "SIT",
   FAE: "SIT",
-  CCA: "SIT",
-  FNP: "SIT",
   AAE: "SI",
 };
 

@@ -8,7 +8,7 @@ import type { Balance, JournalLine } from "./types";
  * Mise en forme commune des exports Excel de cut-off, identique à
  * l'ancienne application (`export/excel.py`) : en-tête orange F52401 en
  * Calibri gras blanc, volets figés en A2, quadrillage masqué, totaux en gras
- * sur fond rosé (ou jaune pour CCA/FNP), écritures jaunes et contrepartie grise.
+ * sur fond rosé, écritures jaunes et contrepartie grise.
  */
 
 export const HEADER_FILL = "FFF52401";

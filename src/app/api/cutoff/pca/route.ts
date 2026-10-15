@@ -5,34 +5,38 @@ import { getDb } from "@/lib/db";
 import { cutoffExtractionJob } from "@/lib/db/schema";
 import { PennylaneClient } from "@/lib/integrations/pennylane/client";
 import {
-  loadBatch,
-  mapLines,
-  type PcaLoadState,
-  stopReason,
-} from "@/lib/integrations/pennylane/cutoff-pca/loading";
-import type { PennylaneDocument } from "@/lib/integrations/pennylane/cutoff-types";
+  advancePca,
+  DEFAULT_ISSUED_MONTHS,
+  newPcaState,
+  type PcaJobState,
+} from "@/lib/integrations/pennylane/cutoff-pca/extraction";
 import { pennylaneConfig } from "@/lib/server/env";
 import { requireUser } from "@/lib/server/session";
-import type { Row } from "@/modules/cutoff/core/types";
-import { readPage } from "@/modules/overdue/extraction";
+
 export const maxDuration = 300;
-type JobState = {
-  company: string;
-  docs: PennylaneDocument[];
-  cursor: string | null;
-  seen: string[];
-  pages: number;
-  load: PcaLoadState | null;
-  rows: Row[];
-  warnings: string[];
-};
+
 const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+
+/**
+ * Extraction PCA par lots (POST) puis lecture des lignes par pages (GET).
+ * Chaque POST avance d'un lot borné en temps et en appels (≈ 25 s) ; le navigateur
+ * relance avec l'identifiant renvoyé jusqu'à `complete`, ce qui alimente la barre
+ * de progression. Un lot en erreur conserve son avancement : relancer reprend.
+ */
 export async function POST(request: Request) {
   const user = await requireUser();
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json({ error: "Origine refusée." }, { status: 403 });
+  let jobId: string | undefined;
   try {
-    const input = z.object({ month: monthSchema, id: z.uuid().optional() }).parse(await request.json());
+    const input = z
+      .object({
+        month: monthSchema,
+        id: z.uuid().optional(),
+        /** Fenêtre d'émission en mois avant la clôture (0 = aucune borne basse). */
+        issuedMonths: z.number().int().min(0).max(120).default(DEFAULT_ISSUED_MONTHS),
+      })
+      .parse(await request.json());
     const db = await getDb();
     const client = new PennylaneClient();
     let job: typeof cutoffExtractionJob.$inferSelect;
@@ -51,16 +55,13 @@ export async function POST(request: Request) {
       job = found;
     } else {
       const company = await client.getCurrentCompany();
-      const state: JobState = {
+      const state = newPcaState({
         company: company.id,
-        docs: [],
-        cursor: null,
-        seen: [],
-        pages: 0,
-        load: null,
-        rows: [],
-        warnings: [],
-      };
+        month: input.month,
+        closingDate: lastDay(input.month),
+        issuedMonths: input.issuedMonths,
+      });
+      state.stats.requests = 1;
       [job] = await db
         .insert(cutoffExtractionJob)
         .values({
@@ -73,72 +74,50 @@ export async function POST(request: Request) {
         })
         .returning();
     }
-    const state = job.state as JobState;
-    if (state.company !== client.config.companyId) throw new Error("La société Pennylane a changé.");
-    let phase = job.phase;
-    if (job.status !== "done") {
-      if (phase === "listing") {
-        if (state.pages >= 1000) throw new Error("Limite de pagination atteinte.");
-        const seen = new Set(state.seen);
-        const page = await readPage(client, "/customer_invoices", {}, state.cursor, seen);
-        state.pages++;
-        state.cursor = page.next;
-        state.seen = [...seen];
-        const known = new Set(state.docs.map((d) => d.id));
-        for (const raw of page.items) {
-          const id = String(raw.id ?? "");
-          if (!id || known.has(id)) throw new Error("Facture absente ou répétée dans la pagination.");
-          known.add(id);
-          const date = String(raw.date ?? raw.issued_at ?? "").slice(0, 10);
-          if (!date || date <= lastDay(input.month))
-            state.docs.push({
-              id,
-              documentType: "customer_invoice",
-              date: date || null,
-              amount: raw.amount === undefined ? null : String(raw.amount),
-              currency: String(raw.currency ?? "EUR"),
-              raw: { ...raw, _pennylane_endpoint: "customer_invoices" },
-            });
-        }
-        if (!page.next) phase = "details";
-      } else {
-        const batch = await loadBatch(client, state.docs, state.load, {
-          companyId: state.company,
-          closingDate: lastDay(input.month),
-          limits: { maxRequests: 15, maxSeconds: 20 },
-        });
-        const stopped = stopReason(state.load, batch.state, batch.progress);
-        if (stopped) throw new Error(stopped);
-        state.load = batch.state;
-        if (!batch.progress.pending) {
-          const mapped = mapLines(batch.enriched, lastDay(input.month));
-          state.rows = mapped.rows;
-          state.warnings = mapped.warnings;
-          phase = "done";
-        }
-      }
-      const [saved] = await db
-        .update(cutoffExtractionJob)
-        .set({ state, phase, status: phase === "done" ? "done" : "running", updatedAt: new Date() })
-        .where(and(eq(cutoffExtractionJob.id, job.id), eq(cutoffExtractionJob.updatedAt, job.updatedAt)))
-        .returning({ id: cutoffExtractionJob.id });
-      if (!saved) throw new Error("Un autre appel a avancé cette extraction. Réessayez.");
+    jobId = job.id;
+    const previous = job.state as PcaJobState;
+    if (previous.version !== 2) throw new Error("Extraction obsolète : relancez-la depuis le début.");
+    if (previous.company !== client.config.companyId) throw new Error("La société Pennylane a changé.");
+    if (job.status === "done") {
+      return Response.json({
+        id: job.id,
+        complete: true,
+        summary: previous.summary,
+        warnings: previous.warnings,
+        rows: previous.rows.length,
+      });
     }
+    const { state, progress, error } = await advancePca({ db, reader: client, state: previous });
+    const phase = state.phase;
+    const [saved] = await db
+      .update(cutoffExtractionJob)
+      .set({
+        state,
+        phase,
+        progress,
+        status: phase === "done" ? "done" : "running",
+        updatedAt: new Date(),
+      })
+      .where(and(eq(cutoffExtractionJob.id, job.id), eq(cutoffExtractionJob.updatedAt, job.updatedAt)))
+      .returning({ id: cutoffExtractionJob.id });
+    if (!saved) throw new Error("Un autre appel a avancé cette extraction. Réessayez.");
+    if (error) return Response.json({ error, id: job.id, progress }, { status: 400 });
     return Response.json({
       id: job.id,
       complete: phase === "done",
-      phase,
-      invoices: state.docs.length,
-      rows: state.rows.length,
+      progress,
+      summary: state.summary,
       warnings: state.warnings,
+      rows: state.rows.length,
     });
   } catch (e) {
     return Response.json(
-      { error: e instanceof Error ? e.message : "Extraction PCA impossible." },
+      { error: e instanceof Error ? e.message : "Extraction PCA impossible.", id: jobId },
       { status: 400 },
     );
   }
 }
+
 export async function GET(request: Request) {
   await requireUser();
   const url = new URL(request.url);
@@ -152,9 +131,9 @@ export async function GET(request: Request) {
     .select()
     .from(cutoffExtractionJob)
     .where(and(eq(cutoffExtractionJob.id, id), eq(cutoffExtractionJob.status, "done")));
-  if (!job || (job.state as JobState).company !== pennylaneConfig().companyId)
+  if (!job || (job.state as PcaJobState).company !== pennylaneConfig().companyId)
     return Response.json({ error: "Extraction introuvable." }, { status: 404 });
-  const rows = (job.state as JobState).rows;
+  const rows = (job.state as PcaJobState).rows;
   return Response.json({
     rows: rows.slice(offset, offset + 500),
     next: offset + 500 < rows.length ? offset + 500 : null,

@@ -1,23 +1,18 @@
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { norm } from "@/lib/core/text";
-import type { CellRaw, WorkbookData } from "../core/detection";
-import { detectTable } from "../core/detection";
 import { CutoffExportError, workbookBuffer } from "../core/excel-export";
 import { checkBalance } from "../core/journal";
-import { fixtureRows, fixtureText } from "../core/test-fixtures";
+import { fixtureRows } from "../core/test-fixtures";
 import { errorsOf, type Row, warningsOf } from "../core/types";
 import type { VatReferential } from "../core/vat";
-import { readCsvText } from "../core/workbook-reader";
 import { applyAae, computeAaeRow, computeAaeTotals } from "./calc";
 import { exportAae } from "./export";
-import { AaeImportError, reconcileAae, toAaeRows } from "./import";
 import { aaeEngine } from "./index";
 import { buildAaeJournal } from "./journal";
-import { AAE_SPEC } from "./schema";
 import { validateAae } from "./validation";
 
-// Port de legacy/tests/test_cutoff_aae*.py (calcul, validation, journal, import, export, recette).
+// Port de legacy/tests/test_cutoff_aae*.py (calcul, validation, journal, export, recette).
 const CUTOFF = "2026-08-31";
 const FIXTURE = "aae_aout_2026.csv";
 
@@ -249,129 +244,6 @@ describe("journal AAE", () => {
   });
 });
 
-function aaeWorkbook(rows: CellRaw[][], sheet = "AAE"): WorkbookData {
-  const header = [null, "Client", "Libellé facture", "Montant HT", "Code analytique", "TVA %", "TVA", "TTC"];
-  const values: CellRaw[][] = [
-    ["OPENCELL", null],
-    ["AAE", null],
-    [null, null],
-    [null, null],
-    [...header, "N° compte", "Date début", "Date fin", "Raisons", "Actions"],
-    ...rows.map((row) => [null, ...row]),
-    [
-      " TOTAL AVOIRS A ETABLIR",
-      null,
-      null,
-      rows.reduce((sum, row) => sum + Number(row[2]), 0),
-      null,
-      null,
-      rows.reduce((sum, row) => sum + Number(row[5]), 0),
-      rows.reduce((sum, row) => sum + Number(row[6]), 0),
-    ],
-  ];
-  return {
-    sheets: [{ name: sheet, values, formulas: {}, hiddenRows: [], hidden: false }],
-    sourceName: "aae.xlsx",
-  };
-}
-
-describe("import AAE", () => {
-  const ref = referential({ DEMOCLIENTAZ: "0.2" });
-  const first: CellRaw[] = [
-    "DEMOCLIENTAZ",
-    "Avoir janvier",
-    5000,
-    "SUTST-FR-T20",
-    "20 %",
-    1000,
-    6000,
-    706,
-    null,
-    null,
-    "",
-    "",
-  ];
-
-  it("gère le total et ne reprend pas TVA/TTC", () => {
-    const second: CellRaw[] = [
-      "DEMOCLIENTAZ",
-      "Avoir février",
-      100,
-      "ANA",
-      "20 %",
-      20,
-      120,
-      706,
-      null,
-      null,
-      "",
-      "",
-    ];
-    const detection = detectTable(aaeWorkbook([first, second]), AAE_SPEC);
-    expect(detection.detectedType).toBe("aae");
-    expect(detection.rows).toHaveLength(2);
-    expect(detection.totalRow).not.toBeNull();
-    const { rows, warnings } = toAaeRows(detection);
-    expect(rows.map((row) => row["Ligne fichier"])).toEqual(["6", "7"]);
-    expect([rows[0].TVA, rows[0].TTC]).toEqual([null, null]);
-    expect(warnings).toEqual([]);
-  });
-
-  it("convertit un CSV aux colonnes renommées", () => {
-    const csv =
-      "Client;Désignation;HT;Analytique;Taux TVA;Compte général;Motif\nSiplec;Avoir;1 234,56;ANA;20,00 %;706;remise\n";
-    const detection = detectTable(readCsvText(csv, "aae.csv"), AAE_SPEC);
-    expect(detection.status).toBe("pret");
-    const [row] = toAaeRows(detection).rows;
-    expect([row["Montant HT"], row["TVA %"], row["N° compte"]]).toEqual(["1234.56", "0.2", "706"]);
-  });
-
-  it("signale un écart de contrôle par ligne", () => {
-    const detection = detectTable(aaeWorkbook([first]), AAE_SPEC);
-    const { rows, controls } = toAaeRows(detection);
-    expect(reconcileAae(rows, controls, detection, ref).coherent).toBe(true);
-    controls[0] = { ...controls[0], TVA: 999 };
-    const report = reconcileAae(rows, controls, detection, ref);
-    expect(report.coherent).toBe(false);
-    expect(report.alerts.some((alert) => alert.includes("TVA du fichier"))).toBe(true);
-  });
-
-  it("refuse une feuille FAE et un mapping incomplet", () => {
-    const fae: WorkbookData = {
-      sheets: [
-        {
-          name: "FAE ",
-          values: [
-            ["FAE"],
-            [
-              "Client",
-              "Libellé facture",
-              "Montant HT",
-              "Code analytique",
-              "Date facturation anticipée",
-              "N° compte",
-            ],
-            ["DEMOCLIENTAZ", "Avoir", 100, "ANA", "01/09/2026", 706],
-          ],
-          formulas: {},
-          hiddenRows: [],
-          hidden: false,
-        },
-      ],
-      sourceName: "fae.xlsx",
-    };
-    const detection = detectTable(fae, AAE_SPEC);
-    expect(detection.detectedType).toBe("fae");
-    expect(() => toAaeRows(detection)).toThrow(AaeImportError);
-    const incomplete = detectTable(
-      readCsvText("Client;Montant HT;Code analytique;TVA %\nSiplec;100;ANA;20 %\n", "i.csv"),
-      AAE_SPEC,
-    );
-    expect(incomplete.status).toBe("mapping_incomplet");
-    expect(() => toAaeRows(incomplete)).toThrow(AaeImportError);
-  });
-});
-
 describe("export AAE", () => {
   const frame = computedFixture();
   const validation = validateAae(frame, CUTOFF, REF);
@@ -486,13 +358,9 @@ describe("export AAE", () => {
 });
 
 describe("recette AAE de bout en bout", () => {
-  it("CSV → détection → calcul → validation → journal → export", async () => {
-    const detection = detectTable(readCsvText(fixtureText(FIXTURE), FIXTURE), AAE_SPEC);
-    expect([detection.detectedType, detection.status, detection.rows.length]).toEqual(["aae", "pret", 5]);
-    const { rows, controls } = toAaeRows(detection);
-    expect(rows.map((row) => row["Ligne fichier"])).toEqual(["2", "3", "4", "5", "6"]);
-    const report = reconcileAae(rows, controls, detection, REF);
-    expect(report.coherent).toBe(true);
+  it("grille → calcul → validation → journal → export", async () => {
+    const rows = fixtureRows(FIXTURE);
+    expect(rows).toHaveLength(5);
     const context = { month: "2026-08", closingDate: CUTOFF, vat: REF };
     const computed = aaeEngine.compute(rows, context);
     expect(computeAaeTotals(computed)).toMatchObject({
@@ -506,20 +374,8 @@ describe("recette AAE de bout en bout", () => {
     const journal = aaeEngine.buildJournal(computed, context, validation);
     expect(journal.lines).toHaveLength(14);
     expect(checkBalance(journal.lines).balanced).toBe(true);
-    const book = await reopen(
-      await exportAae({
-        computed,
-        journal,
-        variant: "both",
-        customColumns: [],
-        report: { Fichier: FIXTURE, ...report.details },
-      }),
-    );
-    expect(book.worksheets.map((sheet) => sheet.name)).toEqual([
-      "AAE_Input",
-      "AAE_Ecriture",
-      "AAE_Import_Rapport",
-    ]);
+    const book = await reopen(await exportAae({ computed, journal, variant: "both", customColumns: [] }));
+    expect(book.worksheets.map((sheet) => sheet.name)).toEqual(["AAE_Input", "AAE_Ecriture"]);
     expect(book.getWorksheet("AAE_Input")?.rowCount).toBe(7);
     const entry = book.getWorksheet("AAE_Ecriture") as ExcelJS.Worksheet;
     expect(entry.rowCount).toBe(17);

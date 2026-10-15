@@ -45,7 +45,7 @@ export const SECTIONS: ModuleSection[] = [
         key: "cutoff",
         href: "/cut-off",
         title: "Écritures de cut-off",
-        summary: "Préparez les PCA, FAE, AAE, CCA et FNP du mois de clôture.",
+        summary: "Contrôlez PCA, FAE et AAE, puis générez les écritures du mois de clôture dans Pennylane.",
         icon: "calendar-check",
         status: "live",
       },
