@@ -1,7 +1,7 @@
 import type { IsoDate } from "@/lib/core/dates";
 
 /**
- * Ligne de facture réelle issue de Power BI `Fact_Revenue` (TransType = "Invoice").
+ * Ligne réelle issue de Power BI `Fact_Revenue` (Source = Pennylane ou Legacy).
  * Montants et taux en chaînes décimales exactes ("1234.50", "0.2").
  *
  * Utilisée par :

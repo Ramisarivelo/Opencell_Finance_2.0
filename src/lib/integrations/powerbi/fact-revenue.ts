@@ -52,6 +52,12 @@ const DATE_FIELDS = new Set<keyof FactRevenueLine>([
 ]);
 const MONEY_FIELDS = new Set<keyof FactRevenueLine>(["baseAmountExVat", "amountVat", "amountIncVat"]);
 
+/**
+ * Données RÉELLES = lignes dont la source est Pennylane ou Legacy (pas de filtre sur TransType :
+ * les autres sources de Fact_Revenue sont du prévisionnel ou des accruals).
+ */
+const REAL_SOURCE = `LOWER(TRIM('${TABLE}'[Source])) IN { "pennylane", "legacy" }`;
+
 function selectColumns(): string {
   return Object.keys(COLUMNS)
     .map((column) => `"${column}", '${TABLE}'[${column}]`)
@@ -64,7 +70,7 @@ function rangeQuery(from: IsoDate, to: IsoDate): string {
   return `EVALUATE
 SELECTCOLUMNS(
   FILTER('${TABLE}',
-    '${TABLE}'[TransType] = "Invoice" &&
+    ${REAL_SOURCE} &&
     '${TABLE}'[Invoice date] >= DATE(${fy}, ${fm}, ${fd}) &&
     '${TABLE}'[Invoice date] < DATE(${ty}, ${tm}, ${td})),
     ${selectColumns()}
@@ -72,8 +78,8 @@ SELECTCOLUMNS(
 }
 
 const BOUNDS_QUERY = `EVALUATE ROW(
-  "first", CALCULATE(MIN('${TABLE}'[Invoice date]), '${TABLE}'[TransType] = "Invoice"),
-  "last", CALCULATE(MAX('${TABLE}'[Invoice date]), '${TABLE}'[TransType] = "Invoice"))`;
+  "first", CALCULATE(MIN('${TABLE}'[Invoice date]), FILTER('${TABLE}', ${REAL_SOURCE})),
+  "last", CALCULATE(MAX('${TABLE}'[Invoice date]), FILTER('${TABLE}', ${REAL_SOURCE})))`;
 
 function toLine(row: Record<string, unknown>): FactRevenueLine {
   const line = {} as Record<keyof FactRevenueLine, string | null>;

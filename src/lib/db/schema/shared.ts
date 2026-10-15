@@ -40,7 +40,7 @@ export const auditLog = pgTable(
 
 /**
  * Instantané local des lignes de factures Power BI `Fact_Revenue`
- * (TransType = "Invoice"). Une seule extraction est conservée ; elle sert au
+ * (Source = Pennylane ou Legacy). Une seule extraction est conservée ; elle sert au
  * reclassement de la Base de facturation, aux mois réels du module MRR, aux
  * délais de paiement et aux taux de TVA du cut-off FAE.
  */
