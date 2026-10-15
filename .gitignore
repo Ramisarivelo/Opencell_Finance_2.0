@@ -43,9 +43,20 @@ analyses/models/**
 *.sqlite*
 *.zip
 *.csv
-!tests/cutoff/fixtures/*.csv
+!legacy/tests/cutoff/fixtures/*.csv
 Prediction_delai_reglement/
 projet_delai_reglement/
 
 # Modèle public vide : aucune ligne client.
-!MRR/referentiel_forecast_modele.xlsx
+!legacy/MRR/referentiel_forecast_modele.xlsx
+
+# Next.js / Node
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+.pglite/
+.tmp/
