@@ -250,3 +250,82 @@ describe("export au format MRR final", () => {
     expect(imported.content.lines.filter((l) => l.scenarioKey === "HYPOTHESE-OP")).toHaveLength(3);
   });
 });
+
+describe("import : mouvements dérivés par la règle DAX (code projet × scénario)", () => {
+  /** Ré-implémentation indépendante de la règle DAX sur la table mensuelle (nombres simples). */
+  function independentDax(
+    content: Awaited<ReturnType<typeof parseMrrWorkbook>>["content"],
+    scenarioKey: string,
+  ) {
+    const lines = content.lines.filter((l) => l.scenarioKey === scenarioKey);
+    const first = content.horizon.start;
+    const months: string[] = [];
+    for (let y = Number(first.slice(0, 4)); y <= Number(content.horizon.end.slice(0, 4)); y++) {
+      for (let m = 1; m <= 12; m++) {
+        const month = `${y}-${String(m).padStart(2, "0")}`;
+        if (month >= first && month <= content.horizon.end) months.push(month);
+      }
+    }
+    const table = new Map<string, number[]>();
+    for (const l of lines) {
+      const row = table.get(l.projectCode) ?? months.map(() => 0);
+      months.forEach((month, i) => {
+        row[i] += Number(l.values[month] ?? 0);
+      });
+      table.set(l.projectCode, row);
+    }
+    const out = months.map(() => ({ new: 0, react: 0, up: 0, down: 0, churn: 0 }));
+    for (const row of table.values()) {
+      const firstActive = row.findIndex((v, i) => i > 0 && v > 0);
+      const firstYear =
+        row[0] > 0
+          ? Number(first.slice(0, 4)) - 1
+          : firstActive >= 0
+            ? Number(months[firstActive].slice(0, 4))
+            : null;
+      for (let i = 1; i < months.length; i++) {
+        const mrr = row[i];
+        const prev = row[i - 1];
+        const delta = mrr - prev;
+        const newYear = firstYear !== null && Number(months[i].slice(0, 4)) === firstYear;
+        let kind: "new" | "react" | "up" | "down" | "churn" | null;
+        if (newYear && mrr > 0) kind = "new";
+        else if (mrr === 0 && prev > 0) kind = "churn";
+        else if (mrr > 0 && prev === 0 && !newYear) kind = "react";
+        else if (delta > 0 && prev > 0) kind = "up";
+        else if (delta < 0 && mrr > 0) kind = "down";
+        else kind = null;
+        if (kind) out[i][kind] += delta;
+      }
+    }
+    return { months, out };
+  }
+
+  it("égale la ré-implémentation indépendante ; export puis import redonne les mêmes mouvements", async () => {
+    const data = synthetic();
+    const imported = await parseMrrWorkbook(await buffer(data), exportFileName(data));
+    const { toMrrLines } = await import("./engine/reconcile");
+    const { computeScenario } = await import("./engine/scenario");
+    const lines = toMrrLines(imported.content);
+    for (const scenario of imported.content.scenarios) {
+      const computed = computeScenario(
+        lines.filter((l) => l.scenarioId === scenario.key),
+        imported.content.horizon,
+        imported.content.horizon.end,
+      );
+      const expected = independentDax(imported.content, scenario.key);
+      expected.months.forEach((month, i) => {
+        const b = computed.monthly[i];
+        expect(b.month).toBe(month);
+        expect(Number(b.newMrr), `${scenario.code} ${month} new`).toBeCloseTo(expected.out[i].new, 2);
+        expect(Number(b.reactivation)).toBeCloseTo(expected.out[i].react, 2);
+        expect(Number(b.upsell)).toBeCloseTo(expected.out[i].up, 2);
+        expect(Number(b.downsell)).toBeCloseTo(expected.out[i].down, 2);
+        expect(Number(b.churn)).toBeCloseTo(expected.out[i].churn, 2);
+      });
+    }
+    // Aller-retour : les blocs écrits par l'export sont ceux de la règle DAX (Reactivation repliée dans New).
+    expect(imported.reconciliation.closingMismatches).toBe(0);
+    expect(imported.reconciliation.differenceCount).toBe(0);
+  });
+});
