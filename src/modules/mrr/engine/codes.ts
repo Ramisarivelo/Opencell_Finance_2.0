@@ -1,4 +1,5 @@
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
+import { frMonth } from "@/lib/core/format";
 import { type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import type { MrrLine } from "./model";
@@ -155,7 +156,7 @@ export function explainClass(
   const year = period.slice(0, 4);
   switch (type) {
     case "New":
-      return `sera classé New : le code ${code} est nouveau en ${year} (première activité ${firstPeriod ?? period}) ; toute variation de l'année de création est un New.`;
+      return `sera classé New : le code ${code} est nouveau en ${year} (première activité en ${frMonth(firstPeriod ?? period)}) ; toute variation de l'année de création est un New.`;
     case "Reactivation":
       return `sera classé Reactivation : le code ${code} était à 0 le mois précédent après son année de création.`;
     case "Churn":

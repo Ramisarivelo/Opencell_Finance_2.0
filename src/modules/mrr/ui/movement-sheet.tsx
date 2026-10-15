@@ -862,7 +862,6 @@ export function MovementSheet({
                       setForm({
                         ...form,
                         month: e.target.value,
-                        picked: form.mode === "add" ? null : form.picked,
                       })
                     }
                   >
@@ -966,7 +965,7 @@ export function MovementSheet({
               {/* Impact en direct */}
               <section aria-live="polite" className="rounded-lg border bg-card/70 p-3">
                 <h3 className="text-sm font-semibold text-ink">Impact sur le pont du MRR</h3>
-                {needsAmount && !plan.plan ? (
+                {(needsAmount || !form.picked) && !plan.plan ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {form.picked
                       ? "Saisissez un montant pour voir l'impact."

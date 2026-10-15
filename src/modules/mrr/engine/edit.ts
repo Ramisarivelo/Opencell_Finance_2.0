@@ -384,7 +384,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   if (request.kind === "movement" && request.action !== "cancel" && expected) {
     if (newType !== expected.type || !newDelta.eq(expected.amount)) {
       notes.push(
-        `Au ${frMonth(request.month)}, le mouvement ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel)}` +
+        `En ${frMonth(request.month)}, le mouvement ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel)}` +
           (newDelta.eq(expected.amount)
             ? ""
             : ` Montant du code : ${signedMoney(newDelta)} (les autres lignes du code sont incluses).`),
@@ -393,7 +393,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     if (isMovementClass(newType)) meta.type = newType;
   } else if (request.kind === "level" && !newDelta.eq(oldDelta)) {
     notes.push(
-      `Au ${frMonth(request.month)}, le code ${codeLabel} ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel).replace(/^sera classé/, "est classé")}`,
+      `En ${frMonth(request.month)}, le code ${codeLabel} ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel).replace(/^sera classé/, "est classé")}`,
     );
   } else if (request.kind === "movement" && request.action === "cancel" && !newDelta.eq(0)) {
     notes.push("D'autres lignes du code gardent un écart ce mois-là.");
