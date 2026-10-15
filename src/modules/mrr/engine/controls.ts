@@ -4,7 +4,6 @@ import { norm } from "@/lib/core/text";
 import {
   type CalculatedRow,
   type CalculationIssue,
-  calculateMrr,
   type MrrInputRow,
   normalizeRow,
   seriesKeyOf,
@@ -185,7 +184,7 @@ export function versionInputRows(data: VersionData): MrrInputRow[] {
   );
 }
 
-// ——— Port de `build_summary` (synthèse consolidée, export Summary) ———
+// ——— Port de `build_summary` (synthèse par série, règle historique ; les mouvements du module sont dans `codes.ts`) ———
 
 export type SummaryMonthly = {
   scenario: string;
@@ -305,11 +304,4 @@ export function buildSummary(
     });
   }
   return { monthly, totals, controls };
-}
-
-/** Synthèse calculée d'une version (tous scénarios), pour l'export. */
-export function versionSummary(data: VersionData) {
-  const rows = versionInputRows(data);
-  const result = calculateMrr(rows, { openingConvention: "reference" });
-  return { ...buildSummary(rows, result.rows, { calculationIssues: result.issues }), calculation: result };
 }

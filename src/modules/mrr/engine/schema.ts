@@ -28,19 +28,28 @@ export const FREQUENCY_MONTHS: Record<Frequency, number> = {
   Annual: 12,
 };
 
-export const MOVEMENT_TYPES = ["New", "Upsell", "Downsell", "Churn"] as const;
+/**
+ * Mouvements du pont MRR (règle DAX du modèle Power BI, au niveau code projet × scénario) :
+ * voir `codes.ts`. Reactivation = reprise après l'année de création du code.
+ */
+export const MOVEMENT_TYPES = ["New", "Reactivation", "Upsell", "Downsell", "Churn"] as const;
 export type MovementType = (typeof MOVEMENT_TYPES)[number];
+
+/** Mouvements de l'ancienne règle par série (conservés pour `calculate.ts` / `operations.ts`, hors module). */
+export const LEGACY_MOVEMENT_TYPES = ["New", "Upsell", "Downsell", "Churn"] as const;
+export type LegacyMovementType = (typeof LEGACY_MOVEMENT_TYPES)[number];
 
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
   New: "New",
+  Reactivation: "Reactivation",
   Upsell: "Upsell",
   Downsell: "Downsell",
   Churn: "Churn",
 };
 
-/** Signe métier : New et Upsell positifs, Downsell et Churn négatifs. */
+/** Signe attendu à la saisie : New, Reactivation et Upsell positifs, Downsell et Churn négatifs. */
 export function movementSign(type: MovementType): 1 | -1 {
-  return type === "New" || type === "Upsell" ? 1 : -1;
+  return type === "Downsell" || type === "Churn" ? -1 : 1;
 }
 
 export function isFrequency(value: unknown): value is Frequency {

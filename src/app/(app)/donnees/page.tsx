@@ -44,7 +44,7 @@ export default async function DataSourcesPage() {
         <KpiCard
           label="Lignes de factures"
           value={snapshot ? frNumber(snapshot.rowCount, 0) : "—"}
-          context={snapshot ? "TransType = Invoice" : "Aucune extraction"}
+          context={snapshot ? "Source = Pennylane ou Legacy" : "Aucune extraction"}
         />
         <KpiCard
           label="Dernière facture"

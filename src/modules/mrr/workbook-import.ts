@@ -11,6 +11,13 @@ import {
   scenarioFor,
 } from "@/modules/billing/engine/scenarios";
 import type { ContentLine, ContentPs, ContentScenario, MrrContent } from "./engine/model";
+import {
+  type FileBlockAmount,
+  type FileRole,
+  type ReconciliationReport,
+  reconcileMovements,
+} from "./engine/reconcile";
+import { moduleCode, SCENARIO_KNOWN_CODES, slugCode } from "./engine/scenario-codes";
 import { normalizeFrequency, vatString } from "./engine/schema";
 
 /**
@@ -36,41 +43,23 @@ export type ImportedMrr = {
   scenarios: { code: string; label: string; lines: number }[];
   psRows: number;
   warnings: string[];
+  /**
+   * Rapprochement des blocs de mouvements du classeur avec les mouvements dérivés par la règle DAX
+   * (code projet × scénario). La règle DAX fait autorité ; le classeur n'est qu'informatif.
+   */
+  reconciliation: ReconciliationReport;
 };
-
-const KNOWN_CODES = new Set(["BC", "MC", "WC"]);
-
-function slugCode(name: string, taken: Set<string>): string {
-  const base =
-    name
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 12) || "SC";
-  let code = base;
-  let n = 2;
-  while (taken.has(code)) code = `${base.slice(0, 9)}-${n++}`;
-  taken.add(code);
-  return code;
-}
 
 /** Table des scénarios : alias de la Base de facturation + feuilles de scénario au nom libre. */
 function aliasesFor(sheets: { name: string; scenario: boolean }[]): ScenarioAlias[] {
   const aliases: ScenarioAlias[] = [...SCENARIO_ALIASES];
   const table = aliasTable(aliases);
-  const taken = new Set<string>([...KNOWN_CODES, ...table.values()]);
+  const taken = new Set<string>([...SCENARIO_KNOWN_CODES, ...table.values()]);
   for (const sheet of sheets) {
     if (!sheet.scenario || scenarioFor(sheet.name, table) !== null) continue;
     aliases.push([sheet.name, slugCode(sheet.name.trim(), taken)]);
   }
   return aliases;
-}
-
-/** « Sales - Funnel » est le scénario SF du module (MC côté Base de facturation). */
-function moduleCode(code: string, label: string): string {
-  return code === "MC" && /sales|funnel/i.test(label) ? "SF" : code;
 }
 
 const idKey = (client: string, code: string | null, product: string | null) =>
@@ -116,9 +105,25 @@ export async function parseMrrWorkbook(
   const lines = new Map<string, ContentLine>();
   const ps = new Map<string, ContentPs>();
   const months: string[] = [];
+  const blockTotals = new Map<string, FileBlockAmount>();
+  const FILE_ROLES = new Set<string>(["Opening", "New", "Upsell", "Downsell", "Churn", "Closing"]);
   for (const row of source.records) {
     const month = row.period.slice(0, 7);
     months.push(month);
+    if (FILE_ROLES.has(row.sourceBlock) && row.projectCode) {
+      const sk = scenarioCodes.get(row.scenario) ?? row.scenario;
+      const key = [sk, row.projectCode, month, row.sourceBlock].join("|");
+      const total = blockTotals.get(key);
+      if (total) total.amount = new D(total.amount).plus(row.amount).toFixed(2);
+      else
+        blockTotals.set(key, {
+          scenarioKey: sk,
+          projectCode: row.projectCode,
+          month,
+          role: row.sourceBlock as FileRole,
+          amount: new D(row.amount).toFixed(2),
+        });
+    }
     const scenarioKey = scenarioCodes.get(row.scenario) ?? row.scenario;
     if (row.sourceBlock === "Professional Services") {
       const amount = new D(row.amount);
@@ -206,6 +211,7 @@ export async function parseMrrWorkbook(
     scenarios: perScenario,
     psRows: content.ps.length,
     warnings,
+    reconciliation: reconcileMovements(content, [...blockTotals.values()]),
   };
 }
 

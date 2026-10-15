@@ -1,34 +1,55 @@
 import { type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
-import { bridgeStep, type CalculatedRow, type MrrInputRow } from "./calculate";
+import type { MrrInputRow } from "./calculate";
+import { buildCodeSeries, type CodeSeries, type DaxClass, isMovementClass } from "./codes";
 import type { Horizon, MrrLine, PsRow } from "./model";
 import { type MovementType, q } from "./schema";
 
 /**
- * Calculs d'un scénario du module : pont par ligne et par mois sur tout
- * l'horizon (mois absents = 0, convention « reference » au premier mois de
- * l'horizon, qui sert d'ouverture), agrégats mensuels, KPI annuels, séries des
- * graphiques et revenus (Licensing + Professional Services).
+ * Calculs d'un scénario du module : MRR par code projet et par mois sur tout l'horizon (mois absents
+ * = 0, le premier mois de l'horizon sert d'ouverture), mouvements par la règle DAX (`codes.ts`, au
+ * niveau code projet × scénario), agrégats mensuels, KPI annuels, séries des graphiques et revenus
+ * (Licensing + Professional Services).
+ *
+ * Le détail par sous-catégorie (produit) est conservé : chaque mouvement d'un code se ventile sur
+ * les lignes (client × produit) du code ; la ventilation hérite de la catégorie DAX du code et la
+ * somme des écarts des lignes égale l'écart du code (le pont reste exact).
  */
 
 export type MonthBridge = {
   month: IsoMonth;
   actual: boolean;
   opening: Dec;
+  /** MRR conservé = clôture hors New / Reactivation / Upsell (= ouverture + Downsell + Churn). */
   carryOver: Dec;
   newMrr: Dec;
+  reactivation: Dec;
   upsell: Dec;
   downsell: Dec;
   churn: Dec;
   closing: Dec;
+  /** Ouverture + mouvements − clôture (0 par construction). */
   bridgeGap: Dec;
+  /** Carry-over − (ouverture + Downsell + Churn), calculés séparément (0 par construction). */
   identityGap: Dec;
 };
 
+export type LineContribution = { lineId: string; client: string; product: string; delta: Dec };
+
+export type SubCategoryDetail = { product: string; previous: Dec; after: Dec; delta: Dec };
+
+/** Mouvement d'un code projet (règle DAX) : un par code, mois et scénario. */
 export type LineMovement = {
+  key: string;
+  codeKey: string;
+  /** Ligne principale du code (plus forte contribution) : cible par défaut d'une modification. */
   lineId: string;
+  contributions: LineContribution[];
+  /** Détail par sous-catégorie (produit) : écarts signés, somme = montant du mouvement. */
+  bySubCategory: SubCategoryDetail[];
   client: string;
   projectCode: string;
+  projectName: string | null;
   product: string;
   type: MovementType;
   month: IsoMonth;
@@ -38,11 +59,28 @@ export type LineMovement = {
   actual: boolean;
 };
 
+/** Ligne d'une ligne MRR pour un mois : sa part du pont de son code. */
+export type LineMonthRow = {
+  period: IsoMonth;
+  mrr: Dec;
+  previousMrr: Dec;
+  carryOver: Dec;
+  newMrr: Dec;
+  reactivation: Dec;
+  upsell: Dec;
+  downsell: Dec;
+  churn: Dec;
+  /** Catégorie DAX du code ce mois-là. */
+  type: DaxClass;
+};
+
 export type ScenarioComputation = {
   months: IsoMonth[];
   closingMonth: IsoMonth;
-  /** Lignes calculées par ligne MRR (une par mois de l'horizon). */
-  lineRows: Map<string, CalculatedRow[]>;
+  /** Séries par code projet (MRR agrégé et classification DAX). */
+  codes: CodeSeries[];
+  /** Lignes par ligne MRR (une par mois de l'horizon) : part de chaque ligne dans le pont de son code. */
+  lineRows: Map<string, LineMonthRow[]>;
   monthly: MonthBridge[];
   movements: LineMovement[];
 };
@@ -69,98 +107,248 @@ export function linesToRows(lines: MrrLine[], horizon: Horizon, scenarioCode?: s
   );
 }
 
-function lineSeries(line: MrrLine, months: IsoMonth[], scenario: string): CalculatedRow[] {
-  const rows: CalculatedRow[] = [];
-  let previous: Dec | null = null;
-  for (const month of months) {
-    const raw = line.values[month];
-    const current = raw ? new D(raw) : ZERO;
-    const prev: Dec = previous ?? current;
-    const step = bridgeStep(prev, current);
-    rows.push({
-      scenario,
-      client: line.client,
-      projectCode: line.projectCode,
-      product: line.product,
-      frequency: line.frequency,
-      period: month,
-      seriesId: line.id,
-      mrr: q(current),
-      previousMrr: q(prev),
-      carryOver: q(step.carryOver),
-      newMrr: q(step.newMrr),
-      upsell: q(step.upsell),
-      downsell: q(step.downsell),
-      churn: q(step.churn),
-      bridgeGap: step.bridgeGap,
-      identityGap: step.identityGap,
-    });
-    previous = current;
+type Fields = Pick<LineMonthRow, "newMrr" | "reactivation" | "upsell" | "downsell" | "churn">;
+
+const noFields = (): Fields => ({
+  newMrr: ZERO,
+  reactivation: ZERO,
+  upsell: ZERO,
+  downsell: ZERO,
+  churn: ZERO,
+});
+
+/**
+ * Part d'une ligne dans le mouvement de son code : l'écart de la ligne hérite de la catégorie DAX du
+ * code. Hors mouvement (Carry-over / No MRR), les écarts qui se compensent entre lignes du code
+ * sont rangés en Upsell (hausse) et Downsell (baisse) pour que chaque ligne reste équilibrée.
+ */
+function attribute(type: DaxClass, delta: Dec): Fields {
+  const f = noFields();
+  if (delta.eq(0)) return f;
+  switch (type) {
+    case "New":
+      f.newMrr = delta;
+      break;
+    case "Reactivation":
+      f.reactivation = delta;
+      break;
+    case "Upsell":
+      f.upsell = delta;
+      break;
+    case "Downsell":
+      f.downsell = delta;
+      break;
+    case "Churn":
+      f.churn = delta;
+      break;
+    default:
+      if (delta.gt(0)) f.upsell = delta;
+      else f.downsell = delta;
   }
-  return rows;
+  return f;
 }
 
-const MOVEMENT_FIELD: Record<MovementType, "newMrr" | "upsell" | "downsell" | "churn"> = {
+/**
+ * Rôles de la disposition « Base de facturation » (Opening / Churn / Downsell / Upsell / New / Closing)
+ * pour une ligne : la Reactivation est repliée dans New, et les écarts de signe contraire au rôle
+ * (New ou Upsell négatif, Churn ou Downsell positif) sont rangés en Downsell / Upsell, car les lecteurs
+ * de la facturation n'acceptent que des New / Upsell positifs. Opening + rôles = Closing pour chaque ligne.
+ */
+export function billingRoles(row: LineMonthRow): {
+  churn: Dec;
+  downsell: Dec;
+  upsell: Dec;
+  newMrr: Dec;
+} {
+  const out = { churn: ZERO, downsell: ZERO, upsell: ZERO, newMrr: ZERO };
+  const delta = row.mrr.minus(row.previousMrr);
+  if (delta.eq(0)) return out;
+  switch (row.type) {
+    case "New":
+    case "Reactivation":
+      if (delta.gt(0)) out.newMrr = delta;
+      else out.downsell = delta;
+      break;
+    case "Churn":
+      if (delta.lt(0)) out.churn = delta;
+      else out.upsell = delta;
+      break;
+    case "Downsell":
+      if (delta.lt(0)) out.downsell = delta;
+      else out.upsell = delta;
+      break;
+    default:
+      if (delta.gt(0)) out.upsell = delta;
+      else out.downsell = delta;
+  }
+  return out;
+}
+
+/** Totaux mensuels de la disposition « Base de facturation » (somme des rôles de chaque ligne). */
+export function billingMonthly(
+  computation: ScenarioComputation,
+): Map<IsoMonth, { churn: Dec; downsell: Dec; upsell: Dec; newMrr: Dec }> {
+  const result = new Map<IsoMonth, { churn: Dec; downsell: Dec; upsell: Dec; newMrr: Dec }>();
+  for (const month of computation.months) {
+    result.set(month, { churn: ZERO, downsell: ZERO, upsell: ZERO, newMrr: ZERO });
+  }
+  for (const rows of computation.lineRows.values()) {
+    rows.forEach((row, index) => {
+      if (index === 0) return;
+      const total = result.get(row.period);
+      if (!total) return;
+      const roles = billingRoles(row);
+      total.churn = total.churn.plus(roles.churn);
+      total.downsell = total.downsell.plus(roles.downsell);
+      total.upsell = total.upsell.plus(roles.upsell);
+      total.newMrr = total.newMrr.plus(roles.newMrr);
+    });
+  }
+  return result;
+}
+
+export const MOVEMENT_FIELD: Record<
+  MovementType,
+  "newMrr" | "reactivation" | "upsell" | "downsell" | "churn"
+> = {
   New: "newMrr",
+  Reactivation: "reactivation",
   Upsell: "upsell",
   Downsell: "downsell",
   Churn: "churn",
 };
 
+function distinct(values: string[]): string {
+  const seen = [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+  if (seen.length <= 2) return seen.join(" · ");
+  return `${seen[0]} · ${seen[1]} (+${seen.length - 2})`;
+}
+
 export function computeScenario(
   lines: MrrLine[],
   horizon: Horizon,
   closingMonth: IsoMonth,
-  scenario = "",
+  _scenario = "",
 ): ScenarioComputation {
   const months = horizonMonths(horizon);
-  const lineRows = new Map<string, CalculatedRow[]>();
+  const lineById = new Map(lines.map((line) => [line.id, line]));
+  const codes = buildCodeSeries(lines, months);
+  const lineRows = new Map<string, LineMonthRow[]>();
   const totals = months.map(() => ({
     opening: ZERO,
     carryOver: ZERO,
     newMrr: ZERO,
+    reactivation: ZERO,
     upsell: ZERO,
     downsell: ZERO,
     churn: ZERO,
     closing: ZERO,
-    bridgeGap: ZERO,
-    identityGap: ZERO,
   }));
   const movements: LineMovement[] = [];
-  for (const line of lines) {
-    const rows = lineSeries(line, months, scenario);
-    lineRows.set(line.id, rows);
-    rows.forEach((row, index) => {
-      const total = totals[index];
-      total.opening = total.opening.plus(row.previousMrr);
-      total.carryOver = total.carryOver.plus(row.carryOver);
-      total.newMrr = total.newMrr.plus(row.newMrr);
-      total.upsell = total.upsell.plus(row.upsell);
-      total.downsell = total.downsell.plus(row.downsell);
-      total.churn = total.churn.plus(row.churn);
-      total.closing = total.closing.plus(row.mrr);
-      total.bridgeGap = total.bridgeGap.plus(row.bridgeGap);
-      total.identityGap = total.identityGap.plus(row.identityGap);
-      for (const type of ["New", "Upsell", "Downsell", "Churn"] as MovementType[]) {
-        const amount = row[MOVEMENT_FIELD[type]];
-        if (amount.eq(0)) continue;
-        movements.push({
-          lineId: line.id,
-          client: line.client,
-          projectCode: line.projectCode,
-          product: line.product,
+  const lineValue = (line: MrrLine, month: IsoMonth) => {
+    const raw = line.values[month];
+    return raw ? new D(raw) : ZERO;
+  };
+  for (const code of codes) {
+    const members = code.lineIds.map((id) => lineById.get(id) as MrrLine);
+    for (const line of members) lineRows.set(line.id, []);
+    months.forEach((month, i) => {
+      const type = code.types[i];
+      const total = totals[i];
+      const mrr = code.mrr[i];
+      const prev = code.prev[i];
+      total.opening = total.opening.plus(prev);
+      total.closing = total.closing.plus(mrr);
+      const added = i > 0 && (type === "New" || type === "Reactivation" || type === "Upsell");
+      total.carryOver = total.carryOver.plus(added ? prev : mrr);
+      const contributions: LineContribution[] = [];
+      for (const line of members) {
+        const lineMrr = lineValue(line, month);
+        const linePrev = i === 0 ? lineMrr : lineValue(line, months[i - 1]);
+        const delta = lineMrr.minus(linePrev);
+        const parts = attribute(type, delta);
+        lineRows.get(line.id)?.push({
+          period: month,
+          mrr: q(lineMrr),
+          previousMrr: q(linePrev),
+          carryOver: q(lineMrr.minus(parts.newMrr).minus(parts.reactivation).minus(parts.upsell)),
+          newMrr: q(parts.newMrr),
+          reactivation: q(parts.reactivation),
+          upsell: q(parts.upsell),
+          downsell: q(parts.downsell),
+          churn: q(parts.churn),
           type,
-          month: row.period,
-          amount,
-          previousMrr: row.previousMrr,
-          mrrAfter: row.mrr,
-          actual: row.period <= closingMonth,
         });
+        if (i > 0 && !delta.eq(0)) {
+          contributions.push({ lineId: line.id, client: line.client, product: line.product, delta });
+        }
       }
+      if (i === 0 || !isMovementClass(type)) return;
+      const amount = mrr.minus(prev);
+      if (amount.eq(0)) return;
+      total[MOVEMENT_FIELD[type]] = total[MOVEMENT_FIELD[type]].plus(amount);
+      const main = [...contributions].sort((a, b) => b.delta.abs().comparedTo(a.delta.abs()))[0];
+      const bySub = new Map<string, SubCategoryDetail>();
+      for (const line of members) {
+        const key = line.product.trim().toLowerCase();
+        const detail = bySub.get(key) ?? { product: line.product, previous: ZERO, after: ZERO, delta: ZERO };
+        const after = lineValue(line, month);
+        const before = lineValue(line, months[i - 1]);
+        detail.previous = detail.previous.plus(before);
+        detail.after = detail.after.plus(after);
+        detail.delta = detail.delta.plus(after.minus(before));
+        bySub.set(key, detail);
+      }
+      movements.push({
+        key: `${code.key}|${month}`,
+        codeKey: code.key,
+        lineId: main?.lineId ?? members[0].id,
+        contributions,
+        bySubCategory: [...bySub.values()].filter((d) => !d.delta.eq(0)),
+        client: distinct(
+          contributions.map((c) => c.client).concat(contributions.length ? [] : [members[0].client]),
+        ),
+        projectCode: code.code,
+        projectName: code.projectName,
+        product: distinct(contributions.map((c) => c.product)),
+        type,
+        month,
+        amount: q(amount),
+        previousMrr: q(prev),
+        mrrAfter: q(mrr),
+        actual: month <= closingMonth,
+      });
     });
   }
-  const monthly = months.map((month, index) => ({ month, actual: month <= closingMonth, ...totals[index] }));
-  return { months, closingMonth, lineRows, monthly, movements };
+  const monthly = months.map((month, index) => {
+    const t = totals[index];
+    const bridgeGap = q(
+      t.opening
+        .plus(t.newMrr)
+        .plus(t.reactivation)
+        .plus(t.upsell)
+        .plus(t.downsell)
+        .plus(t.churn)
+        .minus(t.closing),
+    );
+    const identityGap = q(t.carryOver.minus(t.opening.plus(t.downsell).plus(t.churn)));
+    return {
+      month,
+      actual: month <= closingMonth,
+      opening: q(t.opening),
+      carryOver: q(t.carryOver),
+      newMrr: q(t.newMrr),
+      reactivation: q(t.reactivation),
+      upsell: q(t.upsell),
+      downsell: q(t.downsell),
+      churn: q(t.churn),
+      closing: q(t.closing),
+      bridgeGap,
+      identityGap,
+    };
+  });
+  movements.sort((a, b) => (a.month === b.month ? (a.key < b.key ? -1 : 1) : a.month < b.month ? -1 : 1));
+  return { months, closingMonth, codes, lineRows, monthly, movements };
 }
 
 export function movementAmount(bridge: MonthBridge, type: MovementType): Dec {
@@ -207,6 +395,7 @@ export type YearKpis = {
   endMrr: Dec;
   endMonth: IsoMonth | null;
   newMrr: Split;
+  reactivation: Split;
   upsell: Split;
   downsell: Split;
   churn: Split;
@@ -234,6 +423,7 @@ export function yearKpis(computation: ScenarioComputation, ps: PsRow[], year: nu
     endMrr: months[months.length - 1]?.closing ?? ZERO,
     endMonth: months[months.length - 1]?.month ?? null,
     newMrr: split(),
+    reactivation: split(),
     upsell: split(),
     downsell: split(),
     churn: split(),
@@ -242,6 +432,7 @@ export function yearKpis(computation: ScenarioComputation, ps: PsRow[], year: nu
   const psMonthly = psByMonth(ps);
   for (const bridge of months) {
     addSplit(kpis.newMrr, bridge.newMrr, bridge.actual);
+    addSplit(kpis.reactivation, bridge.reactivation, bridge.actual);
     addSplit(kpis.upsell, bridge.upsell, bridge.actual);
     addSplit(kpis.downsell, bridge.downsell, bridge.actual);
     addSplit(kpis.churn, bridge.churn, bridge.actual);
@@ -259,6 +450,7 @@ export type BreakdownPoint = {
   actual: boolean;
   carryOver: Dec;
   newMrr: Dec;
+  reactivation: Dec;
   upsell: Dec;
   downsell: Dec;
   churn: Dec;
@@ -273,11 +465,13 @@ export function breakdownSeries(computation: ScenarioComputation, year: number):
   const months = monthsOfYear(computation, year);
   const carryOver = months[0]?.opening ?? ZERO;
   let newMrr = ZERO;
+  let reactivation = ZERO;
   let upsell = ZERO;
   let downsell = ZERO;
   let churn = ZERO;
   return months.map((bridge) => {
     newMrr = newMrr.plus(bridge.newMrr);
+    reactivation = reactivation.plus(bridge.reactivation);
     upsell = upsell.plus(bridge.upsell);
     downsell = downsell.plus(bridge.downsell);
     churn = churn.plus(bridge.churn);
@@ -286,6 +480,7 @@ export function breakdownSeries(computation: ScenarioComputation, year: number):
       actual: bridge.actual,
       carryOver,
       newMrr,
+      reactivation,
       upsell,
       downsell,
       churn,

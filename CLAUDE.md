@@ -72,7 +72,7 @@ src/
 
 ## Données externes
 
-- `Fact_Revenue` (Power BI, `TransType = "Invoice"`) : instantané stocké en base
+- `Fact_Revenue` (Power BI, réel = `Source` Pennylane ou Legacy) : instantané stocké en base
   (`loadFactRevenue(db)`, `FactRevenueLine`), actualisé depuis /donnees ou
   `<FactRevenueRefreshButton/>`. Sert au reclassement (Long code = code projet MRR), aux délais de
   paiement, aux mois réels du MRR et à la TVA du cut-off FAE. Le référentiel forecast Excel de

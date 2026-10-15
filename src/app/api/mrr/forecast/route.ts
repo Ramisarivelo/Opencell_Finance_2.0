@@ -1,0 +1,31 @@
+import { getDb } from "@/lib/db";
+import { requirePowerBiConfig } from "@/lib/integrations/powerbi/client";
+import { fetchFactForecast, storeFactForecastSnapshot } from "@/lib/integrations/powerbi/fact-forecast";
+import { getCurrentUser } from "@/lib/server/session";
+
+// Extraction Power BI potentiellement longue (découpage par scénario puis par préfixe de Long code).
+export const maxDuration = 300;
+
+/**
+ * Actualise l'instantané des lignes PRÉVISIONNELLES de Fact_Revenue (Source ≠ Pennylane / Legacy),
+ * séparé de l'instantané des factures réelles. Renvoie la découverte Source / TransType / Scenario.
+ */
+export async function POST() {
+  const user = await getCurrentUser();
+  if (!user) return Response.json({ error: "Session expirée." }, { status: 401 });
+  try {
+    const config = requirePowerBiConfig();
+    const extraction = await fetchFactForecast(config);
+    const db = await getDb();
+    const snapshot = await storeFactForecastSnapshot(db, { ...extraction, actor: user.email });
+    return Response.json({
+      rowCount: snapshot.rowCount,
+      fetchedAt: snapshot.fetchedAt,
+      hasMrrColumn: extraction.hasMrrColumn,
+      warnings: extraction.warnings,
+      discovery: extraction.discovery.slice(0, 60),
+    });
+  } catch (error) {
+    return Response.json({ error: (error as Error).message }, { status: 502 });
+  }
+}

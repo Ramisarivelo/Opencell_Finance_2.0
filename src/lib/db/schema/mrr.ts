@@ -1,9 +1,12 @@
 import {
+  boolean,
+  date,
   index,
   integer,
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -173,4 +176,60 @@ export const mrrChange = pgTable(
     detail: jsonb(),
   },
   (t) => [index("mrr_change_mrr_idx").on(t.mrrId, t.at)],
+);
+
+/**
+ * Instantané des lignes PRÉVISIONNELLES de Power BI `Fact_Revenue` (Source différente de
+ * Pennylane / Legacy : prévisions, accruals…). Séparé de `fact_revenue_snapshot` (lignes réelles)
+ * pour que la facturation, la FAE et les retards ne voient jamais de prévision. Une seule extraction
+ * est conservée. Sert à initialiser les mois de prévision d'un MRR « à partir de Power BI ».
+ */
+export const factForecastSnapshot = pgTable("fact_forecast_snapshot", {
+  id: uuid().primaryKey().defaultRandom(),
+  fetchedAt: createdAt(),
+  fetchedBy: text().notNull(),
+  datasetId: text().notNull(),
+  rowCount: integer().notNull(),
+  /** La colonne `MRR` existe-t-elle dans Fact_Revenue ? */
+  hasMrrColumn: boolean().notNull().default(false),
+  /** Découverte : valeurs distinctes Source / TransType / Scenario avec effectifs (toute la table). */
+  discovery: jsonb(),
+  /** Avertissements d'extraction (périodes illisibles, colonnes absentes…). */
+  warnings: jsonb(),
+});
+
+export const factForecastLine = pgTable(
+  "fact_forecast_line",
+  {
+    snapshotId: uuid()
+      .notNull()
+      .references(() => factForecastSnapshot.id, { onDelete: "cascade" }),
+    seq: integer().notNull(),
+    source: text(),
+    transType: text(),
+    scenario: text(),
+    /** Valeur brute de la colonne Period. */
+    period: text(),
+    /** Mois (AAAA-MM) lu dans Period, nul si illisible. */
+    periodMonth: text(),
+    endCustomer: text(),
+    billableCustomer: text(),
+    shortCode: text(),
+    longCode: text(),
+    project: text(),
+    revenueCategory: text(),
+    revenueSubCategory: text(),
+    dealStatus: text(),
+    salesStatus: text(),
+    /** Colonne MRR (texte dans le modèle, converti comme DAX VALUE) ; nul si absente ou illisible. */
+    mrr: numeric({ precision: 18, scale: 2 }),
+    baseAmountExVat: money(),
+    invoiceDate: date(),
+    periodStartDate: date(),
+    periodEndDate: date(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.snapshotId, t.seq] }),
+    index("fact_forecast_line_scenario_idx").on(t.snapshotId, t.scenario),
+  ],
 );

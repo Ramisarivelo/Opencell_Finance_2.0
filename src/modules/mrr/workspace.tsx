@@ -87,6 +87,14 @@ const empty: MrrState = {
   data: null,
   changes: [],
   facts: { available: false, fetchedAt: null, rowCount: 0 },
+  forecast: {
+    available: false,
+    fetchedAt: null,
+    rowCount: 0,
+    hasMrrColumn: false,
+    discovery: [],
+    warnings: [],
+  },
 };
 
 type Confirm = "validate" | "delete" | null;
@@ -137,8 +145,11 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     setBusy(true);
     setError("");
     try {
-      adopt(await work());
+      const next = await work();
+      adopt(next);
       if (success) toast.success(success);
+      for (const notice of (next as { notices?: string[] }).notices ?? [])
+        toast.warning(notice, { duration: 12000 });
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Opération impossible.";
@@ -411,6 +422,14 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                   </option>
                 ))}
               </select>
+              {isDraft && data.version.actualsSource === "import" && (
+                <Badge
+                  variant="warning"
+                  title="Les mois réels viennent du classeur importé, pas de Fact_Revenue."
+                >
+                  Réels du classeur : non alignés
+                </Badge>
+              )}
               {isDraft && state.facts.available && (
                 <Button
                   variant="outline"
@@ -419,11 +438,11 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                   onClick={() =>
                     run(
                       () => refreshMrrActuals(data.version.id, data.version.revision),
-                      "Mois réels actualisés depuis Fact_Revenue.",
+                      "Mois réels alignés sur Fact_Revenue.",
                     )
                   }
                 >
-                  <RefreshCw aria-hidden /> Actualiser les réels
+                  <RefreshCw aria-hidden /> Aligner sur Fact_Revenue
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={exportBook} disabled={busy}>
@@ -625,6 +644,14 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
         onOpenChange={(open) => !open && setCreate(null)}
         versions={state.versions}
         factsAvailable={state.facts.available}
+        forecast={state.forecast}
+        onRefreshForecast={async () => {
+          const response = await fetch("/api/mrr/forecast", { method: "POST" });
+          const body = (await response.json()) as { error?: string };
+          if (!response.ok) throw new Error(body.error ?? "Extraction des prévisions impossible.");
+          setState(await mrrState(data?.version.id ?? null));
+          toast.success("Prévisions Power BI actualisées.");
+        }}
         initialMode={create?.mode ?? "empty"}
         initialSource={create?.source ?? null}
         busy={busy}

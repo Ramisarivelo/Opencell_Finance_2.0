@@ -254,7 +254,7 @@ export function computePaymentDelays(lines: FactRevenueLine[], today: IsoDate = 
 
 const isServices = (category: string | null) => norm(category).includes("service");
 
-/** Construit la référence compacte depuis l'instantané Fact_Revenue (lignes TransType = Invoice). */
+/** Construit la référence compacte depuis l'instantané Fact_Revenue (lignes réelles : Source = Pennylane ou Legacy). */
 export function buildInvoiceReference(
   lines: FactRevenueLine[],
   snapshot: FactRevenueSnapshotInfo | null = null,

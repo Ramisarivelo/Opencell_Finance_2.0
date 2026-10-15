@@ -15,7 +15,7 @@ import { norm } from "@/lib/core/text";
 import { calculateMrr } from "../engine/calculate";
 import { checkVersion } from "../engine/controls";
 import type { VersionData } from "../engine/model";
-import { computeScenario, linesToRows } from "../engine/scenario";
+import { billingMonthly, billingRoles, computeScenario, linesToRows } from "../engine/scenario";
 
 /**
  * Port des règles de `mrr_input/billing_adapter.py` : une version VALIDÉE du
@@ -45,15 +45,6 @@ function sheetName(code: string, label: string): string {
   if (code === "SF") return "Sales - Funnel";
   return label.trim() || `MRR - ${code}`;
 }
-
-const ROLE_FIELD: Record<MrrRole, "previousMrr" | "churn" | "downsell" | "upsell" | "newMrr" | "mrr"> = {
-  Opening: "previousMrr",
-  Churn: "churn",
-  Downsell: "downsell",
-  Upsell: "upsell",
-  New: "newMrr",
-  Closing: "mrr",
-};
 
 function identity(scenario: string, client: string, project: string | null, product: string | null) {
   return [scenario, client, project, product].map((v) => norm(v)).join("\u0000");
@@ -113,54 +104,67 @@ export function buildBillingSource(data: VersionData): BillingSource {
     );
   }
   const versionId = data.version.id;
-  const lineById = new Map(data.lines.map((line) => [line.id, line]));
   const records: MrrSourceRecord[] = [];
   const lineCounts: Record<string, number> = {};
   for (const scenario of scenarios) {
     const sheet = sheetName(scenario.code, scenario.label);
-    const calculated = calculation.rows
-      .filter((row) => row.scenario === scenario.code)
-      .sort((a, b) => {
-        const ka = [a.client, a.projectCode, a.product, a.period].join("\u0000");
-        const kb = [b.client, b.projectCode, b.product, b.period].join("\u0000");
-        return ka < kb ? -1 : ka > kb ? 1 : 0;
-      });
+    // Mouvements : règle DAX au niveau code projet (voir engine/codes.ts), répartis sur les lignes ;
+    // la Reactivation est repliée dans New (disposition de la Base de facturation).
+    const scenarioLines = data.lines.filter((line) => line.scenarioId === scenario.id);
+    const computation = computeScenario(scenarioLines, data.horizon, data.closingMonth, scenario.code);
+    const sortedLines = [...scenarioLines].sort((a, b) => {
+      const ka = [a.client, a.projectCode, a.product].join("|");
+      const kb = [b.client, b.projectCode, b.product].join("|");
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
     const order = new Map<string, number>();
-    for (const row of calculated) {
-      const key = row.seriesId ?? [row.client, row.projectCode, row.product].join("\u0000");
-      if (!order.has(key)) order.set(key, order.size + 1);
-      const lineNumber = order.get(key) as number;
-      const line = row.seriesId ? lineById.get(row.seriesId) : undefined;
-      const sourceKey = [scenario.code, row.client, row.projectCode, row.product, `${row.period}-01`].join(
-        "|",
-      );
-      const prefix = `mrr-module:${versionId}:${sha256(sourceKey).slice(0, 16)}`;
-      for (const role of MRR_ROLES) {
-        const amount = row[ROLE_FIELD[role]] as Dec;
-        records.push({
-          scenario: scenario.code,
-          endCustomer: row.client,
-          projectCode: row.projectCode,
-          projectName: line?.projectName ?? null,
-          revenueSubcategory: row.product,
-          revenueCategory: "Licensing",
-          dealStatus: null,
-          billingMode: row.frequency,
-          mrrVatPercent: line?.vatPercent ?? null,
-          annualRenewalDate: null,
-          billingStartDate: null,
-          startDate: line?.startDate ?? null,
-          period: `${row.period}-01`,
-          sourceBlock: role,
-          amount: amount.toFixed(2),
-          sourceSheet: sheet,
-          sourceRow: lineNumber,
-          sourceId: `${prefix}:${role}`,
-          sourceCell: `${sheet}!${role}:${lineNumber}`,
-          sourceColumn: role,
-          lineNumber,
-          rowKey: `${scenario.code}:${lineNumber}`,
-        });
+    for (const line of sortedLines) {
+      order.set(line.id, order.size + 1);
+      const lineNumber = order.size;
+      for (const row of computation.lineRows.get(line.id) ?? []) {
+        const roles = billingRoles(row);
+        const amounts: Record<MrrRole, Dec> = {
+          Opening: row.previousMrr,
+          Churn: roles.churn,
+          Downsell: roles.downsell,
+          Upsell: roles.upsell,
+          New: roles.newMrr,
+          Closing: row.mrr,
+        };
+        const sourceKey = [
+          scenario.code,
+          line.client,
+          line.projectCode,
+          line.product,
+          `${row.period}-01`,
+        ].join("|");
+        const prefix = `mrr-module:${versionId}:${sha256(sourceKey).slice(0, 16)}`;
+        for (const role of MRR_ROLES) {
+          records.push({
+            scenario: scenario.code,
+            endCustomer: line.client,
+            projectCode: line.projectCode,
+            projectName: line.projectName ?? null,
+            revenueSubcategory: line.product,
+            revenueCategory: "Licensing",
+            dealStatus: null,
+            billingMode: line.frequency,
+            mrrVatPercent: line.vatPercent ?? null,
+            annualRenewalDate: null,
+            billingStartDate: null,
+            startDate: line.startDate ?? null,
+            period: `${row.period}-01`,
+            sourceBlock: role,
+            amount: amounts[role].toFixed(2),
+            sourceSheet: sheet,
+            sourceRow: lineNumber,
+            sourceId: `${prefix}:${role}`,
+            sourceCell: `${sheet}!${role}:${lineNumber}`,
+            sourceColumn: role,
+            lineNumber,
+            rowKey: `${scenario.code}:${lineNumber}`,
+          });
+        }
       }
     }
     lineCounts[scenario.code] = order.size;
@@ -251,6 +255,7 @@ function buildRecap(data: VersionData, scenarios: VersionData["scenarios"]): Rec
       data.closingMonth,
       scenario.code,
     );
+    const billing = billingMonthly(computation);
     const ps = data.ps.filter((row) => row.scenarioId === scenario.id);
     const section: RecapScenario = {
       name: `${scenario.label} (${scenario.code})`,
@@ -277,7 +282,8 @@ function buildRecap(data: VersionData, scenarios: VersionData["scenarios"]): Rec
         set(
           metric,
           period,
-          months.reduce((acc, m) => acc.plus(m[field]), ZERO),
+          // Disposition de la Base de facturation : Reactivation repliée dans New.
+          months.reduce((acc, m) => acc.plus(billing.get(m.month)?.[field] ?? ZERO), ZERO),
         );
       }
       const services = ps.filter((row) => row.month >= psFrom && row.month <= psTo);

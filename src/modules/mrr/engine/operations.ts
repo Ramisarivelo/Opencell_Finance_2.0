@@ -11,7 +11,13 @@ import {
   seriesKeyOf,
 } from "./calculate";
 import { MOVEMENT_FIELDS } from "./movements";
-import { FREQUENCIES, MOVEMENT_TYPES, type MovementType, normalizePeriod, parseAmount } from "./schema";
+import {
+  FREQUENCIES,
+  LEGACY_MOVEMENT_TYPES as MOVEMENT_TYPES,
+  type LegacyMovementType as MovementType,
+  normalizePeriod,
+  parseAmount,
+} from "./schema";
 
 /**
  * Simulation pure d'une opération sur un mouvement MRR (port de

@@ -5,7 +5,13 @@ import { norm } from "@/lib/core/text";
 import { newWorkbook, type Workbook } from "@/lib/excel/workbook";
 import { aliasTable, normalizeScenarioLabel, scenarioFor } from "@/modules/billing/engine/scenarios";
 import type { MrrLine, PsRow, Scenario, VersionData } from "./engine/model";
-import { computeScenario, fiscalYears, type ScenarioComputation } from "./engine/scenario";
+import {
+  billingMonthly,
+  billingRoles,
+  computeScenario,
+  fiscalYears,
+  type ScenarioComputation,
+} from "./engine/scenario";
 
 /**
  * Export au format « MRR final » de la Base de facturation (le même classeur que celui
@@ -185,10 +191,12 @@ function matrixOf(computation: ScenarioComputation, lines: MrrLine[]): LineMatri
     rows.forEach((row, k) => {
       const first = k === 0;
       cells.Opening.push(first ? null : row.previousMrr);
-      cells.Churn.push(first ? null : row.churn);
-      cells.Downsell.push(first ? null : row.downsell);
-      cells.Upsell.push(first ? null : row.upsell);
-      cells.New.push(first ? null : row.newMrr);
+      // Mouvements DAX (code projet × scénario), Reactivation repliée dans New (voir engine/codes.ts).
+      const roles = billingRoles(row);
+      cells.Churn.push(first ? null : roles.churn);
+      cells.Downsell.push(first ? null : roles.downsell);
+      cells.Upsell.push(first ? null : roles.upsell);
+      cells.New.push(first ? null : roles.newMrr);
       cells.Closing.push(row.mrr);
     });
     return { line, cells };
@@ -718,6 +726,7 @@ function writeSummary(book: Workbook, data: VersionData, sheetNames: Map<string,
   data.scenarios.forEach((scenario, index) => {
     const lines = data.lines.filter((l) => l.scenarioId === scenario.id);
     const computation = computeScenario(lines, data.horizon, data.closingMonth, scenario.code);
+    const billing = billingMonthly(computation);
     const psByMonth = new Map<IsoMonth, Dec>();
     for (const row of data.ps.filter((p) => p.scenarioId === scenario.id)) {
       psByMonth.set(row.month, (psByMonth.get(row.month) ?? ZERO).plus(new D(row.amount)));
@@ -747,28 +756,28 @@ function writeSummary(book: Workbook, data: VersionData, sheetNames: Map<string,
         label: "Churn",
         col: 3,
         bold: false,
-        pick: (m) => m.reduce((a, b) => a.plus(b.churn), ZERO),
+        pick: (m) => m.reduce((a, b) => a.plus(billing.get(b.month)?.churn ?? ZERO), ZERO),
       },
       {
         row: t + 5,
         label: "Downsell",
         col: 3,
         bold: false,
-        pick: (m) => m.reduce((a, b) => a.plus(b.downsell), ZERO),
+        pick: (m) => m.reduce((a, b) => a.plus(billing.get(b.month)?.downsell ?? ZERO), ZERO),
       },
       {
         row: t + 6,
         label: "Upsell",
         col: 3,
         bold: false,
-        pick: (m) => m.reduce((a, b) => a.plus(b.upsell), ZERO),
+        pick: (m) => m.reduce((a, b) => a.plus(billing.get(b.month)?.upsell ?? ZERO), ZERO),
       },
       {
         row: t + 7,
         label: "New",
         col: 3,
         bold: false,
-        pick: (m) => m.reduce((a, b) => a.plus(b.newMrr), ZERO),
+        pick: (m) => m.reduce((a, b) => a.plus(billing.get(b.month)?.newMrr ?? ZERO), ZERO),
       },
       {
         row: t + 9,

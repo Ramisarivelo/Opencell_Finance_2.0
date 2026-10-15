@@ -15,6 +15,13 @@
       "when": 1792094359862,
       "tag": "0001_refonte_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792100444427,
+      "tag": "0002_mrr_fact_forecast",
+      "breakpoints": true
     }
   ]
 }

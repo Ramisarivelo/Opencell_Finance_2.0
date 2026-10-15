@@ -3,15 +3,18 @@
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { factRevenueSnapshot } from "@/lib/db/schema";
+import { factForecastSnapshot, factRevenueSnapshot } from "@/lib/db/schema";
+import type { DiscoveryRow } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireUser } from "@/lib/server/session";
-import { alignActuals, contentFromActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
+import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
 import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
+import type { ReconciliationReport } from "../engine/reconcile";
 import type { MovementType } from "../engine/schema";
+import { createMrrFromFacts, createMrrFromImport } from "./create";
 import {
   applyPatch,
   archiveVersion,
@@ -157,6 +160,32 @@ async function factsInfo(db: Awaited<ReturnType<typeof getDb>>) {
     : { available: false, fetchedAt: null, rowCount: 0 };
 }
 
+/** Instantané des prévisions Power BI (lignes de Fact_Revenue hors Pennylane / Legacy). */
+async function forecastInfo(db: Awaited<ReturnType<typeof getDb>>) {
+  const [snapshot] = await db
+    .select()
+    .from(factForecastSnapshot)
+    .orderBy(desc(factForecastSnapshot.fetchedAt))
+    .limit(1);
+  return snapshot
+    ? {
+        available: true as const,
+        fetchedAt: snapshot.fetchedAt.toISOString(),
+        rowCount: snapshot.rowCount,
+        hasMrrColumn: snapshot.hasMrrColumn,
+        discovery: ((snapshot.discovery ?? []) as DiscoveryRow[]).slice(0, 60),
+        warnings: ((snapshot.warnings ?? []) as string[]).slice(0, 10),
+      }
+    : {
+        available: false as const,
+        fetchedAt: null,
+        rowCount: 0,
+        hasMrrColumn: false,
+        discovery: [] as DiscoveryRow[],
+        warnings: [] as string[],
+      };
+}
+
 /** État de l'écran : liste des versions, version ouverte (si demandée) et journal de sa famille. */
 export async function mrrState(versionId?: string | null) {
   await requireUser();
@@ -169,6 +198,7 @@ export async function mrrState(versionId?: string | null) {
     data,
     changes: data ? await listChanges(db, data.version.mrrId) : [],
     facts: await factsInfo(db),
+    forecast: await forecastInfo(db),
   };
 }
 export type MrrState = Awaited<ReturnType<typeof mrrState>>;
@@ -178,12 +208,23 @@ export type CreateInput = {
   closingMonth: string;
   label?: string;
   imported?: MrrContent;
-  /** Import : aligner les mois réels sur Fact_Revenue (par défaut si un instantané existe). */
-  alignWithFacts?: boolean;
+  /** Import : synthèse du rapprochement avec les blocs du classeur (journalisée). */
+  reconciliation?: ReconciliationSummary;
   sourceVersionId?: string;
 };
 
-/** Crée une version brouillon : vide, depuis Fact_Revenue, depuis un classeur, ou copie d'une version. */
+const reconciliationSchema = z
+  .object({
+    comparedMonths: z.number(),
+    matchingMonths: z.number(),
+    closingMismatches: z.number(),
+    differenceCount: z.number(),
+    categories: z.array(z.object({ category: z.string(), count: z.number(), amount: z.string() })).max(20),
+  })
+  .optional();
+export type ReconciliationSummary = NonNullable<z.infer<typeof reconciliationSchema>>;
+
+/** Crée une version brouillon : vide, depuis Power BI, depuis un classeur, ou copie d'une version. */
 export async function createMrrVersion(input: CreateInput) {
   const user = await requireUser();
   const db = await getDb();
@@ -208,55 +249,36 @@ export async function createMrrVersion(input: CreateInput) {
       "L'horizon doit inclure la clôture (après le mois d'ouverture) et ne pas dépasser dix ans.",
     );
   }
-  let content: MrrContent;
-  let origin: string;
-  let actualsSource: "fact_revenue" | "import" | "none" = "fact_revenue";
-  let summary: string;
-  let detail: unknown;
+  let versionId: string;
+  let notices: string[] = [];
   if (input.mode === "empty") {
-    content = { horizon, scenarios: DEFAULT_SCENARIOS, lines: [], ps: [] };
-    origin = "empty";
-    actualsSource = "none";
-    summary = "MRR vide créé";
+    const created = await createMrr(db, {
+      closingMonth,
+      content: { horizon, scenarios: DEFAULT_SCENARIOS, lines: [], ps: [] },
+      origin: "empty",
+      actualsSource: "none",
+      actor: user.email,
+      summary: "MRR vide créé",
+      label,
+    });
+    versionId = created.versionId;
+  } else if (input.mode === "facts") {
+    const created = await createMrrFromFacts(db, { closingMonth, label, actor: user.email });
+    versionId = created.versionId;
+    notices = created.warnings;
   } else {
-    const facts = await loadFactRevenue(db);
-    if (input.mode === "facts") {
-      if (!facts.snapshot)
-        throw new Error(
-          "Actualisez Fact_Revenue depuis Sources de données avant d'initialiser les mois réels.",
-        );
-      const actuals = deriveActuals(facts.lines, { closingMonth, fromMonth: horizon.start });
-      content = contentFromActuals(actuals, DEFAULT_SCENARIOS, horizon);
-      origin = "fact_revenue";
-      summary = "Initialisation depuis Fact_Revenue";
-      detail = actuals.report;
-    } else {
-      const align = (input.alignWithFacts ?? true) && !!facts.snapshot;
-      if (align && imported) {
-        const actuals = deriveActuals(facts.lines, { closingMonth, fromMonth: horizon.start });
-        const aligned = alignActuals(imported, actuals);
-        content = aligned.content;
-        detail = aligned.report;
-        summary = "Import du classeur et alignement des mois réels sur Fact_Revenue";
-      } else {
-        content = imported as MrrContent;
-        actualsSource = "import";
-        summary = "Import du classeur (mois réels du classeur conservés)";
-      }
-      origin = "import";
-    }
+    const created = await createMrrFromImport(db, {
+      content: imported as MrrContent,
+      closingMonth,
+      label,
+      actor: user.email,
+      summary: "Import du classeur",
+      reconciliation: reconciliationSchema.parse(input.reconciliation) as ReconciliationReport | undefined,
+    });
+    versionId = created.versionId;
+    notices = created.warnings;
   }
-  const created = await createMrr(db, {
-    closingMonth,
-    content,
-    origin,
-    actualsSource,
-    actor: user.email,
-    summary,
-    label,
-    detail,
-  });
-  return mrrState(created.versionId);
+  return { ...(await mrrState(versionId)), notices };
 }
 
 /** « Nouvelle version à partir de vN » (copie d'une version validée ou brouillon). */
