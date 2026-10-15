@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import type { IsoDate } from "@/lib/core/dates";
+import { D } from "@/lib/core/money";
 import type { Db } from "@/lib/db";
 import { overdueCorrection, overdueInvoice, overduePaymentDate, overdueSyncState } from "@/lib/db/schema";
 import { PennylaneApiError } from "@/lib/integrations/pennylane/client";
@@ -232,7 +233,7 @@ async function upsertCandidate(
   run.customers[candidate.customerId] = customer;
 
   const existingLines = (existing?.lines ?? []) as InvoiceLine[];
-  const needLines = !existing || existing.total !== candidate.total || existingLines.length === 0;
+  const needLines = !existing || !new D(existing.total).eq(candidate.total) || existingLines.length === 0;
   let lines = existingLines;
   if (needLines) {
     lines = (await fetchInvoiceLines(reader, candidate.id, candidate.total)) ?? [];
