@@ -1,9 +1,8 @@
 import type { CutoffEngine } from "../core/engine";
 import { applyAae, computeAaeTotals } from "./calc";
 import { exportAae } from "./export";
-import { reconcileAae, toAaeRows } from "./import";
 import { buildAaeJournal } from "./journal";
-import { AAE_GRID_COLUMNS, AAE_JOURNAL_CODE, AAE_SPEC, ALLOWED_AAE_REVENUE_ACCOUNTS } from "./schema";
+import { AAE_GRID_COLUMNS, AAE_JOURNAL_CODE, ALLOWED_AAE_REVENUE_ACCOUNTS } from "./schema";
 import { validateAae } from "./validation";
 
 export const aaeEngine: CutoffEngine = {
@@ -36,22 +35,4 @@ export const aaeEngine: CutoffEngine = {
   },
   exportWorkbook: ({ computed, statuses, journal, variant, context, customColumns }) =>
     exportAae({ computed, statuses, journal, variant, customColumns, report: context.report }),
-  importSpec: AAE_SPEC,
-  importRows: (detection, options) => {
-    const { rows, warnings, controls } = toAaeRows(detection, {
-      defaultAccount: options.defaultAccount,
-      confirmType: options.confirmType,
-    });
-    return { rows, warnings, reconciliation: reconcileAae(rows, controls, detection, options.vat) };
-  },
-  reconcile: (rows, detection, context) => {
-    // Les contrôles TVA/TTC par ligne sont relus dans la détection (mêmes positions).
-    let controls: ReturnType<typeof toAaeRows>["controls"] = [];
-    try {
-      controls = toAaeRows(detection, { confirmType: true }).controls;
-    } catch {
-      controls = [];
-    }
-    return reconcileAae(rows, controls, detection, context.vat);
-  },
 };

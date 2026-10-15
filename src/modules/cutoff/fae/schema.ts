@@ -51,4 +51,5 @@ export const FAE_GRID_COLUMNS: ColumnDef[] = [
   { key: "Date facturation anticipée", label: "Facturation anticipée", kind: "date", width: 132 },
   { key: "Raisons", kind: "text", width: 160 },
   { key: "Actions", kind: "text", width: 160 },
+  { key: "Source", kind: "text", readOnly: true, width: 200 },
 ];

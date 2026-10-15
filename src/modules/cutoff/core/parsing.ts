@@ -12,7 +12,7 @@ export const MONEY_PLACES = 2;
 
 /**
  * Contexte décimal par défaut de Python (28 chiffres significatifs, arrondi
- * au pair) : les divisions du prorata PCA/CCA et des expressions FNP donnent
+ * au pair) : les divisions du prorata PCA donnent
  * ainsi exactement les mêmes centimes que l'ancienne application. Les
  * arrondis monétaires restent explicites (demi loin de zéro).
  */
@@ -88,11 +88,6 @@ export function decString(value: Dec): string {
   return value.toFixed();
 }
 
-/** Montant au centime en chaîne « 1234.50 ». */
-export function money2(value: Dec): string {
-  return roundMoney(value).toFixed(MONEY_PLACES);
-}
-
 /**
  * `parse_amount` : formats français et internationaux (« 127 200,00 »,
  * « 1.234,56 », « 1,234.56 », « 127 200 € »). Lève « Montant invalide ».
@@ -122,15 +117,6 @@ export function parseAmount(value: unknown): Dec | null {
   const result = parseDecimalText(text);
   if (result === null) throw new Error(`Montant invalide : ${String(value)}.`);
   return finite(result, value, "Montant");
-}
-
-/** Montant ou `null` si vide / illisible. */
-export function amountOrNull(value: unknown): Dec | null {
-  try {
-    return parseAmount(value);
-  } catch {
-    return null;
-  }
 }
 
 function strptimeDay(text: string): IsoDate | null {
@@ -220,17 +206,6 @@ export function parseLooseDate(value: unknown, options: { missingTokens?: boolea
   throw new Error(`Date illisible : ${String(value)}.`);
 }
 
-/** `normalize_label` : intitulé normalisé pour le repérage des en-têtes. */
-export function normalizeLabel(value: unknown): string {
-  let text = cleanText(value).toLowerCase();
-  text = text.normalize("NFKD").replace(/\p{M}/gu, "");
-  text = text.replaceAll("%", " pct ");
-  text = text.replace(/\bn\s*[º°]/g, "n ");
-  text = text.replace(/\bno\.?\s+/g, "n ");
-  text = text.replace(/[^\p{L}\p{N}_\s]/gu, " ");
-  return text.replace(/\s+/g, " ").trim();
-}
-
 /** `parse_rate` : « 0,2 », « 20 », « 20 % » → ratio (0.2). */
 export function parseRate(value: unknown): Dec | null {
   if (value === null || value === undefined) return null;
@@ -244,52 +219,6 @@ export function parseRate(value: unknown): Dec | null {
   const ratio = percent || rate.gt(1) ? rate.div(100) : rate;
   if (ratio.lt(0) || ratio.gt(1)) throw new Error(`Taux de TVA hors de 0 à 100 % : ${String(value)}.`);
   return ratio;
-}
-
-export type VatRateParse = { kind: "taux"; percentage: Dec } | { kind: "vide" } | { kind: "invalide" };
-
-/** `parse_vat_rate` : pourcentage (20 = 20 %, 0.2 = 20 %). */
-export function parseVatRate(value: unknown): VatRateParse {
-  if (value === null || value === undefined) return { kind: "vide" };
-  if (typeof value === "number" && Number.isNaN(value)) return { kind: "vide" };
-  const text = cleanText(value);
-  if (!text) return { kind: "vide" };
-  const percent = text.endsWith("%");
-  const raw = (percent ? text.slice(0, -1).trim() : text).replace(/ /g, "").replace(/,/g, ".");
-  const number = parseDecimalText(raw);
-  if (number === null || !number.isFinite()) return { kind: "invalide" };
-  const percentage = percent || number.gt(1) ? number : number.times(100);
-  if (percentage.lt(0) || percentage.gt(100)) return { kind: "invalide" };
-  return { kind: "taux", percentage };
-}
-
-/** « 20 % » ou « 5,5 % ». */
-export function formatVatRate(value: unknown): string {
-  const parsed = parseVatRate(value);
-  if (parsed.kind !== "taux") return "";
-  return `${parsed.percentage.toFixed().replace(".", ",")} %`;
-}
-
-export type InvoiceDateParse =
-  | { kind: "date"; date: IsoDate }
-  | { kind: "fnp" }
-  | { kind: "vide" }
-  | { kind: "invalide" };
-
-/** `parse_invoice_date` : date de facture CCA ou marqueur métier « FNP ». */
-export function parseInvoiceDate(value: unknown): InvoiceDateParse {
-  if (value === null || value === undefined) return { kind: "vide" };
-  if (typeof value === "boolean") return { kind: "invalide" };
-  if (value instanceof Date) return { kind: "date", date: parseDate(value) as IsoDate };
-  const text = cleanText(value);
-  if (!text) return { kind: "vide" };
-  if (text.toLowerCase() === "fnp") return { kind: "fnp" };
-  try {
-    const date = parseDate(typeof value === "number" ? value : text);
-    return date ? { kind: "date", date } : { kind: "vide" };
-  } catch {
-    return { kind: "invalide" };
-  }
 }
 
 /** `_account` : « 706.0 » → « 706 » ; texte libre conservé. */

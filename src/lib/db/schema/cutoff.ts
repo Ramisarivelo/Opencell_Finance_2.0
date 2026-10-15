@@ -1,8 +1,8 @@
-import { integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { createdAt } from "./shared";
+import { date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { createdAt, money, rate } from "./shared";
 
 /**
- * Brouillon d'une écriture de cut-off, par action (PCA, FAE, AAE, CCA, FNP) et
+ * Brouillon d'une écriture de cut-off, par action (PCA, FAE, AAE) et
  * mois de clôture. Remplace les fichiers JSON `data/cutoff/<ACTION>/<YYYY-MM>.json`.
  * `revision` sert au verrouillage optimiste (deux onglets / deux utilisateurs).
  */
@@ -66,3 +66,60 @@ export const cutoffExtractionJob = pgTable("cutoff_extraction_job", {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   actor: text().notNull(),
 });
+
+/**
+ * Accruals FAE validés, lus par Power BI (connecteur PostgreSQL) pour mettre à
+ * jour les accruals de `Fact_Revenue`. Power BI ne peut pas être écrit : cette
+ * table est le point d'intégration.
+ *
+ * Une validation = un `validation_id` et une ligne par ligne FAE retenue. Valider
+ * à nouveau le même mois marque les lignes précédentes `superseded` (jamais
+ * supprimées) et insère les nouvelles `active`. Power BI ne lit que
+ * `status = 'active'`. Colonnes et types : voir `docs/cutoff-pca-fae.md`.
+ */
+export const faeAccrual = pgTable(
+  "fae_accrual",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    validationId: uuid().notNull(),
+    /** Mois de clôture AAAA-MM. */
+    closingMonth: text().notNull(),
+    /** Date d'accrual : fin du mois de clôture. */
+    accrualDate: date().notNull(),
+    /** End customer (client de la ligne FAE). */
+    endCustomer: text(),
+    /** Billable customer, repris de Fact_Revenue ; vide si inconnu. */
+    billableCustomer: text(),
+    invoiceLabel: text(),
+    /** Code analytique Pennylane (Destination P&L) = Long code Fact_Revenue. */
+    longCode: text(),
+    shortCode: text(),
+    project: text(),
+    revenueCategory: text(),
+    revenueSubCategory: text(),
+    baseAmountExVat: money().notNull(),
+    vatRate: rate(),
+    amountVat: money().notNull(),
+    amountIncVat: money().notNull(),
+    currency: text().notNull().default("EUR"),
+    periodStartDate: date(),
+    periodEndDate: date(),
+    account: text(),
+    /** Ligne source (grille FAE ou ligne du grand livre Pennylane). */
+    source: text(),
+    /** Position de la ligne dans la grille validée (1 = première). */
+    lineNo: integer().notNull(),
+    /** active | superseded */
+    status: text().notNull().default("active"),
+    validatedBy: text().notNull(),
+    validatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    supersededAt: timestamp({ withTimezone: true }),
+    supersededByValidationId: uuid(),
+    /** Révision du brouillon `cutoff_draft` (FAE, mois) qui a été validée. */
+    sourceDraftRevision: integer().notNull(),
+  },
+  (t) => [
+    index("fae_accrual_month_status_idx").on(t.closingMonth, t.status),
+    index("fae_accrual_validation_idx").on(t.validationId),
+  ],
+);

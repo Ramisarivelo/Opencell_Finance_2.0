@@ -2,7 +2,6 @@ import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import type { Dec } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import { pd, toDec } from "./parsing";
-import { parseCsv, sniffDelimiter } from "./workbook-reader";
 
 /**
  * Référentiel de TVA client du cut-off.
@@ -83,32 +82,4 @@ export function vatRateFor(client: unknown, referential: VatReferential | undefi
 export function vatEntryFor(client: unknown, referential: VatReferential | undefined): VatEntry | null {
   if (!referential) return null;
   return referential[norm(client)] ?? null;
-}
-
-/**
- * Lecture du format historique `client;soumis_tva;taux` (tests de parité avec
- * l'ancienne application uniquement).
- */
-export function vatReferentialFromCsv(text: string): VatReferential {
-  const rows = parseCsv(text.replace(/^﻿/, ""), sniffDelimiter(text));
-  const headers = (rows[0] ?? []).map((header) => header.trim().toLowerCase());
-  const index = (name: string) => headers.indexOf(name);
-  const result: VatReferential = {};
-  for (const row of rows.slice(1)) {
-    const client = row[index("client")]?.trim();
-    if (!client) continue;
-    const submitted = ["oui", "yes", "y", "true", "1", "soumis"].includes(
-      (row[index("soumis_tva")] ?? "").trim().toLowerCase(),
-    );
-    const raw = (row[index("taux")] ?? "").trim();
-    let rate: Dec;
-    if (!raw) rate = pd(submitted ? "0.20" : "0.00");
-    else {
-      const text = raw.replace(/ /g, "").replace(",", ".");
-      const value = pd(text.replace(/%$/, ""));
-      rate = text.endsWith("%") || value.gt(1) ? value.div(100) : value;
-    }
-    result[norm(client)] = { rate: rate.toFixed(), name: client, invoiceDate: null, invoiceId: null };
-  }
-  return result;
 }

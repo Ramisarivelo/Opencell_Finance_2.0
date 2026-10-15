@@ -23,6 +23,9 @@ export type FaeJournalConfig = {
 };
 
 export function faeLineLabel(row: Row): string {
+  // Ligne reprise du grand livre : le libellé de la ligne Pennylane est déjà complet
+  // (« prestation \ période \ client ») et n'est pas préfixé une seconde fois.
+  if (String(row.Source ?? "").startsWith("Pennylane")) return String(row["Libellé facture"] ?? "").trim();
   const client = normalizeClient(row.Client).slice(0, 6).trim();
   const label = String(row["Libellé facture"] ?? "").trim();
   return `${client} ${label}`.trim();
