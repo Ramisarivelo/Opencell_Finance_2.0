@@ -58,7 +58,7 @@ export const SECTIONS: ModuleSection[] = [
         key: "overdue",
         href: "/retards",
         title: "Factures en retard",
-        summary: "Suivez les impayés et publiez les dates de règlement attendues.",
+        summary: "Suivez les impayés Pennylane et validez les dates de règlement attendues.",
         icon: "clock-alert",
         status: "live",
       },

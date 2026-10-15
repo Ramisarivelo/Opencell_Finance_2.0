@@ -92,14 +92,6 @@ export function pennylaneConfig(): PennylaneConfig {
   };
 }
 
-export function sharePointConfig() {
-  return {
-    sourceUrl: value("OVERDUE_SHAREPOINT_SOURCE_URL"),
-    sheet: value("OVERDUE_SHAREPOINT_SHEET") ?? "overdue_invoices",
-    verifyTable: value("OVERDUE_POWERBI_VERIFY_TABLE") ?? "Fact_Revenue",
-  };
-}
-
 /**
  * Contournement de l'authentification pour le développement local uniquement
  * (jamais actif sur Vercel ni en production).
