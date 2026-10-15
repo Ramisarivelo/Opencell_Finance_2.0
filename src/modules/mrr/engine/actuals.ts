@@ -1,0 +1,481 @@
+import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
+import {
+  addMonths,
+  daysInMonth,
+  diffDays,
+  firstDay,
+  type IsoDate,
+  type IsoMonth,
+  lastDay,
+  monthOf,
+  monthRange,
+} from "@/lib/core/dates";
+import { D, type Dec, toDecimal, ZERO } from "@/lib/core/money";
+import { norm } from "@/lib/core/text";
+import type { ContentLine, ContentPs, ContentScenario, Horizon, MrrContent } from "./model";
+import { type Frequency, q } from "./schema";
+
+/**
+ * Mois réels du MRR depuis les factures Fact_Revenue (TransType = Invoice).
+ *
+ * Règles (documentées pour l'utilisateur dans l'interface) :
+ * 1. Classement : catégorie « Licensing » / récurrente → MRR ; catégorie
+ *    « Services » / « Professional Services » / non récurrente → PS ; le reste est ignoré.
+ * 2. Identité : Projet (code) = « Long code » (à défaut « Short code ») ;
+ *    Produit = sous-catégorie ; Client = End customer (à défaut Billable customer).
+ *    Le rapprochement se fait sur client + code + produit normalisés.
+ * 3. Montant : Base Amount Ex VAT (HT). Une facture dont la période (Period start →
+ *    Period end) couvre plusieurs mois est étalée au prorata des mois couverts : un
+ *    mois entier compte pour 1, un mois partiel pour jours couverts / jours du mois.
+ *    Les centimes d'arrondi vont au dernier mois. Sans période exploitable, la
+ *    facture tombe sur le mois de début de période, sinon d'accrual, sinon de facture.
+ * 4. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels ; la part
+ *    d'une facture qui couvre des mois postérieurs relève de la prévision.
+ * 5. Un MRR réel mensuel négatif (avoir supérieur à la facture) est ramené à 0 et signalé.
+ * 6. Périodicité déduite de la durée couverte (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
+ */
+
+export type InvoiceClass = "licensing" | "ps" | "other";
+
+const RECURRING_SUBCATEGORY = /licen|saas|hosting|support|maintenance|subscription|abonnement|cloud|run/;
+
+export function classifyInvoice(line: Pick<FactRevenueLine, "revenueCategory" | "revenueSubCategory">) {
+  const category = norm(line.revenueCategory);
+  const subcategory = norm(line.revenueSubCategory);
+  if (category.includes("non recurring") || category.includes("non recurrent")) return "ps" as const;
+  if (/licen|recurr|subscription|saas/.test(category)) return "licensing" as const;
+  if (category.includes("service") || category === "ps") return "ps" as const;
+  if (!category && RECURRING_SUBCATEGORY.test(subcategory)) return "licensing" as const;
+  return "other" as const;
+}
+
+export type Allocation = { month: IsoMonth; amount: Dec };
+
+/** Étale le montant HT d'une facture sur les mois de sa période (règle 3). */
+export function allocateInvoice(
+  line: Pick<
+    FactRevenueLine,
+    "baseAmountExVat" | "periodStartDate" | "periodEndDate" | "accrualDate" | "invoiceDate"
+  >,
+): { allocations: Allocation[]; coveredMonths: Dec | null } {
+  const amount = toDecimal(line.baseAmountExVat);
+  if (amount === null || amount.eq(0)) return { allocations: [], coveredMonths: null };
+  const start = line.periodStartDate;
+  const end = line.periodEndDate;
+  if (start && end && end >= start) {
+    const months = monthRange(monthOf(start), monthOf(end));
+    const weights = months.map((month) => {
+      const from: IsoDate = start > firstDay(month) ? start : firstDay(month);
+      const to: IsoDate = end < lastDay(month) ? end : lastDay(month);
+      const [y, m] = month.split("-").map(Number);
+      return new D(diffDays(from, to) + 1).div(daysInMonth(y, m));
+    });
+    const total = weights.reduce((acc, w) => acc.plus(w), ZERO);
+    if (months.length === 1 || total.eq(0)) {
+      return { allocations: [{ month: months[0], amount }], coveredMonths: total };
+    }
+    const allocations: Allocation[] = [];
+    let allocated = ZERO;
+    months.forEach((month, index) => {
+      const share =
+        index === months.length - 1 ? amount.minus(allocated) : q(amount.times(weights[index]).div(total));
+      allocated = allocated.plus(share);
+      allocations.push({ month, amount: share });
+    });
+    return { allocations, coveredMonths: total };
+  }
+  const anchor = start ?? line.accrualDate ?? line.invoiceDate;
+  if (!anchor) return { allocations: [], coveredMonths: null };
+  return { allocations: [{ month: monthOf(anchor), amount }], coveredMonths: null };
+}
+
+export function frequencyFromCoverage(months: Dec | null): Frequency | null {
+  if (months === null) return null;
+  const value = months.toNumber();
+  if (value <= 1.5) return "Monthly";
+  if (value <= 4.5) return "Quarterly";
+  if (value <= 9) return "Semi-annual";
+  return "Annual";
+}
+
+export function vatFromRate(rate: string | null): "0" | "20" | null {
+  const value = toDecimal(rate);
+  if (value === null) return null;
+  if (value.eq(0)) return "0";
+  if (value.eq("0.2") || value.eq(20)) return "20";
+  return null;
+}
+
+/** Valeur la plus fréquente (premier rencontré en cas d'égalité). */
+class Tally<T> {
+  private counts = new Map<T, number>();
+  add(value: T | null | undefined) {
+    if (value === null || value === undefined) return;
+    this.counts.set(value, (this.counts.get(value) ?? 0) + 1);
+  }
+  top(): T | null {
+    let best: T | null = null;
+    let count = 0;
+    for (const [value, n] of this.counts) {
+      if (n > count) {
+        best = value;
+        count = n;
+      }
+    }
+    return best;
+  }
+}
+
+export type ActualIdentity = {
+  key: string;
+  codeKey: string;
+  client: string;
+  projectCode: string;
+  product: string;
+  frequency: Frequency;
+  vatPercent: "0" | "20" | null;
+  /** Montants réels par mois (≤ clôture, ≥ début d'horizon). */
+  values: Map<IsoMonth, Dec>;
+};
+
+export type ActualsReport = {
+  invoiceLines: number;
+  licensingLines: number;
+  psLines: number;
+  ignoredOther: number;
+  ignoredWithoutCode: number;
+  flooredMonths: number;
+  licensingAmount: string;
+  psAmount: string;
+};
+
+export type Actuals = {
+  closingMonth: IsoMonth;
+  fromMonth: IsoMonth;
+  licensing: ActualIdentity[];
+  ps: ActualIdentity[];
+  report: ActualsReport;
+};
+
+type Builder = {
+  key: string;
+  codeKey: string;
+  clients: Tally<string>;
+  codes: Tally<string>;
+  products: Tally<string>;
+  frequencies: Tally<Frequency>;
+  vats: Tally<"0" | "20">;
+  values: Map<IsoMonth, Dec>;
+};
+
+export function identityKeyOf(projectCode: string, product: string, client: string): string {
+  return `${norm(client)}\u0000${norm(projectCode)}\u0000${norm(product)}`;
+}
+
+/** Dérive les mois réels (MRR Licensing et PS) depuis les lignes de factures. */
+export function deriveActuals(
+  invoices: FactRevenueLine[],
+  { closingMonth, fromMonth }: { closingMonth: IsoMonth; fromMonth: IsoMonth },
+): Actuals {
+  const report: ActualsReport = {
+    invoiceLines: invoices.length,
+    licensingLines: 0,
+    psLines: 0,
+    ignoredOther: 0,
+    ignoredWithoutCode: 0,
+    flooredMonths: 0,
+    licensingAmount: "0.00",
+    psAmount: "0.00",
+  };
+  const builders = { licensing: new Map<string, Builder>(), ps: new Map<string, Builder>() };
+  for (const invoice of invoices) {
+    const kind = classifyInvoice(invoice);
+    if (kind === "other") {
+      report.ignoredOther++;
+      continue;
+    }
+    const projectCode = invoice.longCode?.trim() || invoice.shortCode?.trim() || "";
+    if (!projectCode) {
+      report.ignoredWithoutCode++;
+      continue;
+    }
+    const product =
+      invoice.revenueSubCategory?.trim() ||
+      invoice.revenueCategory?.trim() ||
+      (kind === "ps" ? "Professional Services" : "Licensing");
+    const client = invoice.endCustomer?.trim() || invoice.billableCustomer?.trim() || "Client inconnu";
+    if (kind === "licensing") report.licensingLines++;
+    else report.psLines++;
+    const key = identityKeyOf(projectCode, product, client);
+    const map = builders[kind];
+    let builder = map.get(key);
+    if (!builder) {
+      builder = {
+        key,
+        codeKey: norm(projectCode),
+        clients: new Tally(),
+        codes: new Tally(),
+        products: new Tally(),
+        frequencies: new Tally(),
+        vats: new Tally(),
+        values: new Map(),
+      };
+      map.set(key, builder);
+    }
+    builder.clients.add(client);
+    builder.codes.add(projectCode);
+    builder.products.add(product);
+    builder.vats.add(vatFromRate(invoice.vatRate));
+    const { allocations, coveredMonths } = allocateInvoice(invoice);
+    builder.frequencies.add(frequencyFromCoverage(coveredMonths));
+    for (const { month, amount } of allocations) {
+      if (month > closingMonth || month < fromMonth) continue;
+      builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(amount));
+    }
+  }
+  const finish = (map: Map<string, Builder>, floor: boolean): ActualIdentity[] =>
+    [...map.values()]
+      .map((builder) => {
+        const values = new Map<IsoMonth, Dec>();
+        for (const [month, value] of [...builder.values].sort(([a], [b]) => (a < b ? -1 : 1))) {
+          let amount = q(value);
+          if (floor && amount.lt(0)) {
+            report.flooredMonths++;
+            amount = ZERO;
+          }
+          if (!amount.eq(0)) values.set(month, amount);
+        }
+        return {
+          key: builder.key,
+          codeKey: builder.codeKey,
+          client: builder.clients.top() ?? "Client inconnu",
+          projectCode: builder.codes.top() ?? "",
+          product: builder.products.top() ?? "",
+          frequency: builder.frequencies.top() ?? "Monthly",
+          vatPercent: builder.vats.top(),
+          values,
+        };
+      })
+      .sort((a, b) =>
+        `${a.client}\u0000${a.projectCode}\u0000${a.product}`.localeCompare(
+          `${b.client}\u0000${b.projectCode}\u0000${b.product}`,
+          "fr",
+        ),
+      );
+  const licensing = finish(builders.licensing, true);
+  // Les PS gardent leur signe : un avoir PS est un revenu négatif réel.
+  const ps = finish(builders.ps, false);
+  const total = (items: ActualIdentity[]) =>
+    items
+      .flatMap((item) => [...item.values.values()])
+      .reduce((acc, v) => acc.plus(v), ZERO)
+      .toFixed(2);
+  report.licensingAmount = total(licensing);
+  report.psAmount = total(ps);
+  return { closingMonth, fromMonth, licensing, ps, report };
+}
+
+/**
+ * Horizon par défaut d'un MRR : décembre N−1 (mois d'ouverture) jusqu'à décembre
+ * de l'année qui contient clôture + 12 mois (au moins un exercice de prévision).
+ */
+export function defaultHorizon(closingMonth: IsoMonth): Horizon {
+  const closingYear = Number(closingMonth.slice(0, 4));
+  const endYear = Number(addMonths(closingMonth, 12).slice(0, 4));
+  return { start: `${closingYear - 1}-12`, end: `${endYear}-12` };
+}
+
+function valuesRecord(values: Map<IsoMonth, Dec>): Record<IsoMonth, string> {
+  const record: Record<IsoMonth, string> = {};
+  for (const [month, value] of values) if (!value.eq(0)) record[month] = value.toFixed(2);
+  return record;
+}
+
+/** Prévision « à plat » : le MRR du mois de clôture est prolongé jusqu'à la fin de l'horizon. */
+export function extendFlat(
+  values: Record<IsoMonth, string>,
+  fromMonth: IsoMonth,
+  horizon: Horizon,
+): Record<IsoMonth, string> {
+  const base = values[fromMonth];
+  const result = { ...values };
+  for (const month of monthRange(addMonths(fromMonth, 1), horizon.end)) {
+    if (base) result[month] = base;
+    else delete result[month];
+  }
+  return result;
+}
+
+function psRows(actuals: Actuals, scenarioKey: string, horizon: Horizon): ContentPs[] {
+  return actuals.ps.flatMap((identity) =>
+    [...identity.values]
+      .filter(([month]) => month >= horizon.start && month <= horizon.end)
+      .map(([month, amount]) => ({
+        scenarioKey,
+        client: identity.client,
+        projectCode: identity.projectCode,
+        product: identity.product,
+        month,
+        amount: amount.toFixed(2),
+        vatPercent: identity.vatPercent,
+        source: "fact_revenue" as const,
+        sourceSheet: "Fact_Revenue",
+        sourceCell: null,
+      })),
+  );
+}
+
+/** Contenu initial d'un MRR depuis les factures : mêmes lignes dans chaque scénario, prévision à plat. */
+export function contentFromActuals(
+  actuals: Actuals,
+  scenarios: ContentScenario[],
+  horizon: Horizon,
+): MrrContent {
+  const lines: ContentLine[] = [];
+  const ps: ContentPs[] = [];
+  for (const scenario of scenarios) {
+    for (const identity of actuals.licensing) {
+      lines.push({
+        scenarioKey: scenario.key,
+        client: identity.client,
+        projectCode: identity.projectCode,
+        product: identity.product,
+        frequency: identity.frequency,
+        vatPercent: identity.vatPercent,
+        origin: "fact_revenue",
+        values: extendFlat(valuesRecord(identity.values), actuals.closingMonth, horizon),
+      });
+    }
+    ps.push(...psRows(actuals, scenario.key, horizon));
+  }
+  return { horizon, scenarios, lines, ps };
+}
+
+export type AlignReport = {
+  matchedLines: number;
+  addedLines: number;
+  unmatchedLines: number;
+  changedValues: number;
+  psReplaced: number;
+  psAdded: number;
+};
+
+/**
+ * Aligne les mois réels d'un contenu (import, report d'un MRR précédent,
+ * actualisation d'un brouillon) sur les factures : pour chaque scénario, les
+ * mois ≤ clôture de chaque ligne prennent la valeur réelle (0 sans facture),
+ * les lignes réelles absentes sont ajoutées avec une prévision à plat, et les
+ * PS des mois réels sont remplacés par les PS facturés.
+ *
+ * Rapprochement : client + code + produit normalisés ; à défaut, le code seul s'il
+ * désigne une seule ligne des deux côtés.
+ */
+export function alignActuals(
+  content: MrrContent,
+  actuals: Actuals,
+): { content: MrrContent; report: AlignReport } {
+  const closing = actuals.closingMonth;
+  const report: AlignReport = {
+    matchedLines: 0,
+    addedLines: 0,
+    unmatchedLines: 0,
+    changedValues: 0,
+    psReplaced: 0,
+    psAdded: 0,
+  };
+  const actualMonths = monthRange(
+    content.horizon.start,
+    closing < content.horizon.end ? closing : content.horizon.end,
+  );
+  const byKey = new Map(actuals.licensing.map((identity) => [identity.key, identity]));
+  const byCode = new Map<string, ActualIdentity[]>();
+  for (const identity of actuals.licensing) {
+    byCode.set(identity.codeKey, [...(byCode.get(identity.codeKey) ?? []), identity]);
+  }
+  const lines: ContentLine[] = [];
+  for (const scenario of content.scenarios) {
+    const scenarioLines = content.lines.filter((line) => line.scenarioKey === scenario.key);
+    const linesPerCode = new Map<string, number>();
+    for (const line of scenarioLines) {
+      const code = norm(line.projectCode);
+      linesPerCode.set(code, (linesPerCode.get(code) ?? 0) + 1);
+    }
+    const used = new Set<string>();
+    for (const line of scenarioLines) {
+      let identity = byKey.get(identityKeyOf(line.projectCode, line.product, line.client));
+      if (!identity) {
+        const code = norm(line.projectCode);
+        const candidates = byCode.get(code) ?? [];
+        if (candidates.length === 1 && linesPerCode.get(code) === 1) identity = candidates[0];
+      }
+      if (identity && used.has(identity.key)) identity = undefined;
+      const values = { ...line.values };
+      if (identity) {
+        used.add(identity.key);
+        report.matchedLines++;
+      } else {
+        report.unmatchedLines++;
+      }
+      for (const month of actualMonths) {
+        const actual = identity?.values.get(month);
+        const next = actual && !actual.eq(0) ? actual.toFixed(2) : undefined;
+        const previous = values[month];
+        if ((previous ? new D(previous) : ZERO).eq(next ? new D(next) : ZERO)) continue;
+        report.changedValues++;
+        if (next) values[month] = next;
+        else delete values[month];
+      }
+      lines.push({ ...line, values });
+    }
+    for (const identity of actuals.licensing) {
+      if (used.has(identity.key)) continue;
+      if (![...identity.values.keys()].some((month) => month >= content.horizon.start)) continue;
+      report.addedLines++;
+      lines.push({
+        scenarioKey: scenario.key,
+        client: identity.client,
+        projectCode: identity.projectCode,
+        product: identity.product,
+        frequency: identity.frequency,
+        vatPercent: identity.vatPercent,
+        origin: "fact_revenue",
+        values: extendFlat(valuesRecord(identity.values), closing, content.horizon),
+      });
+    }
+  }
+  const ps: ContentPs[] = [];
+  for (const row of content.ps) {
+    if (row.month <= closing) report.psReplaced++;
+    else ps.push(row);
+  }
+  for (const scenario of content.scenarios) {
+    const rows = psRows(actuals, scenario.key, content.horizon);
+    report.psAdded += rows.length;
+    ps.push(...rows);
+  }
+  return { content: { ...content, lines, ps }, report };
+}
+
+/**
+ * Recadre un contenu sur un nouvel horizon (report d'un MRR sur une clôture
+ * suivante) : les mois hors horizon sont retirés, les mois ajoutés en fin
+ * prolongent la dernière valeur connue.
+ */
+export function reframeContent(content: MrrContent, horizon: Horizon): MrrContent {
+  const lastMonth = content.horizon.end;
+  const lines = content.lines.map((line) => {
+    const values: Record<IsoMonth, string> = {};
+    for (const [month, value] of Object.entries(line.values)) {
+      if (month >= horizon.start && month <= horizon.end) values[month] = value;
+    }
+    const base = line.values[lastMonth];
+    if (base && horizon.end > lastMonth) {
+      for (const month of monthRange(addMonths(lastMonth, 1), horizon.end)) {
+        if (month >= horizon.start) values[month] = base;
+      }
+    }
+    return { ...line, values };
+  });
+  const ps = content.ps.filter((row) => row.month >= horizon.start && row.month <= horizon.end);
+  return { ...content, horizon, lines, ps };
+}

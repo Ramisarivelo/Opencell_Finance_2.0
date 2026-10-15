@@ -1,0 +1,236 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-danger-tint: var(--danger-tint);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-text: var(--brand-text);
+  --color-brand-tint: var(--brand-tint);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-navy: var(--navy);
+  --color-canvas: var(--canvas);
+  --color-line: var(--line);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-schibsted);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-schibsted);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: 6px;
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * BIOS Design Guide — Glass Corporate v3.1 (oct. 2026).
+ * Neutres vert-de-gris, une seule couleur d'accent (orange BIOS) par vue,
+ * cartes en verre dépoli sur un canevas quadrillé à halos colorés.
+ */
+:root {
+  --brand: #e8702a;
+  --brand-strong: #d4601d;
+  --brand-text: #b8520f;
+  --brand-tint: #fdf0e7;
+  --ink: #14201d;
+  --ink-2: #3a4744;
+  --navy: #193357;
+  --canvas: #eef0ec;
+  --line: #e2e5e2;
+  --success: #1f7a55;
+  --success-tint: #e6f2ec;
+  --warning: #93590a;
+  --warning-tint: #fbf0dc;
+  --info: #1f5fae;
+  --info-tint: #e7eef8;
+  --danger-tint: #fbe9e9;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: rgb(255 255 255 / 0.62);
+  --card-foreground: var(--ink);
+  --popover: rgb(255 255 255 / 0.92);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: rgb(255 255 255 / 0.85);
+  --secondary-foreground: var(--ink);
+  --muted: rgb(20 32 29 / 0.05);
+  --muted-foreground: #5e6b67;
+  --accent: rgb(20 32 29 / 0.06);
+  --accent-foreground: var(--ink);
+  --destructive: #b42323;
+  --border: var(--line);
+  --input: rgb(20 32 29 / 0.14);
+  --ring: var(--brand);
+  --chart-1: #e8702a;
+  --chart-2: #193357;
+  --chart-3: #0e7c70;
+  --chart-4: #0a7cc2;
+  --chart-5: #a0607a;
+  --radius: 0.625rem;
+  --sidebar: rgb(255 255 255 / 0.55);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgb(20 32 29 / 0.06);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: rgb(20 32 29 / 0.08);
+  --sidebar-ring: var(--brand);
+
+  --glass-edge: rgb(255 255 255 / 0.85);
+  --glass-shadow:
+    0 0 0 1px rgb(20 32 29 / 0.06), 0 1px 2px rgb(20 32 29 / 0.04), 0 12px 32px -12px rgb(20 32 29 / 0.16),
+    inset 0 1px 0 #ffffff;
+  --halo-1: rgb(232 112 42 / 0.24);
+  --halo-2: rgb(25 51 87 / 0.13);
+  --halo-3: rgb(14 124 112 / 0.1);
+  --grid-line: rgb(20 32 29 / 0.035);
+}
+
+.dark {
+  --ink: #e8ece9;
+  --ink-2: #c3cbc8;
+  --canvas: #0f1715;
+  --line: #26312e;
+  --brand-tint: #3a2516;
+  --brand-text: #f19a63;
+  --success: #4fbf8c;
+  --success-tint: #12291f;
+  --warning: #e0a64a;
+  --warning-tint: #2e2310;
+  --info: #6ea2e6;
+  --info-tint: #14223a;
+  --danger-tint: #341616;
+
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: rgb(28 38 35 / 0.66);
+  --card-foreground: var(--ink);
+  --popover: rgb(24 33 31 / 0.96);
+  --popover-foreground: var(--ink);
+  --secondary: rgb(255 255 255 / 0.06);
+  --secondary-foreground: var(--ink);
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #95a29e;
+  --accent: rgb(255 255 255 / 0.07);
+  --accent-foreground: var(--ink);
+  --destructive: #e05a5a;
+  --border: var(--line);
+  --input: rgb(255 255 255 / 0.14);
+  --sidebar: rgb(20 28 26 / 0.7);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: #e8ece9;
+  --sidebar-primary-foreground: #0f1715;
+  --sidebar-accent: rgb(255 255 255 / 0.07);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --glass-edge: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --halo-1: rgb(232 112 42 / 0.14);
+  --halo-2: rgb(70 110 170 / 0.12);
+  --halo-3: rgb(14 124 112 / 0.1);
+  --grid-line: rgb(255 255 255 / 0.03);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+@layer base {
+  body {
+    background-color: var(--canvas);
+    background-image:
+      radial-gradient(900px 600px at 90% 0%, var(--halo-1), transparent 60%),
+      radial-gradient(1000px 800px at -6% 4%, var(--halo-2), transparent 60%),
+      radial-gradient(800px 600px at 40% 110%, var(--halo-3), transparent 60%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:
+      auto,
+      auto,
+      auto,
+      32px 32px,
+      32px 32px;
+    background-attachment: fixed;
+    font-size: 14px;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+}
+
+@layer components {
+  /* Carte en verre dépoli : 62 % blanc, flou 20 px, liseré blanc + filet encre. */
+  .glass {
+    background: var(--card);
+    border: 1px solid var(--glass-edge);
+    border-radius: 10px;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  /* Chiffres : IBM Plex Mono, alignés à droite dans les tableaux. */
+  .figure {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,48 @@
+# Déploiement — Opencell Finance
+
+## Décisions retenues
+
+Next.js 16 / React 19 / TypeScript / Tailwind 4 / Drizzle / Neon. Hébergement dans l’équipe Vercel Pro **Bios-Expertise**, région `fra1`. Base neuve, sans reprise de données. Le Python reste archivé dans `legacy/` pour la recette. Les utilisateurs autorisés par l’application Entra disposent tous des droits de consultation, modification et validation ; aucun rôle applicatif supplémentaire.
+
+La fusion et le déploiement de production interviennent **après validation de la PR**. Les secrets sont renseignés manuellement dans Vercel.
+
+## Préparation Vercel / Neon / Entra
+
+1. Dans l’équipe Bios-Expertise, importer le dépôt `Bios-Expertise/Opencell_Finance`, racine du dépôt, framework Next.js, Node.js 22. Ne pas lancer la production avant validation de la PR.
+2. Connecter une nouvelle base Neon depuis Vercel Marketplace. Vérifier `DATABASE_URL` ; fournir également `DATABASE_URL_UNPOOLED` si disponible. Isoler la base des previews de la production : les migrations sont exécutées avant chaque build Vercel.
+3. Renseigner les variables de `.env.example` : `AUTH_SECRET`, `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET`, identifiants Power BI et Pennylane, URL du classeur SharePoint. Ne jamais définir `AUTH_DEV_BYPASS` sur Vercel. Aucun secret ne doit être commité.
+4. Conserver `PENNYLANE_READ_ONLY=true`, `PENNYLANE_DRY_RUN=true`, `PENNYLANE_ALLOW_PRODUCTION_WRITES=false`. Le bouton de simulation du cut-off journalise une simulation locale ; il n’envoie aucune écriture comptable.
+5. Ajouter à l’application Entra existante l’URI Web `https://<domaine>/api/auth/callback/microsoft-entra-id`. Vérifier l’affectation des utilisateurs autorisés dans l’application d’entreprise et les droits applicatifs existants pour Power BI et le classeur SharePoint. Une connexion SSO réussie ne prouve pas à elle seule l’accès des clients applicatifs à ces sources.
+6. Vérifier le domaine de production et l’équipe avant de fusionner. Le fichier `vercel.json` applique les migrations puis construit Next.js. L’absence de connexion Neon interrompt le build sur Vercel.
+
+## Contrôles avant fusion
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+Le workflow GitHub `Validate migration` exécute ces contrôles sans secrets métier. Les tests PostgreSQL utilisent PGlite en mémoire ; un test applique deux fois les migrations versionnées sur une base vide. Ils ne remplacent pas la recette des connecteurs sur le tenant réel.
+
+## Recette après configuration
+
+1. Vérifier que les pages et actions refusent une session non authentifiée, puis ouvrir une session Entra autorisée.
+2. Dans Sources de données, vérifier les connexions et actualiser Fact_Revenue. La base démarre vide : cette actualisation est nécessaire avant de créer le premier MRR.
+3. Initialiser un MRR, puis importer un classeur v6 et un Input 3.0 représentatifs. Vérifier mois réels verrouillés, scénarios BC/SF et personnalisé, trois points d’édition, PS, validation, copie de version après modification et journal utilisateur.
+4. Comparer les exports Excel avec le Python sur les mêmes données. L’export MRR reconstruit un classeur standard avec formules de pont G:P et résultats mis en cache ; il ne conserve pas les macros, feuilles libres ou formules personnalisées d’un fichier source arbitraire. Une formule importée sans résultat en cache nécessite une sauvegarde préalable depuis Excel.
+5. Générer la base de facturation avec un fichier MRR puis avec une version validée. Contrôler les rapprochements par code et client/sous-catégorie, les nouveaux projets et la réutilisation des compléments.
+6. Tester PCA, FAE, AAE, CCA et FNP : saisie, import, TVA, contrôles bloquants, équilibre débit/crédit, export et simulation. Tester l’extraction PCA Pennylane par lots.
+7. Tester l’extraction des retards, interruption/reprise, conflits de modification, sauvegarde des dates et historique. Examiner l’aperçu avant de publier : ce bouton modifie effectivement le classeur SharePoint puis demande l’actualisation Power BI. Il est indépendant des garde-fous d’écriture Pennylane. Vérifier ensuite la réconciliation dans Power BI.
+
+## Limites à contrôler avec les fichiers réels
+
+Les fichiers Excel sont traités dans le navigateur ; seules les données structurées sont envoyées aux actions. La limite des requêtes est de 4 Mio (une marge est requise pour l’enveloppe HTTP). Les très gros MRR et brouillons nécessitent une adaptation par lots si leurs données structurées approchent cette limite. Les extractions Pennylane sont déjà découpées en appels bornés et enregistrées en base. Les exports et tableaux complets restent sensibles au volume côté navigateur.
+
+La classification des réels repose sur les catégories Licensing/récurrent et Services/Professional Services. Les factures sont réparties sur leurs périodes de prestation ; les catégories inconnues et les lignes sans code sont signalées dans le rapport d’initialisation. Valider ces conventions avec Fact_Revenue réel avant usage financier.
+
+## Retour arrière
+
+Vercel permet de revenir au déploiement précédent. Cette opération ne revient pas en arrière sur la base. Avant toute migration ultérieure destructive, préparer une branche ou sauvegarde Neon et vérifier la compatibilité du code précédent. La migration initiale crée seulement les tables d’une base neuve.
