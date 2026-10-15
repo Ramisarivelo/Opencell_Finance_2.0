@@ -8,6 +8,13 @@
       "when": 1792076026070,
       "tag": "0000_same_ezekiel_stane",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792094359862,
+      "tag": "0001_refonte_modules",
+      "breakpoints": true
     }
   ]
 }
