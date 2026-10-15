@@ -119,9 +119,10 @@ function Kpi({
 const MOVEMENT_ROWS: {
   type: MovementType;
   label: string;
-  key: "newMrr" | "upsell" | "downsell" | "churn";
+  key: "newMrr" | "reactivation" | "upsell" | "downsell" | "churn";
 }[] = [
   { type: "New", label: "New business", key: "newMrr" },
+  { type: "Reactivation", label: "Reactivation", key: "reactivation" },
   { type: "Upsell", label: "Upsell", key: "upsell" },
   { type: "Downsell", label: "Downsell", key: "downsell" },
   { type: "Churn", label: "Churn", key: "churn" },
@@ -200,9 +201,9 @@ export function Dashboard({
         </Kpi>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {MOVEMENT_ROWS.map((row) => {
-          const split = kpis[row.key === "newMrr" ? "newMrr" : row.key];
+          const split = kpis[row.key];
           return (
             <Kpi
               key={row.type}
@@ -281,7 +282,7 @@ function BridgeTable({
         </div>
       </div>
       <div className="overflow-x-auto">
-        <Table className="min-w-[760px]">
+        <Table className="min-w-[860px]">
           <TableHeader>
             <TableRow>
               <TableHead>Mois</TableHead>
@@ -360,12 +361,27 @@ function MovementCell({
 }) {
   const zero = value.toDecimalPlaces(0).eq(ZERO);
   const text = zero ? "—" : int(value);
-  if (actual)
+  if (actual) {
+    // Mois réel : lecture seule, mais le détail du mouvement (par code et sous-catégorie) reste consultable.
+    if (zero)
+      return <TableCell className="figure text-right text-muted-foreground/60">{text}</TableCell>;
     return (
-      <TableCell className={cn("figure text-right", zero ? "text-muted-foreground/60" : signClass(value))}>
-        {text}
+      <TableCell className="p-0 text-right">
+        <button
+          type="button"
+          onClick={() => onOpen({ type, month })}
+          title={`Voir les ${type} de ${frMonth(month)} (réel)`}
+          aria-label={`${type} de ${frMonth(month)} : ${text}. Voir le détail.`}
+          className={cn(
+            "figure inline-flex h-full min-h-9 w-full items-center justify-end px-2 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
+            signClass(value),
+          )}
+        >
+          {text}
+        </button>
       </TableCell>
     );
+  }
   return (
     <TableCell className="p-0 text-right">
       <button

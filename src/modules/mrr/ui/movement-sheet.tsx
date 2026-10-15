@@ -55,10 +55,11 @@ import { catalogKeyOf, LinePicker, type PickerOption, type PickerValue } from ".
 export type SheetTarget = { type: MovementType | "all"; month: IsoMonth | null };
 
 const TYPE_HELP: Record<MovementType, string> = {
-  New: "Nouveau contrat : la ligne n'avait pas de MRR le mois précédent.",
-  Upsell: "Augmentation du MRR d'une ligne déjà active.",
-  Downsell: "Baisse du MRR d'une ligne qui reste active.",
-  Churn: "Arrêt complet : le MRR de la ligne retombe à zéro.",
+  New: "Code projet créé dans l'année : toute variation de son MRR durant l'année civile de première activation est un New (règle DAX).",
+  Reactivation: "Reprise d'un code projet à 0 le mois précédent, après son année de création.",
+  Upsell: "Augmentation du MRR d'un code projet déjà actif.",
+  Downsell: "Baisse du MRR d'un code projet qui reste actif.",
+  Churn: "Arrêt complet : le MRR du code projet retombe à zéro.",
 };
 
 const SCOPE_OPTIONS = [
@@ -74,6 +75,8 @@ const SCOPE_OPTIONS = [
 type Form = {
   mode: "add" | "modify";
   type: MovementType;
+  /** Signe de la saisie : +1 / −1 (modification : signe du mouvement existant). */
+  sign: 1 | -1;
   picked: PickerValue;
   draft: NewLineDraft;
   month: IsoMonth;
@@ -282,6 +285,7 @@ export function MovementSheet({
     setForm({
       mode: "add",
       type: type === "all" ? "New" : type,
+      sign: movementSign(type === "all" ? "New" : type),
       picked: null,
       draft: emptyDraft,
       month,
@@ -295,6 +299,7 @@ export function MovementSheet({
     setForm({
       mode: "modify",
       type: m.type,
+      sign: m.amount.lt(0) ? -1 : 1,
       picked: { kind: "line", lineId: m.lineId },
       draft: emptyDraft,
       month: m.month,
@@ -321,15 +326,15 @@ export function MovementSheet({
   }
 
   // ——— Formulaire : requête, aperçu, validation ———
+  // Toutes les lignes sont proposées : le type final est celui de la règle DAX du code projet,
+  // l'aperçu signale tout reclassement.
   const picker = useMemo<PickerOption[]>(() => {
     if (!form) return [];
-    return lines.map((line) => {
-      const prev = new D(prevMrrOf(line, form.month));
-      let reason: string | null = null;
-      if (form.type === "New" && prev.gt(0)) reason = "A déjà un MRR : utilisez Upsell ou Downsell.";
-      if (form.type !== "New" && prev.eq(0)) reason = "Pas de MRR le mois précédent : utilisez New.";
-      return { line, previousMrr: prev.toFixed(0), disabledReason: reason };
-    });
+    return lines.map((line) => ({
+      line,
+      previousMrr: new D(prevMrrOf(line, form.month)).toFixed(0),
+      disabledReason: null,
+    }));
   }, [form, lines]);
 
   const picked = form?.picked ?? null;
@@ -352,7 +357,7 @@ export function MovementSheet({
 
   const request: EditRequest | null = (() => {
     if (!form || !form.picked) return null;
-    const sign = movementSign(form.type);
+    const sign = form.sign;
     const raw = form.amount.trim();
     return {
       kind: "movement",
@@ -617,9 +622,8 @@ export function MovementSheet({
               ) : (
                 <ul className="divide-y rounded-lg border bg-card/60">
                   {visible.map((m) => {
-                    const line = lineById.get(m.lineId);
                     return (
-                      <li key={`${m.lineId}-${m.month}-${m.type}`} className="px-3 py-3">
+                      <li key={`${m.key}-${m.type}`} className="px-3 py-3">
                         <div className="flex items-start gap-3">
                           <span
                             className="mt-1.5 size-2.5 shrink-0 rounded-full"
@@ -628,7 +632,9 @@ export function MovementSheet({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-baseline gap-x-2">
-                              <span className="truncate font-medium text-ink">{m.client}</span>
+                              <span className="truncate font-medium text-ink">
+                                <ProjectText code={m.projectCode} name={m.projectName} />
+                              </span>
                               <Badge variant="outline">{m.type}</Badge>
                               {(target.month === null || target.type === "all") && (
                                 <span className="text-xs text-muted-foreground">{frMonth(m.month)}</span>
@@ -636,12 +642,31 @@ export function MovementSheet({
                               {m.actual && <LockedMark>Réel</LockedMark>}
                             </div>
                             <div className="truncate text-xs text-muted-foreground">
-                              <ProjectText code={m.projectCode} name={line?.projectName} /> · {m.product}
+                              {m.client || "—"}
+                              {m.product ? ` · ${m.product}` : ""}
                             </div>
                             <div className="figure mt-1 text-xs text-muted-foreground">
-                              MRR : {eur(m.previousMrr)} <ArrowRight className="inline size-3" aria-hidden />{" "}
-                              {eur(m.mrrAfter)}
+                              MRR du code : {eur(m.previousMrr)}{" "}
+                              <ArrowRight className="inline size-3" aria-hidden /> {eur(m.mrrAfter)}
                             </div>
+                            {m.bySubCategory.length > 0 && (
+                              <details className="mt-1.5 text-xs">
+                                <summary className="cursor-pointer text-brand-text">
+                                  Détail par sous-catégorie ({m.bySubCategory.length})
+                                </summary>
+                                <ul className="mt-1 space-y-0.5 rounded-md bg-muted/50 px-2 py-1.5">
+                                  {m.bySubCategory.map((d) => (
+                                    <li key={d.product} className="flex items-baseline justify-between gap-3">
+                                      <span className="truncate text-ink-2">{d.product}</span>
+                                      <span className="figure shrink-0 text-muted-foreground">
+                                        {eur(d.previous)} → {eur(d.after)}{" "}
+                                        <span className={signClass(d.delta)}>({signedEur(d.delta)})</span>
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            )}
                           </div>
                           <div
                             className={cn(
@@ -673,10 +698,8 @@ export function MovementSheet({
                             variant="ghost"
                             size="sm"
                             onClick={() =>
-                              openHistory(`${m.client} · ${m.type} · ${frMonth(m.month)}`, {
-                                client: m.client,
+                              openHistory(`${m.projectCode} · ${m.type} · ${frMonth(m.month)}`, {
                                 projectCode: m.projectCode,
-                                product: m.product,
                                 month: m.month,
                                 type: m.type,
                               })
@@ -720,7 +743,9 @@ export function MovementSheet({
                     <Segmented
                       label="Type de mouvement"
                       value={form.type}
-                      onChange={(type) => setForm({ ...form, type, picked: null, amount: "" })}
+                      onChange={(type) =>
+                        setForm({ ...form, type, sign: movementSign(type), picked: null, amount: "" })
+                      }
                       items={MOVEMENT_TYPES.map((t) => ({ value: t, label: t, dot: MOVEMENT_DOT[t] }))}
                     />
                   </div>
@@ -856,11 +881,11 @@ export function MovementSheet({
                     <span
                       className={cn(
                         "pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-medium",
-                        movementSign(form.type) === 1 ? "text-success" : "text-destructive",
+                        form.sign === 1 ? "text-success" : "text-destructive",
                       )}
                       aria-hidden
                     >
-                      {movementSign(form.type) === 1 ? "+" : "−"}
+                      {form.sign === 1 ? "+" : "−"}
                     </span>
                     <Input
                       id={`${idPrefix}-amount`}
@@ -1017,7 +1042,7 @@ export function MovementSheet({
             <AlertDialogDescription>
               {confirm && (
                 <>
-                  {confirm.type} de {signedEur(confirm.amount)} pour {confirm.client} en{" "}
+                  {confirm.type} de {signedEur(confirm.amount)} pour le code {confirm.projectCode} en{" "}
                   {frMonth(confirm.month, true)}.
                 </>
               )}

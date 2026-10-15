@@ -35,8 +35,8 @@ import { eur, int, shortMonth, signedEur } from "./format";
  */
 
 const STYLE = `
-.mrr-charts{--mv-carry:#a3b0ab;--mv-new:#1f8a5b;--mv-upsell:#2f6fd0;--mv-downsell:#d99a1e;--mv-churn:#c0392b;--mv-line:var(--navy);--mv-zero:rgb(20 32 29 / .45)}
-.dark .mrr-charts{--mv-carry:#5f6d68;--mv-new:#2fa874;--mv-upsell:#5b8fe0;--mv-downsell:#c4871a;--mv-churn:#d4504a;--mv-line:#9db7e0;--mv-zero:rgb(255 255 255 / .45)}
+.mrr-charts{--mv-carry:#a3b0ab;--mv-new:#1f8a5b;--mv-react:#7a4fc4;--mv-upsell:#2f6fd0;--mv-downsell:#d99a1e;--mv-churn:#c0392b;--mv-line:var(--navy);--mv-zero:rgb(20 32 29 / .45)}
+.dark .mrr-charts{--mv-carry:#5f6d68;--mv-new:#2fa874;--mv-react:#a283e0;--mv-upsell:#5b8fe0;--mv-downsell:#c4871a;--mv-churn:#d4504a;--mv-line:#9db7e0;--mv-zero:rgb(255 255 255 / .45)}
 .mrr-charts .recharts-cartesian-axis-tick-value{font-size:11px;fill:var(--muted-foreground)}
 .mrr-charts .recharts-bar-rectangle{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.mrr-charts *{animation:none!important;transition:none!important}}
@@ -56,6 +56,7 @@ function useReducedMotion(): boolean {
 
 const MOVEMENT_COLORS: Record<MovementType, string> = {
   New: "var(--mv-new)",
+  Reactivation: "var(--mv-react)",
   Upsell: "var(--mv-upsell)",
   Downsell: "var(--mv-downsell)",
   Churn: "var(--mv-churn)",
@@ -313,6 +314,7 @@ type BarPoint = {
   actual: boolean;
   carry: number;
   newMrr: number;
+  reactivation: number;
   upsell: number;
   downsell: number;
   churn: number;
@@ -324,11 +326,12 @@ function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload
   const rows: [string, string, number][] = [
     ["Report", "var(--mv-carry)", point.carry],
     ["New", MOVEMENT_COLORS.New, point.newMrr],
+    ["Reactivation", MOVEMENT_COLORS.Reactivation, point.reactivation],
     ["Upsell", MOVEMENT_COLORS.Upsell, point.upsell],
     ["Downsell", MOVEMENT_COLORS.Downsell, point.downsell],
     ["Churn", MOVEMENT_COLORS.Churn, point.churn],
   ];
-  const total = point.carry + point.newMrr + point.upsell;
+  const total = point.carry + point.newMrr + point.reactivation + point.upsell;
   return (
     <div className="min-w-44 rounded-lg bg-popover px-3 py-2 text-xs shadow-md ring-1 ring-foreground/10">
       <div className="flex items-center gap-2">
@@ -378,6 +381,7 @@ export function MovementsChart({
     actual: bridge.month <= closingMonth,
     carry: withCarry ? Number(bridge.carryOver.toFixed(0)) : 0,
     newMrr: Number(bridge.newMrr.toFixed(0)),
+    reactivation: Number(bridge.reactivation.toFixed(0)),
     upsell: Number(bridge.upsell.toFixed(0)),
     downsell: Number(bridge.downsell.toFixed(0)),
     churn: Number(bridge.churn.toFixed(0)),
@@ -408,7 +412,7 @@ export function MovementsChart({
   return (
     <ChartCard
       title="Décomposition mensuelle"
-      hint="Report, nouveaux contrats et upsell au-dessus de zéro ; downsell et churn en dessous."
+      hint="Report + New + Reactivation + Upsell = MRR de clôture ; Downsell et Churn (déjà déduits du report) en dessous de zéro."
       actions={
         <button
           type="button"
@@ -423,6 +427,7 @@ export function MovementsChart({
         <>
           {withCarry && <Swatch color="var(--mv-carry)" label="Report" />}
           <Swatch color={MOVEMENT_COLORS.New} label="New" />
+          <Swatch color={MOVEMENT_COLORS.Reactivation} label="Reactivation" />
           <Swatch color={MOVEMENT_COLORS.Upsell} label="Upsell" />
           <Swatch color={MOVEMENT_COLORS.Downsell} label="Downsell" />
           <Swatch color={MOVEMENT_COLORS.Churn} label="Churn" />
@@ -456,6 +461,7 @@ export function MovementsChart({
             <Tooltip content={<BarTooltip />} cursor={{ fill: "var(--muted)", fillOpacity: 0.7 }} />
             {withCarry && bar("carry", "all", "var(--mv-carry)")}
             {bar("newMrr", "New", MOVEMENT_COLORS.New)}
+            {bar("reactivation", "Reactivation", MOVEMENT_COLORS.Reactivation)}
             {bar("upsell", "Upsell", MOVEMENT_COLORS.Upsell, [3, 3, 0, 0])}
             {bar("downsell", "Downsell", MOVEMENT_COLORS.Downsell)}
             {bar("churn", "Churn", MOVEMENT_COLORS.Churn, [0, 0, 3, 3])}

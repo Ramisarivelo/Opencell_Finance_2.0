@@ -1,7 +1,7 @@
 import type { IsoMonth } from "@/lib/core/dates";
 import type { Dec } from "@/lib/core/money";
 import { type CalculatedRow, type CalculationIssue, calculateMrr, type MrrInputRow } from "./calculate";
-import type { MovementType } from "./schema";
+import type { LegacyMovementType as MovementType } from "./schema";
 
 /** Mouvement → champ de la ligne calculée. */
 export const MOVEMENT_FIELDS = {
