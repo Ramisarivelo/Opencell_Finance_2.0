@@ -67,7 +67,10 @@ export async function fingerprintOf(value: unknown): Promise<string> {
  * Identifiants de factures modifiés depuis `sinceMs`, ou `null` si le journal
  * est indisponible ou incomplet (les entrées expirées sont alors relues).
  */
-export async function changedInvoiceIds(reader: PennylaneReader, sinceMs: number): Promise<Set<string> | null> {
+export async function changedInvoiceIds(
+  reader: PennylaneReader,
+  sinceMs: number,
+): Promise<Set<string> | null> {
   const changed = new Set<string>();
   const cursors = new Set<string>();
   let params: Record<string, string | number> = {

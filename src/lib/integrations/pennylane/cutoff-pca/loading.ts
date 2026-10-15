@@ -5,18 +5,7 @@ import type { Row } from "@/modules/cutoff/core/types";
 import type { PennylaneDocument } from "../cutoff-types";
 import { applyPcaFilter } from "./filter";
 import { parsePcaLine } from "./period-parser";
-import {
-  clone,
-  errorSummary,
-  isMapping,
-  isNoneOrEmpty,
-  type JsonObject,
-  or,
-  pyDecimal,
-  pyStr,
-  quote,
-  truthy,
-} from "./py";
+import { clone, isMapping, isNoneOrEmpty, type JsonObject, or, pyDecimal, pyStr, truthy } from "./py";
 
 /**
  * Projection des factures clients Pennylane en lignes PCA (port de `pca_loading.py`

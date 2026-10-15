@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { lastDay, type IsoMonth } from "@/lib/core/dates";
+import { type IsoMonth, lastDay } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
 import { cutoffDraft } from "@/lib/db/schema";
 import { type PennylaneClient, validatePennylaneConfig } from "@/lib/integrations/pennylane/client";
@@ -121,7 +121,11 @@ export async function checkEntry(
       record = await dbPublicationRegistry(db).get(
         publicationScope(client.config.baseUrl, company.id, input.type, closingDate),
       );
-      const found = await findExistingEntries(client, { type: input.type, closingDate, companyId: company.id });
+      const found = await findExistingEntries(client, {
+        type: input.type,
+        closingDate,
+        companyId: company.id,
+      });
       existing = found.entries;
       requests += found.requests;
       verified = true;
@@ -169,7 +173,10 @@ export async function loadDraft(
     .select()
     .from(cutoffDraft)
     .where(and(eq(cutoffDraft.action, type), eq(cutoffDraft.month, month)));
-  return { rows: (draft?.payload as { rows: Row[] } | undefined)?.rows ?? [], revision: draft?.revision ?? 0 };
+  return {
+    rows: (draft?.payload as { rows: Row[] } | undefined)?.rows ?? [],
+    revision: draft?.revision ?? 0,
+  };
 }
 
 /** Calcule, valide et journalise le brouillon enregistré (PCA : sans TVA ; FAE : référentiel Fact_Revenue). */
@@ -212,7 +219,8 @@ export async function prepareEntry(
   if (run.validation.hasBlocking || !run.journal.exportAllowed) {
     throw new Error("Corrigez les contrôles bloquants avant de générer l'écriture.");
   }
-  if (!run.journal.lines.length) throw new Error("Aucune ligne à écrire : le brouillon ne produit aucune écriture.");
+  if (!run.journal.lines.length)
+    throw new Error("Aucune ligne à écrire : le brouillon ne produit aucune écriture.");
   if (!run.balance.balanced) throw new Error("L'écriture est déséquilibrée : génération impossible.");
   const preview = previewPayload({ lines: run.journal.lines, closingDate, cutoffType: input.type });
   let prepared: PreparedPublication | null = null;
@@ -256,7 +264,10 @@ export async function prepareEntry(
       analytics: prepared?.analytics ?? null,
       payloadError,
       balance: run.balance,
-      warnings: [...preview.warnings, ...(prepared?.warnings ?? []).filter((w) => !preview.warnings.includes(w))],
+      warnings: [
+        ...preview.warnings,
+        ...(prepared?.warnings ?? []).filter((w) => !preview.warnings.includes(w)),
+      ],
     },
   };
 }

@@ -105,17 +105,13 @@ export async function accountIdsByNumber(
   for (const account of accounts) {
     const number = text(account.number);
     if (!numbers.includes(number)) continue;
-    (result[number] ??= []).push(account.id as string | number);
+    result[number] = [...(result[number] ?? []), account.id as string | number];
   }
   return result;
 }
 
 /** Libellé / pièce reconnus comme une écriture de ce type pour ce mois. */
-function conventionMatch(
-  type: LedgerType,
-  month: IsoMonth,
-  entry: Obj,
-): "opencell" | "libelle" | null {
+function conventionMatch(type: LedgerType, month: IsoMonth, entry: Obj): "opencell" | "libelle" | null {
   const label = text(entry.label);
   const piece = text(entry.piece_number);
   if (piece === `OPENCELL-${type}-${month}` || label === `Opencell ${type} ${month}`) return "opencell";
@@ -323,7 +319,8 @@ export async function loadFaeLedgerLines(
   const journalId = await journalIdByCode(counting, EXPECTED_JOURNAL_CODE.FAE);
   const byNumber = await accountIdsByNumber(counting, ["706", "4181", "44587"]);
   const numberOfId = new Map<string, string>();
-  for (const [number, list] of Object.entries(byNumber)) for (const id of list) numberOfId.set(text(id), number);
+  for (const [number, list] of Object.entries(byNumber))
+    for (const id of list) numberOfId.set(text(id), number);
   const ids = Object.values(byNumber).flat();
   if (!ids.length) return { lines: [], requests };
   const raw = await allPages(counting, "/ledger_entry_lines", {
@@ -355,7 +352,10 @@ export async function loadFaeLedgerLines(
       async (line) => {
         let items = embedded.get(line.lineId);
         if (!Array.isArray(items)) {
-          items = await allPages(counting, `/ledger_entry_lines/${encodeURIComponent(line.lineId)}/categories`);
+          items = await allPages(
+            counting,
+            `/ledger_entry_lines/${encodeURIComponent(line.lineId)}/categories`,
+          );
         }
         line.categories = (items as Obj[]).map((item) => {
           const known = index.get(text(item.id));
@@ -441,7 +441,7 @@ export function faeRowsFromLedger(lines: FaeLedgerLine[]): FaeStartRows {
     }
     const ht = htByGroup.get(key(line));
     const vat = vatByGroup.get(key(line)) ?? new D(0);
-    const rate = ht && ht.gt(0) ? vat.div(ht).toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed() : "";
+    const rate = ht?.gt(0) ? vat.div(ht).toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed() : "";
     rows.push({
       Client: client || null,
       "Libellé facture": label,

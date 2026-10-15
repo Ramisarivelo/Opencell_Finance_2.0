@@ -2,38 +2,42 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { lastDay } from "@/lib/core/dates";
+import { D } from "@/lib/core/money";
 import { getDb } from "@/lib/db";
 import { auditLog, cutoffDraft } from "@/lib/db/schema";
-import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import {
   PennylaneClient,
   pennylaneStatus,
   validatePennylaneConfig,
 } from "@/lib/integrations/pennylane/client";
-import { detectPreviousFae, faeRowsFromLedger, loadFaeLedgerLines } from "@/lib/integrations/pennylane/cutoff-ledger";
+import {
+  detectPreviousFae,
+  faeRowsFromLedger,
+  loadFaeLedgerLines,
+} from "@/lib/integrations/pennylane/cutoff-ledger";
 import {
   dbPublicationRegistry,
   publicationScope,
 } from "@/lib/integrations/pennylane/cutoff-publication-registry";
 import type { PreparedPublication } from "@/lib/integrations/pennylane/cutoff-publishing";
+import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireUser } from "@/lib/server/session";
 import { activeFaeValidation, buildAccrualRows, replaceFaeAccruals } from "./accruals";
-import { D } from "@/lib/core/money";
 import { checkBalance } from "./core/journal";
 import type { ActionCode, Row } from "./core/types";
 import { buildVatReferential } from "./core/vat";
+import { engines } from "./engines";
 import {
   checkEntry,
   type EntryCheck,
   type EntryPreview,
   loadDraft,
-  prepareEntry,
   type PublishOutcome,
+  prepareEntry,
   publishStep,
   runDraft,
   writeGuard,
 } from "./entry";
-import { engines } from "./engines";
 
 const actionSchema = z.enum(["PCA", "FAE", "AAE"]);
 const entrySchema = z.enum(["PCA", "FAE"]);
@@ -150,7 +154,13 @@ export async function checkEntryAction(type: "PCA" | "FAE", month: string): Prom
 
 export type EntryPreparation =
   | { status: "blocked"; check: EntryCheck }
-  | { status: "ready"; check: EntryCheck; preview: EntryPreview; writesEnabled: boolean; guardReason: string | null };
+  | {
+      status: "ready";
+      check: EntryCheck;
+      preview: EntryPreview;
+      writesEnabled: boolean;
+      guardReason: string | null;
+    };
 
 /** Génère l'écriture du brouillon enregistré, après contrôle d'existence. Aucune écriture distante. */
 export async function prepareEntryAction(type: "PCA" | "FAE", month: string): Promise<EntryPreparation> {
@@ -213,7 +223,12 @@ export async function publishEntryAction(
       action: "simulation",
       entity: type,
       entityId: month,
-      after: { revision: preview.revision, reason: guard.reason, preview: preview.preview, payload: preview.payload },
+      after: {
+        revision: preview.revision,
+        reason: guard.reason,
+        preview: preview.preview,
+        payload: preview.payload,
+      },
     });
     return { status: "dry_run", reason: guard.reason ?? "Écriture désactivée.", preview };
   }
@@ -324,7 +339,8 @@ export async function validateFaeAction(month: string, revision: number): Promis
   }
   const facts = await loadFactRevenue(db);
   const run = runDraft("FAE", month, draft, buildVatReferential(facts.lines));
-  if (run.validation.hasBlocking) throw new Error("Corrigez les contrôles bloquants avant de valider la FAE.");
+  if (run.validation.hasBlocking)
+    throw new Error("Corrigez les contrôles bloquants avant de valider la FAE.");
   const rows = buildAccrualRows({
     month,
     closingDate: lastDay(month),

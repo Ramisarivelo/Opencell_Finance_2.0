@@ -33,7 +33,17 @@ import {
   quarantineTable,
   textOf,
 } from "./loading";
-import { clone, errorSummary, isMapping, isNoneOrEmpty, type JsonObject, or, pyStr, quote, truthy } from "./py";
+import {
+  clone,
+  errorSummary,
+  isMapping,
+  isNoneOrEmpty,
+  type JsonObject,
+  or,
+  pyStr,
+  quote,
+  truthy,
+} from "./py";
 
 /**
  * Extraction PCA depuis les factures clients Pennylane (API v2), rapide et reprenable.
@@ -514,7 +524,9 @@ async function detailsBatch(input: {
   const { error } = await runPool(
     pending,
     async (head) => {
-      const prior = reuse.has(head.id) ? (priors.get(cacheKey(state.company, head.id))?.payload ?? null) : null;
+      const prior = reuse.has(head.id)
+        ? (priors.get(cacheKey(state.company, head.id))?.payload ?? null)
+        : null;
       const entry = await loadInvoice(ctx, head, prior, nowMs);
       if (prior) state.stats.reused += 1;
       head.candidate = entry.candidate;
@@ -533,7 +545,12 @@ async function detailsBatch(input: {
 function pendingCustomers(state: PcaJobState): string[] {
   const ids = new Set<string>();
   for (const head of state.heads) {
-    if (head.candidate && !head.customerName && head.customerId && !(head.customerId in state.refs.customers)) {
+    if (
+      head.candidate &&
+      !head.customerName &&
+      head.customerId &&
+      !(head.customerId in state.refs.customers)
+    ) {
       ids.add(head.customerId);
     }
   }
@@ -602,7 +619,10 @@ export async function buildPcaResult(db: Db, state: PcaJobState): Promise<PcaFin
   const documents: PennylaneDocument[] = [];
   for (const head of state.heads) {
     const entry = cached.get(cacheKey(state.company, head.id))?.payload;
-    if (!entry) throw new Error(`Détail de la facture ${head.number} introuvable dans le cache : relancez l'extraction.`);
+    if (!entry)
+      throw new Error(
+        `Détail de la facture ${head.number} introuvable dans le cache : relancez l'extraction.`,
+      );
     documents.push({
       id: head.id,
       documentType: "customer_invoice",

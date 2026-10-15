@@ -26,13 +26,7 @@ export type Problem = {
   message: string;
 };
 
-export type RowStatus =
-  | "vide"
-  | "valide"
-  | "valide_avertissement"
-  | "invalide"
-  | "exclue"
-  | "sans_pca";
+export type RowStatus = "vide" | "valide" | "valide_avertissement" | "invalide" | "exclue" | "sans_pca";
 
 export type ValidationResult = {
   problems: Problem[];

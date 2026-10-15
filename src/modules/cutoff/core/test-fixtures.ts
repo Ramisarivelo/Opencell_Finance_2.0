@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Row } from "./types";
 import { parseCsv } from "./csv";
+import type { Row } from "./types";
 
 /**
  * Accès aux jeux d'essai de l'ancienne application (tests Vitest uniquement) :

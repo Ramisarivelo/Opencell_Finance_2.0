@@ -10,16 +10,7 @@ import type { VatReferential } from "./vat";
  * sa validation, son journal, ses totaux et son export.
  */
 
-export type ColumnKind =
-  | "text"
-  | "money"
-  | "date"
-  | "rate"
-  | "percentage"
-  | "account"
-  | "integer"
-  | "ratio"
-  ;
+export type ColumnKind = "text" | "money" | "date" | "rate" | "percentage" | "account" | "integer" | "ratio";
 
 export type ColumnDef = {
   /** En-tête métier (identique à l'ancienne application et aux exports). */
