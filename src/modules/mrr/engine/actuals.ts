@@ -16,7 +16,7 @@ import type { ContentLine, ContentPs, ContentScenario, Horizon, MrrContent } fro
 import { type Frequency, q } from "./schema";
 
 /**
- * Mois réels du MRR depuis les factures Fact_Revenue (TransType = Invoice).
+ * Mois réels du MRR depuis les factures Fact_Revenue (Source = Pennylane ou Legacy).
  *
  * Règles (documentées pour l'utilisateur dans l'interface) :
  * 1. Classement : catégorie « Licensing » / récurrente → MRR ; catégorie
