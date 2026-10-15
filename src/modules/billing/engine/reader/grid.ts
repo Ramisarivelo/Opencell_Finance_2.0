@@ -106,7 +106,17 @@ export function gridFromWorksheet(worksheet: ExcelJS.Worksheet): SheetGrid {
     row.eachCell({ includeEmpty: false }, (cell, colNumber) => {
       // Cellule fusionnée non maîtresse : vide, comme openpyxl.
       if (cell.isMerged && cell.master && cell.master.address !== cell.address) return;
-      const raw = cell.value as unknown;
+      let raw = cell.value as unknown;
+      // exceljs perd un résultat de formule égal à 0 dans `cell.value` (copie filtrée) : il reste dans le modèle.
+      if (
+        raw &&
+        typeof raw === "object" &&
+        ("formula" in (raw as object) || "sharedFormula" in (raw as object)) &&
+        !("result" in (raw as object))
+      ) {
+        const result = (cell as unknown as { model?: { result?: unknown } }).model?.result;
+        if (result !== undefined) raw = { ...(raw as object), result };
+      }
       const isFormula =
         !!raw &&
         typeof raw === "object" &&

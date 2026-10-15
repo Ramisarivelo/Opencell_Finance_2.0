@@ -131,6 +131,8 @@ export type ActualIdentity = {
   codeKey: string;
   client: string;
   projectCode: string;
+  /** Nom du projet : champ « Project » de Fact_Revenue (le plus fréquent pour le Long code). */
+  projectName: string | null;
   product: string;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
@@ -162,6 +164,7 @@ type Builder = {
   codeKey: string;
   clients: Tally<string>;
   codes: Tally<string>;
+  projects: Tally<string>;
   products: Tally<string>;
   frequencies: Tally<Frequency>;
   vats: Tally<"0" | "20">;
@@ -215,6 +218,7 @@ export function deriveActuals(
         codeKey: norm(projectCode),
         clients: new Tally(),
         codes: new Tally(),
+        projects: new Tally(),
         products: new Tally(),
         frequencies: new Tally(),
         vats: new Tally(),
@@ -224,6 +228,7 @@ export function deriveActuals(
     }
     builder.clients.add(client);
     builder.codes.add(projectCode);
+    builder.projects.add(invoice.project?.trim() || null);
     builder.products.add(product);
     builder.vats.add(vatFromRate(invoice.vatRate));
     const { allocations, coveredMonths } = allocateInvoice(invoice);
@@ -250,6 +255,7 @@ export function deriveActuals(
           codeKey: builder.codeKey,
           client: builder.clients.top() ?? "Client inconnu",
           projectCode: builder.codes.top() ?? "",
+          projectName: builder.projects.top(),
           product: builder.products.top() ?? "",
           frequency: builder.frequencies.top() ?? "Monthly",
           vatPercent: builder.vats.top(),
@@ -314,6 +320,7 @@ function psRows(actuals: Actuals, scenarioKey: string, horizon: Horizon): Conten
         scenarioKey,
         client: identity.client,
         projectCode: identity.projectCode,
+        projectName: identity.projectName,
         product: identity.product,
         month,
         amount: amount.toFixed(2),
@@ -339,6 +346,7 @@ export function contentFromActuals(
         scenarioKey: scenario.key,
         client: identity.client,
         projectCode: identity.projectCode,
+        projectName: identity.projectName,
         product: identity.product,
         frequency: identity.frequency,
         vatPercent: identity.vatPercent,
@@ -425,7 +433,12 @@ export function alignActuals(
         if (next) values[month] = next;
         else delete values[month];
       }
-      lines.push({ ...line, values });
+      lines.push({
+        ...line,
+        projectName: line.projectName ?? identity?.projectName ?? null,
+        vatPercent: line.vatPercent ?? identity?.vatPercent ?? null,
+        values,
+      });
     }
     for (const identity of actuals.licensing) {
       if (used.has(identity.key)) continue;
@@ -435,6 +448,7 @@ export function alignActuals(
         scenarioKey: scenario.key,
         client: identity.client,
         projectCode: identity.projectCode,
+        projectName: identity.projectName,
         product: identity.product,
         frequency: identity.frequency,
         vatPercent: identity.vatPercent,
