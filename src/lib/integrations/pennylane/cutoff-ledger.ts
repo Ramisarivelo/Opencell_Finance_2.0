@@ -164,11 +164,14 @@ export async function findExistingEntries(
         { field: "ledger_account_id", operator: "in", value: accountIds },
       ]),
     });
+    const numberOfId = new Map<string, string>();
+    for (const [number, list] of Object.entries(ids)) for (const id of list) numberOfId.set(text(id), number);
     for (const line of lines) {
-      const number = text((line.ledger_account as Obj | undefined)?.number);
+      const account = line.ledger_account as Obj | undefined;
+      const number = text(account?.number) || numberOfId.get(text(account?.id ?? line.ledger_account_id));
       const side = signature.find((item) => item.number === number)?.side;
-      // Sans numéro dans la réponse, tout mouvement sur ces comptes compte.
-      if (side && amountOf(line[side]).isZero()) continue;
+      // Seul le sens caractéristique du compte compte (ex. 706 au crédit, pas le débit d'un PCA).
+      if (!side || amountOf(line[side]).isZero()) continue;
       const entryId = entryIdOfLine(line);
       if (!entryId) continue;
       const known = found.get(entryId) ?? {
@@ -330,7 +333,7 @@ export async function loadFaeLedgerLines(
       { field: "ledger_account_id", operator: "in", value: ids },
     ]),
   });
-  const lines: FaeLedgerLine[] = raw.map((line) => {
+  const shaped: FaeLedgerLine[] = raw.map((line) => {
     const account = line.ledger_account as Obj | undefined;
     return {
       lineId: text(line.id),
@@ -342,6 +345,13 @@ export async function loadFaeLedgerLines(
       credit: amountOf(line.credit).toFixed(2),
       categories: [],
     };
+  });
+  // Forme d'une ligne FAE : produit et TVA au crédit, créance au débit. Écarte par exemple le
+  // débit 706 d'un PCA de la même fin de mois et du même journal.
+  const side = { "706": "credit", "44587": "credit", "4181": "debit" } as const;
+  const lines = shaped.filter((line) => {
+    const expected = side[line.account as keyof typeof side];
+    return expected !== undefined && !amountOf(line[expected]).isZero();
   });
   const products = lines.filter((line) => line.account === "706" && !amountOf(line.credit).isZero());
   if (products.length) {
