@@ -1,11 +1,11 @@
-import { ComingSoon } from "@/components/shell/coming-soon";
+import { OverdueWorkspace } from "@/modules/overdue/workspace";
 import { MODULES } from "@/modules/registry";
 
-// Page provisoire : remplacée par l'implémentation du module « overdue ».
+export const maxDuration = 300;
 const entry = MODULES.find((m) => m.key === "overdue");
 
 export const metadata = { title: entry?.title };
 
 export default function Page() {
-  return <ComingSoon title={entry?.title ?? ""} summary={entry?.summary ?? ""} />;
+  return <OverdueWorkspace />;
 }

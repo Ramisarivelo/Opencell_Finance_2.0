@@ -1,11 +1,12 @@
-import { ComingSoon } from "@/components/shell/coming-soon";
+import { CutoffWorkspace } from "@/modules/cutoff/workspace";
+export const maxDuration = 300;
+
 import { MODULES } from "@/modules/registry";
 
-// Page provisoire : remplacée par l'implémentation du module « cutoff ».
 const entry = MODULES.find((m) => m.key === "cutoff");
 
 export const metadata = { title: entry?.title };
 
 export default function Page() {
-  return <ComingSoon title={entry?.title ?? ""} summary={entry?.summary ?? ""} />;
+  return <CutoffWorkspace />;
 }

@@ -1,0 +1,266 @@
+import { describe, expect, it } from "vitest";
+import { moduleConsolidation } from "./consolidation";
+import { checkVersion } from "./controls";
+import { type EditContext, planEdit, previewImpact } from "./edit";
+import type { MrrLine, PsRow, VersionData } from "./model";
+import { MovementOperationError } from "./operations";
+import { breakdownSeries, carryOverLines, computeScenario, fiscalYears, yearKpis } from "./scenario";
+
+const horizon = { start: "2025-12", end: "2026-06" };
+const closingMonth = "2026-02";
+
+function line(id: string, values: Record<string, string>, overrides: Partial<MrrLine> = {}): MrrLine {
+  return {
+    id,
+    scenarioId: "s1",
+    client: `Client ${id}`,
+    projectCode: `P-${id}`,
+    product: "Licence",
+    frequency: "Monthly",
+    vatPercent: "20",
+    origin: "manual",
+    position: 0,
+    values,
+    ...overrides,
+  };
+}
+
+const flat = (amount: string, from = "2025-12", to = "2026-06") => {
+  const values: Record<string, string> = {};
+  const months = ["2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"];
+  for (const month of months) if (month >= from && month <= to) values[month] = amount;
+  return values;
+};
+
+const lines = [
+  line("a", flat("100.00")),
+  line("b", { ...flat("50.00", "2025-12", "2026-01"), ...flat("80.00", "2026-02") }),
+  line("c", flat("30.00", "2026-03")),
+  line("d", flat("40.00", "2025-12", "2026-04")),
+];
+const ps: PsRow[] = [
+  {
+    id: "ps1",
+    scenarioId: "s1",
+    client: "Client a",
+    projectCode: "PS-1",
+    product: "Conseil",
+    month: "2026-01",
+    amount: "500.00",
+    vatPercent: "20",
+    source: "fact_revenue",
+    sourceSheet: null,
+    sourceCell: null,
+  },
+  {
+    id: "ps2",
+    scenarioId: "s1",
+    client: "Client a",
+    projectCode: "PS-1",
+    product: "Conseil",
+    month: "2026-04",
+    amount: "250.00",
+    vatPercent: "20",
+    source: "manual",
+    sourceSheet: null,
+    sourceCell: null,
+  },
+];
+
+describe("pont d'un scénario du module", () => {
+  const computation = computeScenario(lines, horizon, closingMonth);
+
+  it("utilise le premier mois de l'horizon comme ouverture", () => {
+    const december = computation.monthly[0];
+    expect(december.opening.eq(december.closing)).toBe(true);
+    expect(december.newMrr.eq(0)).toBe(true);
+    expect(fiscalYears(horizon)).toEqual([2026]);
+  });
+
+  it("agrège les mouvements et marque les mois réels", () => {
+    const feb = computation.monthly.find((m) => m.month === "2026-02");
+    expect(feb?.actual).toBe(true);
+    expect(feb?.upsell.toNumber()).toBe(30);
+    const mar = computation.monthly.find((m) => m.month === "2026-03");
+    expect(mar?.actual).toBe(false);
+    expect(mar?.newMrr.toNumber()).toBe(30);
+    const may = computation.monthly.find((m) => m.month === "2026-05");
+    expect(may?.churn.toNumber()).toBe(-40);
+    expect(computation.monthly.every((m) => m.bridgeGap.eq(0) && m.identityGap.eq(0))).toBe(true);
+  });
+
+  it("calcule les KPI et revenus de l'exercice", () => {
+    const kpis = yearKpis(computation, ps, 2026);
+    expect(kpis.startMrr.toNumber()).toBe(190);
+    expect(kpis.endMrr.toNumber()).toBe(210);
+    expect(kpis.upsell.actual.toNumber()).toBe(30);
+    expect(kpis.newMrr.forecast.toNumber()).toBe(30);
+    expect(kpis.churn.total.toNumber()).toBe(-40);
+    // Licensing = somme des MRR mensuels ; PS réels ≤ clôture puis prévision.
+    expect(kpis.revenue.licensing.actual.toNumber()).toBe(190 + 220);
+    expect(kpis.revenue.ps.actual.toNumber()).toBe(500);
+    expect(kpis.revenue.ps.forecast.toNumber()).toBe(250);
+  });
+
+  it("décompose le MRR en report + mouvements cumulés", () => {
+    const series = breakdownSeries(computation, 2026);
+    for (const point of series) {
+      const sum = point.carryOver
+        .plus(point.newMrr)
+        .plus(point.upsell)
+        .plus(point.downsell)
+        .plus(point.churn);
+      expect(sum.eq(point.closing)).toBe(true);
+    }
+    expect(carryOverLines(computation, lines, 2026)).toHaveLength(3);
+  });
+});
+
+describe("éditions et verrou des mois réels", () => {
+  const ctx: EditContext = { scenarioId: "s1", lines, horizon, closingMonth };
+
+  it("refuse toute édition d'un mois réel", () => {
+    expect(() =>
+      planEdit(ctx, {
+        kind: "movement",
+        action: "cancel",
+        type: "Upsell",
+        lineId: "b",
+        month: "2026-02",
+        scope: "future",
+      }),
+    ).toThrow(/mois réel/);
+  });
+
+  it("ajoute un upsell prévisionnel avec aperçu du pont", () => {
+    const plan = planEdit(ctx, {
+      kind: "movement",
+      action: "add",
+      type: "Upsell",
+      lineId: "a",
+      month: "2026-04",
+      amount: "25",
+      scope: "future",
+    });
+    expect(plan.patch.values?.map((v) => [v.month, v.amount])).toEqual([
+      ["2026-04", "125.00"],
+      ["2026-05", "125.00"],
+      ["2026-06", "125.00"],
+    ]);
+    const computation = computeScenario(lines, horizon, closingMonth);
+    const preview = previewImpact(
+      computation.monthly,
+      lines,
+      plan.afterLines,
+      plan.changedLineIds,
+      horizon,
+      closingMonth,
+    );
+    expect(preview.rows.map((r) => r.month)).toEqual(["2026-04", "2026-05", "2026-06"]);
+    expect(preview.rows[0].after.upsell.minus(preview.rows[0].before.upsell).toNumber()).toBe(25);
+    expect(preview.yearEnds[0].after.minus(preview.yearEnds[0].before).toNumber()).toBe(25);
+    expect(plan.summary).toContain("Upsell ajouté");
+  });
+
+  it("crée une ligne pour un New", () => {
+    const plan = planEdit(ctx, {
+      kind: "movement",
+      action: "add",
+      type: "New",
+      lineId: null,
+      newLine: {
+        client: "Nouveau",
+        projectCode: "SU-NEW",
+        product: "SaaS",
+        frequency: "Annual",
+        vatPercent: "0",
+      },
+      month: "2026-05",
+      amount: "60",
+      scope: "future",
+    });
+    expect(plan.patch.lines?.create?.[0].client).toBe("Nouveau");
+    expect(plan.patch.values?.every((v) => v.lineId === plan.patch.lines?.create?.[0].tempId)).toBe(true);
+    expect(plan.afterLines).toHaveLength(5);
+  });
+
+  it("refuse un doublon d'identité et la suppression d'une ligne réelle", () => {
+    expect(() =>
+      planEdit(ctx, {
+        kind: "movement",
+        action: "add",
+        type: "New",
+        lineId: null,
+        newLine: {
+          client: "client a",
+          projectCode: "p-a",
+          product: "licence",
+          frequency: "Monthly",
+          vatPercent: null,
+        },
+        month: "2026-05",
+        amount: "60",
+        scope: "future",
+      }),
+    ).toThrow(MovementOperationError);
+    expect(() => planEdit(ctx, { kind: "delete-line", lineId: "a" })).toThrow(/mois réels/);
+    expect(planEdit(ctx, { kind: "delete-line", lineId: "c" }).patch.lines?.delete).toEqual(["c"]);
+  });
+
+  it("change un niveau de MRR sur un seul mois avec mouvement compensatoire", () => {
+    const plan = planEdit(ctx, { kind: "level", lineId: "a", month: "2026-03", value: "90", scope: "month" });
+    expect(plan.patch.values).toEqual([{ lineId: "a", month: "2026-03", amount: "90.00" }]);
+    expect(plan.notes[0]).toContain("compensatoire");
+  });
+});
+
+describe("contrôles et consolidation d'une version", () => {
+  const data: VersionData = {
+    version: {
+      id: "v",
+      mrrId: "m",
+      number: 1,
+      status: "DRAFT",
+      revision: 1,
+      parentVersionId: null,
+      origin: "manual",
+      note: null,
+      actualsSource: "none",
+      actualsSyncedAt: null,
+      createdAt: "",
+      createdBy: "",
+      updatedAt: "",
+      updatedBy: "",
+      validatedAt: null,
+      validatedBy: null,
+    },
+    closingMonth,
+    horizon,
+    scenarios: [{ id: "s1", code: "BC", label: "Board", position: 0 }],
+    lines,
+    ps,
+  };
+
+  it("valide une version cohérente", () => {
+    expect(checkVersion(data).valid).toBe(true);
+  });
+
+  it("bloque doublons, MRR négatif et double comptage PS", () => {
+    const report = checkVersion({
+      ...data,
+      lines: [...lines, line("e", { "2026-04": "-5" }, { client: "Client a", projectCode: "P-a" })],
+      ps: [...ps, { ...ps[0], id: "ps3", projectCode: "P-a", product: "Licence" }, { ...ps[1], id: "ps4" }],
+    });
+    const codes = report.blocking.map((c) => c.code);
+    expect(codes).toEqual(
+      expect.arrayContaining(["DUPLICATE_IDENTITY", "NEGATIVE_MRR", "PS_MRR_OVERLAP", "PS_DUPLICATE"]),
+    );
+    expect(report.valid).toBe(false);
+  });
+
+  it("consolide les revenus annuels", () => {
+    const [row] = moduleConsolidation(data).filter((r) => r.year === 2026);
+    expect(row.ps.toNumber()).toBe(750);
+    expect(row.months).toBe(6);
+  });
+});

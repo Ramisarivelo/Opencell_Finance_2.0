@@ -1,4 +1,4 @@
-import { integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createdAt } from "./shared";
 
 /**
@@ -35,6 +35,10 @@ export const pennylanePublication = pgTable("pennylane_publication", {
   createdAt: createdAt(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   actor: text().notNull(),
+  /** Préparation publiée (charge utile et catégories), pour reprendre sans recréer. */
+  prepared: jsonb(),
+  /** Avancement de la vérification / des affectations analytiques par lots. */
+  progress: jsonb(),
 });
 
 /** Cache de lecture Pennylane (index de factures PCA, TTL court). */
@@ -42,4 +46,23 @@ export const pennylaneReadCache = pgTable("pennylane_read_cache", {
   key: text().primaryKey(),
   payload: jsonb().notNull(),
   fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Extraction Pennylane longue (N+1 appels) traitée par lots bornés : l'état
+ * de reprise reste côté serveur (les réponses Vercel sont limitées à 4,5 Mo)
+ * et le navigateur relance le lot suivant jusqu'à la fin.
+ */
+export const cutoffExtractionJob = pgTable("cutoff_extraction_job", {
+  id: uuid().primaryKey().defaultRandom(),
+  action: text().notNull(),
+  month: text().notNull(),
+  /** running → done | failed */
+  status: text().notNull(),
+  phase: text().notNull(),
+  state: jsonb().notNull(),
+  progress: jsonb(),
+  createdAt: createdAt(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  actor: text().notNull(),
 });

@@ -29,6 +29,10 @@ export const authConfig = {
   pages: { signIn: "/login" },
   trustHost: true,
   callbacks: {
+    signIn({ profile }) {
+      // Aucun repli sur un annuaire commun si la configuration du tenant manque.
+      return Boolean(tenantId && profile?.tid === tenantId);
+    },
     authorized({ auth }) {
       return !!auth?.user;
     },

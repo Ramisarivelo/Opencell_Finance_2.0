@@ -1,2 +1,168 @@
-// Tables du module « mrr ». Fichier détenu par ce module : ajoutez vos tables ici.
-export {};
+import { sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { createdAt, money } from "./shared";
+
+/**
+ * Module « Créer / gérer mon MRR ».
+ *
+ * - `mrr` : un MRR par mois de clôture (YYYY-MM). Les mois ≤ clôture sont réels
+ *   (factures Fact_Revenue), les suivants sont prévisionnels.
+ * - `mrr_version` : versions successives d'un MRR. Un seul brouillon (DRAFT) par
+ *   MRR ; une version VALIDATED est figée ; ARCHIVED la retire des listes.
+ *   `revision` sert au verrouillage optimiste (deux onglets / deux utilisateurs).
+ * - `mrr_scenario`, `mrr_line`, `mrr_value`, `mrr_ps_row` : contenu d'une version
+ *   (copié à la création d'un brouillon depuis une version validée).
+ * - `mrr_change` : journal des modifications (acteur = e-mail Entra).
+ */
+export const mrr = pgTable("mrr", {
+  id: uuid().primaryKey().defaultRandom(),
+  closingMonth: text().notNull().unique(),
+  createdAt: createdAt(),
+  createdBy: text().notNull(),
+});
+
+export const mrrVersion = pgTable(
+  "mrr_version",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    mrrId: uuid()
+      .notNull()
+      .references(() => mrr.id, { onDelete: "cascade" }),
+    number: integer().notNull(),
+    /** DRAFT → VALIDATED → ARCHIVED */
+    status: text().notNull(),
+    revision: integer().notNull().default(1),
+    parentVersionId: uuid(),
+    /** Origine du contenu : fact_revenue, import, roll_forward, copy. */
+    origin: text().notNull(),
+    note: text(),
+    horizonStart: text().notNull(),
+    horizonEnd: text().notNull(),
+    /** Provenance des mois réels : fact_revenue, import ou none. */
+    actualsSource: text().notNull(),
+    actualsSyncedAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    createdBy: text().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text().notNull(),
+    validatedAt: timestamp({ withTimezone: true }),
+    validatedBy: text(),
+  },
+  (t) => [
+    uniqueIndex("mrr_version_number_idx").on(t.mrrId, t.number),
+    // Un seul brouillon par MRR.
+    uniqueIndex("mrr_version_single_draft_idx").on(t.mrrId).where(sql`status = 'DRAFT'`),
+  ],
+);
+
+export const mrrScenario = pgTable(
+  "mrr_scenario",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid()
+      .notNull()
+      .references(() => mrrVersion.id, { onDelete: "cascade" }),
+    code: text().notNull(),
+    label: text().notNull(),
+    position: integer().notNull(),
+  },
+  (t) => [uniqueIndex("mrr_scenario_code_idx").on(t.versionId, t.code)],
+);
+
+/** Ligne MRR = Client × Projet (Long code) × Produit d'un scénario. */
+export const mrrLine = pgTable(
+  "mrr_line",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid()
+      .notNull()
+      .references(() => mrrVersion.id, { onDelete: "cascade" }),
+    scenarioId: uuid()
+      .notNull()
+      .references(() => mrrScenario.id, { onDelete: "cascade" }),
+    client: text().notNull(),
+    projectCode: text().notNull(),
+    product: text().notNull(),
+    /** Monthly / Quarterly / Semi-annual / Annual */
+    frequency: text().notNull(),
+    /** 0 ou 20 (points de pourcentage), null si inconnu. */
+    vatPercent: numeric({ precision: 5, scale: 2 }),
+    /** fact_revenue, import, manual */
+    origin: text().notNull(),
+    position: integer().notNull(),
+  },
+  (t) => [index("mrr_line_version_idx").on(t.versionId, t.scenarioId)],
+);
+
+/** MRR mensuel d'une ligne (clôture du mois). Absent = 0 dans l'horizon. */
+export const mrrValue = pgTable(
+  "mrr_value",
+  {
+    lineId: uuid()
+      .notNull()
+      .references(() => mrrLine.id, { onDelete: "cascade" }),
+    versionId: uuid()
+      .notNull()
+      .references(() => mrrVersion.id, { onDelete: "cascade" }),
+    month: text().notNull(),
+    amount: money().notNull(),
+  },
+  (t) => [
+    uniqueIndex("mrr_value_line_month_idx").on(t.lineId, t.month),
+    index("mrr_value_version_idx").on(t.versionId),
+  ],
+);
+
+/** Professional Services : montant HT par client / projet / produit / mois. */
+export const mrrPsRow = pgTable(
+  "mrr_ps_row",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid()
+      .notNull()
+      .references(() => mrrVersion.id, { onDelete: "cascade" }),
+    scenarioId: uuid()
+      .notNull()
+      .references(() => mrrScenario.id, { onDelete: "cascade" }),
+    client: text().notNull(),
+    projectCode: text(),
+    product: text(),
+    month: text().notNull(),
+    amount: money().notNull(),
+    vatPercent: numeric({ precision: 5, scale: 2 }),
+    /** fact_revenue, import, manual */
+    source: text().notNull(),
+    sourceSheet: text(),
+    sourceCell: text(),
+  },
+  (t) => [index("mrr_ps_row_version_idx").on(t.versionId, t.scenarioId)],
+);
+
+/** Journal des modifications d'une version (avant / après dans `detail`). */
+export const mrrChange = pgTable(
+  "mrr_change",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    mrrId: uuid()
+      .notNull()
+      .references(() => mrr.id, { onDelete: "cascade" }),
+    versionId: uuid().references(() => mrrVersion.id, { onDelete: "set null" }),
+    versionNumber: integer(),
+    at: createdAt(),
+    actor: text().notNull(),
+    kind: text().notNull(),
+    summary: text().notNull(),
+    detail: jsonb(),
+  },
+  (t) => [index("mrr_change_mrr_idx").on(t.mrrId, t.at)],
+);
