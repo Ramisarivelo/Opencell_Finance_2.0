@@ -117,7 +117,7 @@ function identityOf(line: Pick<MrrLine, "client" | "projectCode" | "product" | "
 }
 
 function signedMoney(value: Dec | string): string {
-  const text = frMoney(value);
+  const text = frMoney(value, 0);
   return typeof value === "string" ? text : value.gt(0) ? `+${text}` : text;
 }
 
@@ -312,8 +312,9 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     });
     afterValues = valuesFromRows(result.afterRows);
     const before = line.values[request.month] ?? "0";
-    summary = `MRR modifié — ${describeLine(line)}, ${frMonth(request.month)} : ${frMoney(before)} → ${frMoney(
+    summary = `MRR modifié — ${describeLine(line)}, ${frMonth(request.month)} : ${frMoney(before, 0)} → ${frMoney(
       request.value.replace(",", "."),
+      0,
     )} (${SCOPE_LABELS[request.scope]})`;
     if (request.scope === "month") {
       notes.push("Le mois suivant comporte un mouvement compensatoire ; vérifiez l'aperçu.");

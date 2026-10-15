@@ -121,7 +121,23 @@ export function planClosingChange(
       }
     }
   }
-  plan.psReplaced = data.ps.filter((row) => range.has(row.month)).length;
+  // PS prévisionnels des mois devenus réels qui ne sont pas confirmés à l'identique par les factures.
+  const psKey = (row: {
+    scenarioKey: string;
+    client: string;
+    projectCode: string | null;
+    product: string | null;
+    month: string;
+    amount: string;
+  }) =>
+    [
+      row.scenarioKey,
+      identityKey({ client: row.client, projectCode: row.projectCode ?? "", product: row.product ?? "" }),
+      row.month,
+      new D(row.amount).toFixed(2),
+    ].join("|");
+  const factsPs = new Set(aligned.content.ps.map(psKey));
+  plan.psReplaced = content.ps.filter((row) => range.has(row.month) && !factsPs.has(psKey(row))).length;
   plan.addedLines = aligned.report.addedLines;
   plan.report = aligned.report;
   plan.content = aligned.content;

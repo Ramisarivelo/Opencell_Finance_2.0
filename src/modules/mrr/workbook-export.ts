@@ -73,7 +73,8 @@ export function scenarioSheetName(scenario: Scenario, taken: Set<string> = new S
   const known = CANONICAL_SHEETS[scenario.code.toUpperCase()];
   const table = aliasTable();
   const label = scenario.label.trim();
-  let name = known ?? (scenarioFor(label, table) !== null ? label : label || `MRR - ${scenario.code}`);
+  // Libellé reconnu par la Base de facturation : conservé tel quel ; sinon feuille canonique du code, sinon libellé libre.
+  let name = scenarioFor(label, table) !== null ? label : (known ?? (label || `MRR - ${scenario.code}`));
   name =
     name
       .replace(/[\\/*?:[\]]/g, " ")

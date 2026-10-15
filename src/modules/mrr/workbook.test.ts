@@ -199,6 +199,39 @@ describe("export au format MRR final", () => {
     }
   });
 
+  it("conserve les libellés reconnus de la v6 à trois scénarios (High - Sales / Mid - Board / Low - Cash)", async () => {
+    const base = synthetic();
+    const data = synthetic({
+      scenarios: [
+        { id: "bc", code: "BC", label: "High - Sales", position: 0 },
+        { id: "sf", code: "MC", label: "Mid - Board", position: 1 },
+        { id: "wc", code: "WC", label: "Low - Cash", position: 2 },
+      ],
+      lines: [
+        ...base.lines.filter((l) => l.scenarioId === "bc"),
+        ...base.lines.filter((l) => l.scenarioId === "sf"),
+        ...base.lines
+          .filter((l) => l.scenarioId === "bc")
+          .map((l) => ({ ...l, id: `${l.id}-w`, scenarioId: "wc" })),
+      ],
+      ps: [],
+    });
+    const book = await exportMrr(data);
+    expect(book.worksheets.map((s) => s.name)).toEqual([
+      "Summary",
+      "High - Sales",
+      "Mid - Board",
+      "Low - Cash",
+    ]);
+    expect(exportWarnings(data)).toEqual([]);
+    const imported = await parseMrrWorkbook(await buffer(data), exportFileName(data));
+    expect(imported.content.scenarios.map((s) => [s.code, s.label])).toEqual([
+      ["BC", "High - Sales"],
+      ["MC", "Mid - Board"],
+      ["WC", "Low - Cash"],
+    ]);
+  });
+
   it("signale les scénarios au nom libre que la Base de facturation ne reconnaît pas", async () => {
     const data = synthetic({
       scenarios: [

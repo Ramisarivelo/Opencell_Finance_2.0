@@ -218,13 +218,22 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       const undo = result.undo;
       toast.success(result.summary, {
         duration: 12000,
+        position: "bottom-left",
         action: undo
           ? {
               label: "Annuler",
               onClick: async () => {
                 setBusy(true);
                 try {
-                  adopt(await undoMrrEdit(data.version.id, undo.revision, undo.patch, result.summary));
+                  adopt(
+                    await undoMrrEdit(
+                      data.version.id,
+                      undo.revision,
+                      undo.patch,
+                      result.summary,
+                      result.meta,
+                    ),
+                  );
                   toast.message("Modification annulée.");
                 } catch (e) {
                   toast.error(e instanceof Error ? e.message : "Annulation impossible.");
@@ -643,13 +652,14 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           <AlertDialogFooter>
             <AlertDialogCancel>Pas maintenant</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() =>
-                data &&
-                run(
-                  () => validateMrr(data.version.id, data.version.revision),
-                  `Version v${data.version.number} validée.`,
-                )
-              }
+              onClick={() => {
+                setConfirm(null);
+                if (data)
+                  run(
+                    () => validateMrr(data.version.id, data.version.revision),
+                    `Version v${data.version.number} validée.`,
+                  );
+              }}
             >
               Valider la version
             </AlertDialogAction>
@@ -670,7 +680,10 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
             <AlertDialogCancel>Conserver</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={() => data && run(() => deleteMrrDraft(data.version.id, null), "Brouillon supprimé.")}
+              onClick={() => {
+                setConfirm(null);
+                if (data) run(() => deleteMrrDraft(data.version.id, null), "Brouillon supprimé.");
+              }}
             >
               Supprimer le brouillon
             </AlertDialogAction>

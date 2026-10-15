@@ -133,6 +133,8 @@ export type ActualIdentity = {
   projectCode: string;
   /** Nom du projet : champ « Project » de Fact_Revenue (le plus fréquent pour le Long code). */
   projectName: string | null;
+  /** Début de facturation (AAAA-MM-JJ) : première période facturée. */
+  startDate: string | null;
   product: string;
   frequency: Frequency;
   vatPercent: "0" | "20" | null;
@@ -165,6 +167,8 @@ type Builder = {
   clients: Tally<string>;
   codes: Tally<string>;
   projects: Tally<string>;
+  /** Début de la plus ancienne période facturée (date d'ancrage des lignes non mensuelles). */
+  firstStart: string | null;
   products: Tally<string>;
   frequencies: Tally<Frequency>;
   vats: Tally<"0" | "20">;
@@ -219,6 +223,7 @@ export function deriveActuals(
         clients: new Tally(),
         codes: new Tally(),
         projects: new Tally(),
+        firstStart: null,
         products: new Tally(),
         frequencies: new Tally(),
         vats: new Tally(),
@@ -229,6 +234,8 @@ export function deriveActuals(
     builder.clients.add(client);
     builder.codes.add(projectCode);
     builder.projects.add(invoice.project?.trim() || null);
+    const anchor = invoice.periodStartDate ?? invoice.invoiceDate;
+    if (anchor && (builder.firstStart === null || anchor < builder.firstStart)) builder.firstStart = anchor;
     builder.products.add(product);
     builder.vats.add(vatFromRate(invoice.vatRate));
     const { allocations, coveredMonths } = allocateInvoice(invoice);
@@ -256,6 +263,7 @@ export function deriveActuals(
           client: builder.clients.top() ?? "Client inconnu",
           projectCode: builder.codes.top() ?? "",
           projectName: builder.projects.top(),
+          startDate: builder.firstStart,
           product: builder.products.top() ?? "",
           frequency: builder.frequencies.top() ?? "Monthly",
           vatPercent: builder.vats.top(),
@@ -347,6 +355,7 @@ export function contentFromActuals(
         client: identity.client,
         projectCode: identity.projectCode,
         projectName: identity.projectName,
+        startDate: identity.frequency === "Monthly" ? null : identity.startDate,
         product: identity.product,
         frequency: identity.frequency,
         vatPercent: identity.vatPercent,
@@ -436,6 +445,7 @@ export function alignActuals(
       lines.push({
         ...line,
         projectName: line.projectName ?? identity?.projectName ?? null,
+        startDate: line.startDate ?? (line.frequency === "Monthly" ? null : (identity?.startDate ?? null)),
         vatPercent: line.vatPercent ?? identity?.vatPercent ?? null,
         values,
       });
@@ -449,6 +459,7 @@ export function alignActuals(
         client: identity.client,
         projectCode: identity.projectCode,
         projectName: identity.projectName,
+        startDate: identity.frequency === "Monthly" ? null : identity.startDate,
         product: identity.product,
         frequency: identity.frequency,
         vatPercent: identity.vatPercent,

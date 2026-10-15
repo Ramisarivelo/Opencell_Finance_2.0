@@ -65,6 +65,22 @@ export const MOVEMENT_DOT: Record<MovementType, string> = MOVEMENT_COLORS;
 const axisMoney = (value: number) =>
   Math.abs(value) >= 1000 ? `${int(value / 1000)} k€` : `${int(value)} €`;
 
+/** Graduations régulières (pas 1 / 2 / 2,5 / 5 × 10ⁿ) autour des valeurs, jamais sous zéro. */
+function niceScale(values: number[], count = 5): { domain: [number, number]; ticks: number[] } {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pad = Math.max((max - min) * 0.12, max * 0.02, 1);
+  const lowest = Math.max(0, min - pad);
+  const raw = Math.max(max + pad - lowest, 1) / (count - 1);
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 2.5, 5, 10].map((s) => s * magnitude).find((s) => s >= raw) ?? 10 * magnitude) || 1;
+  const lo = Math.floor(lowest / step) * step;
+  const hi = Math.ceil((max + pad) / step) * step;
+  const ticks: number[] = [];
+  for (let t = lo; t <= hi + step / 2; t += step) ticks.push(Math.round(t));
+  return { domain: [lo, hi], ticks };
+}
+
 function LegendItem({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -193,6 +209,7 @@ export function MrrLineChart({
       forecast: bridge.month >= closingMonth ? value : null,
     };
   });
+  const scale = niceScale(data.map((d) => d.value));
   const lastForecast = data[data.length - 1]?.month;
   const closingIndex = data.find((d) => d.month === closingMonth);
   const summary = `Évolution mensuelle du MRR de ${frMonth(data[0]?.month)} à ${frMonth(lastForecast)} ; mois réels jusqu'à ${frMonth(closingMonth)}, prévision ensuite.`;
@@ -225,10 +242,8 @@ export function MrrLineChart({
               tickLine={false}
               axisLine={false}
               tickFormatter={axisMoney}
-              domain={[
-                (min: number) => Math.max(0, Math.floor((min * 0.97) / 10000) * 10000),
-                (max: number) => Math.ceil((max * 1.03) / 10000) * 10000,
-              ]}
+              domain={scale.domain}
+              ticks={scale.ticks}
             />
             {closingIndex && lastForecast && lastForecast > closingMonth && (
               <ReferenceArea

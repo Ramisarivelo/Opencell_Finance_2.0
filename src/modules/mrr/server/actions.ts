@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/server/session";
 import { alignActuals, contentFromActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
-import { type EditRequest, inversePatch, planEdit } from "../engine/edit";
+import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { MovementType } from "../engine/schema";
 import {
@@ -298,6 +298,8 @@ export type EditResult = {
   /** Patch inverse pour « Annuler » (null si l'édition n'est pas réversible). */
   undo: { patch: MrrPatch; revision: number } | null;
   summary: string;
+  /** Métadonnées de l'édition, renvoyées à `undoMrrEdit` pour tracer l'annulation dans l'historique. */
+  meta: EditMeta;
 };
 
 export async function editMrr(
@@ -336,11 +338,33 @@ export async function editMrr(
     state: await mrrState(result.versionId),
     undo: Object.keys(undo).length ? { patch: undo, revision: result.revision } : null,
     summary: plan.summary,
+    meta: { ...plan.meta, scenarioCode: scenario.code },
   };
 }
 
 /** Annule une édition (patch inverse produit par `editMrr`) ; journalisé « Annulation ». */
-export async function undoMrrEdit(versionId: string, revision: number, patch: MrrPatch, summary: string) {
+const metaSchema = z.object({
+  kind: z.enum(["movement", "level", "attributes", "delete-line", "undo"]),
+  scenarioCode: z.string().max(60),
+  identity: z.object({
+    client: z.string().max(300),
+    projectCode: z.string().max(300),
+    projectName: z.string().max(300).nullable(),
+    product: z.string().max(300),
+  }),
+  month: month.optional(),
+  type: z.enum(["New", "Upsell", "Downsell", "Churn"]).optional(),
+  before: z.string().nullable().optional(),
+  after: z.string().nullable().optional(),
+});
+
+export async function undoMrrEdit(
+  versionId: string,
+  revision: number,
+  patch: MrrPatch,
+  summary: string,
+  originalMeta?: EditMeta,
+) {
   const user = await requireUser();
   z.uuid().parse(versionId);
   z.number().int().positive().parse(revision);
@@ -353,7 +377,13 @@ export async function undoMrrEdit(versionId: string, revision: number, patch: Mr
     actor: user.email,
     kind: "mrr.undo",
     summary: `Annulation — ${summary}`,
-    meta: null,
+    // L'annulation apparaît dans l'historique du mouvement : avant / après inversés.
+    meta: originalMeta
+      ? (() => {
+          const m = metaSchema.parse(originalMeta);
+          return { ...m, kind: "undo" as const, before: m.after ?? null, after: m.before ?? null };
+        })()
+      : null,
   });
   return mrrState(result.versionId);
 }

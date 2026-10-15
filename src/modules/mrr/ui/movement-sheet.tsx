@@ -469,7 +469,7 @@ export function MovementSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="w-full gap-0 overflow-hidden sm:max-w-[680px]"
+        className="gap-0 overflow-hidden bg-canvas data-[side=right]:w-full data-[side=right]:sm:max-w-[680px]"
         aria-describedby={`${idPrefix}-desc`}
       >
         <SheetHeader className="gap-1 border-b pr-12">
@@ -753,7 +753,7 @@ export function MovementSheet({
                   )
                 )}
                 {selectedLine && form.mode === "add" && (
-                  <p className="figure text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     MRR du mois précédent : {eur(prevMrrOf(selectedLine, form.month))} ·{" "}
                     {FREQUENCY_LABELS[selectedLine.frequency]}
                   </p>
@@ -1031,9 +1031,10 @@ export function MovementSheet({
                 <>
                   <p className="text-muted-foreground">Le pont du MRR sera recalculé :</p>
                   {deleteImpact.yearEnds.slice(0, 2).map((y) => (
-                    <p key={y.year} className="figure mt-1">
-                      MRR fin {y.year} : {eur(y.before)} → <span className="font-medium">{eur(y.after)}</span>{" "}
-                      <span className={signClass(y.after.minus(y.before))}>
+                    <p key={y.year} className="mt-1">
+                      MRR fin {y.year} : <span className="figure">{eur(y.before)}</span> →{" "}
+                      <span className="figure font-medium">{eur(y.after)}</span>{" "}
+                      <span className={`figure ${signClass(y.after.minus(y.before))}`}>
                         ({signedEur(y.after.minus(y.before))})
                       </span>
                     </p>

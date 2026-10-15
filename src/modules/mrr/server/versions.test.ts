@@ -3,7 +3,7 @@ import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { createTestDb } from "@/lib/db/testing";
 import { deriveActuals } from "../engine/actuals";
 import { planClosingChange } from "../engine/closing";
-import { planEdit } from "../engine/edit";
+import { inversePatch, planEdit } from "../engine/edit";
 import type { MrrContent } from "../engine/model";
 import {
   applyPatch,
@@ -162,6 +162,57 @@ describe("versions multiples et brouillons", () => {
     expect(history[0].meta?.after).toBe("40.00");
     expect(history[0].meta?.identity.projectName).toBe("Plateforme");
     expect(await movementHistory(db, made.mrrId, { month: "2026-05" })).toHaveLength(0);
+  });
+
+  it("annule une édition (nouvelle ligne + mouvement) avec le patch inverse", async () => {
+    const made = await create();
+    const before = await loadVersion(db, made.versionId);
+    if (!before) throw new Error("absente");
+    const scenarioId = before.scenarios[0].id;
+    const plan = planEdit(
+      { scenarioId, lines: before.lines, horizon: before.horizon, closingMonth: before.closingMonth },
+      {
+        kind: "movement",
+        action: "add",
+        type: "New",
+        lineId: null,
+        newLine: {
+          client: "Nouveau Client",
+          projectCode: "SU-NEW-01",
+          projectName: "Projet neuf",
+          product: "SaaS Hosting",
+          frequency: "Monthly",
+          vatPercent: "20",
+        },
+        month: "2026-04",
+        amount: "700",
+        scope: "future",
+      },
+    );
+    const applied = await applyPatch(db, {
+      versionId: made.versionId,
+      revision: before.version.revision,
+      patch: plan.patch,
+      actor,
+      kind: "mrr.edit",
+      summary: plan.summary,
+      meta: { ...plan.meta, scenarioCode: "BC" },
+    });
+    const after = await loadVersion(db, made.versionId);
+    expect(after?.lines).toHaveLength(2);
+    expect(after?.lines.find((l) => l.client === "Nouveau Client")?.projectName).toBe("Projet neuf");
+    const inverse = inversePatch(before.lines, plan.patch, applied.ids);
+    await applyPatch(db, {
+      versionId: made.versionId,
+      revision: applied.revision,
+      patch: inverse,
+      actor,
+      kind: "mrr.undo",
+      summary: "Annulation",
+    });
+    const restored = await loadVersion(db, made.versionId);
+    expect(restored?.lines).toHaveLength(1);
+    expect(restored?.lines[0].values).toEqual(before.lines[0].values);
   });
 
   it("refuse de supprimer une version validée mais permet de l'archiver puis d'en créer une nouvelle", async () => {
