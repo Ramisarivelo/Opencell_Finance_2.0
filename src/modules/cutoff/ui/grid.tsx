@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { frNumber } from "@/lib/core/format";
 import type { CutoffEngine } from "../core/engine";
 import type { Row } from "../core/types";
 
@@ -55,6 +56,7 @@ export function CutoffGrid({
               {engine.columns.map((c) => (
                 <TableHead
                   key={c.key}
+                  style={{ minWidth: c.width }}
                   className={`whitespace-nowrap ${NUMERIC.has(c.kind) ? "text-right" : ""}`}
                 >
                   {c.label ?? c.key}
@@ -82,12 +84,13 @@ export function CutoffGrid({
                             className={`block px-2 ${numeric ? "figure text-right" : "max-w-56 truncate text-muted-foreground"}`}
                             title={row[c.key] ?? undefined}
                           >
-                            {row[c.key] ?? "—"}
+                            {c.kind === "money" ? frNumber(row[c.key]) : (row[c.key] ?? "—")}
                           </span>
                         ) : (
                           <Input
                             aria-label={`${c.label ?? c.key}, ligne ${i + 1}`}
-                            className={`h-8 min-w-28 ${numeric ? "figure text-right" : ""}`}
+                            style={{ minWidth: c.width }}
+                            className={`h-8 ${numeric ? "figure text-right" : ""}`}
                             disabled={disabled}
                             value={rows[i]?.[c.key] ?? ""}
                             placeholder={c.placeholder}

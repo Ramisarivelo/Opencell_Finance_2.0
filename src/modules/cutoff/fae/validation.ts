@@ -65,7 +65,8 @@ export function validateFae(
     const client = text(row.Client);
     const referenceRate = vatRateFor(client, referential);
     if (!client) found.push(problem(line, "V1_CLIENT_MISSING", "bloquant", "client obligatoire"));
-    else if (referenceRate === null) {
+    else if (referenceRate === null && isBlank(row["TVA %"])) {
+      // Avec un taux saisi (ex. repris du grand livre), le client absent du référentiel ne gêne plus.
       found.push(
         problem(
           line,

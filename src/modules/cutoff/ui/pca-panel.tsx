@@ -124,6 +124,7 @@ export function PcaPanel({
               Factures émises sur
             </span>
             <Select
+              items={WINDOWS}
               value={issuedWindow}
               onValueChange={(v) => v && setIssuedWindow(v)}
               disabled={running || resumable}
@@ -146,7 +147,11 @@ export function PcaPanel({
             onClick={extract}
           >
             <CloudDownload strokeWidth={1.8} />
-            {resumable ? "Reprendre l’extraction" : "Extraire les factures clients"}
+            {running
+              ? "Extraction en cours…"
+              : resumable
+                ? "Reprendre l’extraction"
+                : "Extraire les factures clients"}
           </Button>
           {running && (
             <Button

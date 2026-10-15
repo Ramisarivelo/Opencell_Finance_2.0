@@ -34,7 +34,7 @@ describe("règle de blocage de l'écriture", () => {
   it("bloque dès qu'une écriture existe dans Pennylane", () => {
     const verdict = entryBlockers({ ...base, existing });
     expect(verdict.blocked).toBe(true);
-    expect(verdict.messages.join(" ")).toContain("1 écriture(s) PCA existent déjà");
+    expect(verdict.messages.join(" ")).toContain("Une écriture PCA existe déjà");
   });
 
   it("bloque une republication enregistrée dans le registre d'idempotence", () => {

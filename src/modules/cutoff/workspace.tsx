@@ -102,6 +102,8 @@ export function CutoffWorkspace() {
         : !balance.balanced
           ? "L’écriture est déséquilibrée."
           : null;
+  const entryHint =
+    generateHint ?? ((state?.revision ?? 0) === 0 ? "Enregistrez d’abord le brouillon." : null);
 
   function edit(index: number, key: string, value: string) {
     setRows(rows.map((r, i) => (i === index ? { ...r, [key]: value } : r)));
@@ -188,6 +190,7 @@ export function CutoffWorkspace() {
       )}
       {action === "PCA" && (
         <PcaPanel
+          key={month}
           month={month}
           hasRows={rows.length > 0}
           disabled={busy || dirty || !state}
@@ -199,6 +202,7 @@ export function CutoffWorkspace() {
       )}
       {action === "FAE" && (
         <FaePanel
+          key={month}
           month={month}
           hasRows={rows.length > 0}
           disabled={busy || dirty || !state}
@@ -301,7 +305,7 @@ export function CutoffWorkspace() {
               {balance.balanced ? "Équilibrée" : "Déséquilibrée"}
             </Badge>
           </p>
-          {totals.coherenceMessage && (
+          {totals.coherenceMessage && rows.length > 0 && (
             <p className={`text-sm ${totals.coherent ? "text-success" : "text-destructive"}`}>
               {totals.coherenceMessage}
             </p>
@@ -327,7 +331,7 @@ export function CutoffWorkspace() {
           month={month}
           dirty={dirty}
           canGenerate={canGenerate && (state?.revision ?? 0) > 0}
-          generateHint={(state?.revision ?? 0) === 0 ? "Enregistrez d’abord le brouillon." : generateHint}
+          generateHint={entryHint}
         />
       )}
       {action === "FAE" && (
@@ -336,7 +340,7 @@ export function CutoffWorkspace() {
           revision={state?.revision ?? 0}
           dirty={dirty}
           canValidate={!validation.hasBlocking && journal.lines.length > 0 && (state?.revision ?? 0) > 0}
-          hint={(state?.revision ?? 0) === 0 ? "Enregistrez d’abord le brouillon." : generateHint}
+          hint={entryHint}
           current={state?.faeValidation ?? null}
           onValidated={() => setReload((n) => n + 1)}
         />

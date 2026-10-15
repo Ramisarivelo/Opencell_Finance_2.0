@@ -86,7 +86,7 @@ export function entryBlockers(input: {
   }
   if (input.existing.length > 0 && !resumable) {
     messages.push(
-      `${input.existing.length} écriture(s) ${input.type} existent déjà dans Pennylane à cette clôture : génération et publication bloquées.`,
+      `${input.existing.length === 1 ? `Une écriture ${input.type} existe` : `${input.existing.length} écritures ${input.type} existent`} déjà dans Pennylane à cette clôture : génération et publication bloquées.`,
     );
   }
   if (!input.verified && !input.registry) {

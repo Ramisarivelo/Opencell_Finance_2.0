@@ -284,7 +284,7 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
           ))}
         </ul>
         {check.existing.length > 0 && (
-          <div className="mt-3 overflow-auto rounded-md border border-border bg-card">
+          <div className="mt-3 overflow-auto rounded-md border border-border bg-card text-foreground">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -403,7 +403,7 @@ function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { statu
           </TableBody>
         </Table>
       </div>
-      <details>
+      <details open={!writesEnabled}>
         <summary className="cursor-pointer text-muted-foreground">
           Charge utile JSON (
           {preview.payload ? "identifiants Pennylane résolus" : "numéros de compte, non résolue"})
