@@ -4,6 +4,7 @@ import {
   filterRows,
   isNewInvoice,
   monthRelation,
+  parseFrDate,
   refreshDue,
   rowVisual,
   segmentCounts,
@@ -67,6 +68,23 @@ describe("monthRelation / rowVisual", () => {
 
   it("une date passée du mois en cours n'est pas une alerte", () => {
     expect(rowVisual({ treatment: "À traiter", expectedDate: "2026-10-02", today: TODAY }).alert).toBe(false);
+  });
+});
+
+describe("niveau d'alerte et saisie", () => {
+  const level = (expectedDate: string, today = TODAY) =>
+    rowVisual({ treatment: "À traiter", expectedDate, today }).alertLevel;
+  it("avertissement le mois précédent, danger avant, rien ensuite", () => {
+    expect(level("2026-09-10")).toBe("warning");
+    expect(level("2026-08-31")).toBe("danger");
+    expect(level("2026-10-31")).toBeNull();
+    expect(level("2025-12-30", "2026-01-05")).toBe("warning");
+  });
+  it("lit une date française", () => {
+    expect(parseFrDate("05/11/2026")).toBe("2026-11-05");
+    expect(parseFrDate(" 5-1-2027 ")).toBe("2027-01-05");
+    expect(parseFrDate("31/02/2026")).toBeNull();
+    expect(parseFrDate("2026-11-05")).toBeNull();
   });
 });
 

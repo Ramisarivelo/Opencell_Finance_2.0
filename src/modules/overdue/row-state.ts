@@ -1,4 +1,4 @@
-import type { IsoDate } from "@/lib/core/dates";
+import { type IsoDate, isIsoDate } from "@/lib/core/dates";
 import { D, type Dec } from "@/lib/core/money";
 import { AGING_BUCKETS, type AgingBucket, type OverdueRow, type Treatment } from "./types";
 
@@ -24,6 +24,14 @@ export function monthRelation(date: IsoDate, today: IsoDate): MonthRelation {
 export const ALERT_MESSAGE =
   "Date attendue antérieure au mois en cours : un paiement attendu dans le passé ne se réalisera pas, corrigez la date.";
 
+/** Écart en mois entre le mois de `date` et celui de `today` (positif si `date` est avant). */
+export function monthsBefore(date: IsoDate, today: IsoDate): number {
+  const index = (iso: IsoDate) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+  return index(today) - index(date);
+}
+
+export type AlertLevel = "warning" | "danger";
+
 export type RowVisual = {
   treatment: Treatment;
   relation: MonthRelation;
@@ -31,6 +39,8 @@ export type RowVisual = {
   ring: boolean;
   /** Alerte : date attendue antérieure au mois en cours. */
   alert: boolean;
+  /** Avertissement : mois précédent ; danger : deux mois ou plus avant le mois en cours. */
+  alertLevel: AlertLevel | null;
   alertMessage: string | null;
 };
 
@@ -42,8 +52,18 @@ export function rowVisual(input: { treatment: Treatment; expectedDate: IsoDate; 
     relation,
     ring: relation === "current",
     alert: relation === "past",
+    alertLevel:
+      relation !== "past" ? null : monthsBefore(input.expectedDate, input.today) >= 2 ? "danger" : "warning",
     alertMessage: relation === "past" ? ALERT_MESSAGE : null,
   };
+}
+
+/** Saisie « jj/mm/aaaa » (séparateurs / - .) → date ISO, `null` si invalide. */
+export function parseFrDate(text: string): IsoDate | null {
+  const match = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(text);
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+  return isIsoDate(iso) ? iso : null;
 }
 
 /** « Nouvelle » : apparue après la première synchronisation, récente, et non traitée. */
