@@ -17,7 +17,7 @@ import { addMonths } from "@/lib/core/dates";
 import { frMonth } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
 import { VERSION_STATUS_LABELS } from "../engine/model";
-import type { CreateInput } from "../server/actions";
+import type { CreateInput, MrrState } from "../server/actions";
 import type { VersionListItem } from "../server/repository";
 import { type ImportedMrr, parseMrrWorkbook } from "../workbook";
 
@@ -27,8 +27,8 @@ const MODES: { value: Mode; title: string; hint: string; icon: typeof FilePlus2 
   { value: "empty", title: "MRR vide", hint: "Vous saisissez les lignes une à une.", icon: FilePlus2 },
   {
     value: "facts",
-    title: "Depuis Fact_Revenue",
-    hint: "Les mois réels viennent des factures ; la prévision est prolongée à plat.",
+    title: "À partir de Power BI",
+    hint: "Mois réels : Fact_Revenue (Pennylane / Legacy). Prévisions : lignes du modèle par scénario.",
     icon: DatabaseZap,
   },
   {
@@ -52,6 +52,8 @@ export function CreateDialog({
   onOpenChange,
   versions,
   factsAvailable,
+  forecast,
+  onRefreshForecast,
   initialMode = "empty",
   initialSource,
   busy,
@@ -63,6 +65,8 @@ export function CreateDialog({
   onOpenChange: (open: boolean) => void;
   versions: VersionListItem[];
   factsAvailable: boolean;
+  forecast: MrrState["forecast"];
+  onRefreshForecast: () => Promise<void>;
   initialMode?: Mode;
   initialSource?: string | null;
   busy: boolean;
@@ -79,7 +83,8 @@ export function CreateDialog({
   const [parsed, setParsed] = useState<ImportedMrr | null>(null);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState("");
-  const [align, setAlign] = useState(true);
+  const [forecastBusy, setForecastBusy] = useState(false);
+  const [forecastError, setForecastError] = useState("");
   const [confirmDraft, setConfirmDraft] = useState<string | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: réinitialisation à l'ouverture seulement.
@@ -136,7 +141,20 @@ export function CreateDialog({
       closingMonth: effectiveClosing,
       label: label.trim() || undefined,
       imported: mode === "import" ? parsed?.content : undefined,
-      alignWithFacts: mode === "import" ? align && factsAvailable : undefined,
+      reconciliation:
+        mode === "import" && parsed
+          ? {
+              comparedMonths: parsed.reconciliation.comparedMonths,
+              matchingMonths: parsed.reconciliation.matchingMonths,
+              closingMismatches: parsed.reconciliation.closingMismatches,
+              differenceCount: parsed.reconciliation.differenceCount,
+              categories: parsed.reconciliation.categories.map(({ category, count, amount }) => ({
+                category,
+                count,
+                amount,
+              })),
+            }
+          : undefined,
       sourceVersionId: mode === "duplicate" ? sourceId : undefined,
     });
     if (ok) onOpenChange(false);
@@ -184,6 +202,89 @@ export function CreateDialog({
             );
           })}
         </div>
+
+        {mode === "facts" && (
+          <div className="space-y-2 rounded-lg border bg-card/60 p-3 text-sm">
+            <p className="font-medium text-ink">Ce qui est chargé</p>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-ink-2">
+              <li>
+                <strong>Mois réels</strong> (jusqu'à la clôture) : lignes de Fact_Revenue dont la Source est
+                Pennylane ou Legacy, montants étalés sur leur période de service.
+              </li>
+              <li>
+                <strong>Mois de prévision</strong> : lignes de Fact_Revenue dont la Source est autre, par
+                scénario (colonne Scenario : « Base case » → BC…). Sans prévision extraite, la prévision est
+                prolongée à plat.
+              </li>
+              <li>Mouvements calculés par code projet × scénario (règle DAX, comme Power BI).</li>
+            </ul>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={forecastBusy}
+                onClick={async () => {
+                  setForecastBusy(true);
+                  setForecastError("");
+                  try {
+                    await onRefreshForecast();
+                  } catch (e) {
+                    setForecastError(e instanceof Error ? e.message : "Extraction impossible.");
+                  } finally {
+                    setForecastBusy(false);
+                  }
+                }}
+              >
+                {forecastBusy ? <Loader2 className="animate-spin" aria-hidden /> : <DatabaseZap aria-hidden />}{" "}
+                Actualiser les prévisions Power BI
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {forecast.available
+                  ? `${forecast.rowCount} ligne(s) prévisionnelle(s) extraite(s) le ${new Date(forecast.fetchedAt as string).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
+                  : "Aucune prévision extraite : mois réels seuls, prévision prolongée à plat."}
+              </span>
+            </div>
+            {forecastError && (
+              <p role="alert" className="rounded-md bg-warning-tint p-2 text-xs text-warning">
+                {forecastError} Les mois réels seront chargés seuls, avec une prévision à plat.
+              </p>
+            )}
+            {forecast.warnings.map((w) => (
+              <p key={w} className="text-xs text-warning">
+                {w}
+              </p>
+            ))}
+            {forecast.available && forecast.discovery.length > 0 && (
+              <details className="text-xs">
+                <summary className="cursor-pointer text-brand-text">
+                  Valeurs Source / Scénario trouvées dans Fact_Revenue ({forecast.discovery.length})
+                </summary>
+                <table className="mt-1 w-full">
+                  <thead>
+                    <tr className="text-left text-muted-foreground">
+                      <th className="py-0.5 font-medium">Source</th>
+                      <th className="font-medium">TransType</th>
+                      <th className="font-medium">Scénario</th>
+                      <th className="text-right font-medium">Lignes</th>
+                      <th className="pl-2 font-medium">Usage</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {forecast.discovery.map((d) => (
+                      <tr key={`${d.source}|${d.transType}|${d.scenario}`}>
+                        <td className="py-0.5">{d.source ?? "—"}</td>
+                        <td>{d.transType ?? "—"}</td>
+                        <td>{d.scenario ?? "—"}</td>
+                        <td className="figure text-right">{d.rows}</td>
+                        <td className="pl-2">{d.real ? "Réel" : "Prévision"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            )}
+          </div>
+        )}
 
         {mode === "import" && (
           <div className="space-y-2 rounded-lg border bg-card/60 p-3">
@@ -239,22 +340,18 @@ export function CreateDialog({
                 ))}
               </div>
             )}
-            {factsAvailable && (
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-[var(--brand)]"
-                  checked={align}
-                  onChange={(e) => setAlign(e.target.checked)}
-                />
-                <span>
-                  Aligner les mois réels sur Fact_Revenue
-                  <span className="block text-xs text-muted-foreground">
-                    Les mois jusqu'à la clôture prennent le montant facturé ; la prévision du classeur est
-                    conservée.
-                  </span>
-                </span>
-              </label>
+            {parsed && <ReconciliationPreview report={parsed.reconciliation} />}
+            {factsAvailable ? (
+              <p className="rounded-md bg-info-tint p-2 text-xs text-info">
+                Les mois réels (jusqu'à la clôture) seront alignés sur Fact_Revenue à la création : ce sont
+                toujours les factures qui font foi. La prévision du classeur est conservée.
+              </p>
+            ) : (
+              <p className="rounded-md bg-warning-tint p-2 text-xs text-warning">
+                Aucun instantané Fact_Revenue : les mois réels du classeur seront conservés pour l'instant.
+                Actualisez Fact_Revenue (Sources de données), puis utilisez « Aligner sur Fact_Revenue » sur le
+                brouillon.
+              </p>
             )}
           </div>
         )}
@@ -381,5 +478,55 @@ export function CreateDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ReconciliationPreview({ report }: { report: ImportedMrr["reconciliation"] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-1.5 rounded-md border bg-card p-2.5 text-xs">
+      <p className="font-medium text-ink">Rapprochement avec les mouvements du classeur</p>
+      <p className="text-muted-foreground">{report.note}</p>
+      <p>
+        <span className="figure">{report.matchingMonths}</span> mois sur{" "}
+        <span className="figure">{report.comparedMonths}</span> identiques ·{" "}
+        <span className="figure">{report.differenceCount}</span> écart(s) par code projet · MRR de clôture :{" "}
+        {report.closingMismatches === 0 ? (
+          <span className="text-success">identique au classeur pour chaque mois et scénario</span>
+        ) : (
+          <span className="text-destructive">{report.closingMismatches} mois différent(s)</span>
+        )}
+      </p>
+      {report.categories.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-5 text-ink-2">
+          {report.categories.map((c) => (
+            <li key={c.category}>
+              <span className="figure">{c.count}</span> × {c.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      {report.differences.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="text-brand-text underline-offset-2 hover:underline"
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? "Masquer le détail" : "Voir le détail des premiers écarts"}
+          </button>
+          {open && (
+            <ul className="max-h-40 space-y-0.5 overflow-y-auto">
+              {report.differences.slice(0, 40).map((d) => (
+                <li key={`${d.scenario}|${d.month}|${d.projectCode}`} className="figure">
+                  {d.scenario} · {d.month} · {d.projectCode} : DAX {d.daxType} {d.daxAmount} — fichier New{" "}
+                  {d.file.newMrr} / Up {d.file.upsell} / Down {d.file.downsell} / Churn {d.file.churn}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
 }

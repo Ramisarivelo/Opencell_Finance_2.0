@@ -10,6 +10,7 @@ import {
   type ScenarioAlias,
   scenarioFor,
 } from "@/modules/billing/engine/scenarios";
+import { moduleCode, SCENARIO_KNOWN_CODES, slugCode } from "./engine/scenario-codes";
 import type { ContentLine, ContentPs, ContentScenario, MrrContent } from "./engine/model";
 import { type FileBlockAmount, type FileRole, type ReconciliationReport, reconcileMovements } from "./engine/reconcile";
 import { normalizeFrequency, vatString } from "./engine/schema";
@@ -44,39 +45,16 @@ export type ImportedMrr = {
   reconciliation: ReconciliationReport;
 };
 
-const KNOWN_CODES = new Set(["BC", "MC", "WC"]);
-
-function slugCode(name: string, taken: Set<string>): string {
-  const base =
-    name
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 12) || "SC";
-  let code = base;
-  let n = 2;
-  while (taken.has(code)) code = `${base.slice(0, 9)}-${n++}`;
-  taken.add(code);
-  return code;
-}
-
 /** Table des scénarios : alias de la Base de facturation + feuilles de scénario au nom libre. */
 function aliasesFor(sheets: { name: string; scenario: boolean }[]): ScenarioAlias[] {
   const aliases: ScenarioAlias[] = [...SCENARIO_ALIASES];
   const table = aliasTable(aliases);
-  const taken = new Set<string>([...KNOWN_CODES, ...table.values()]);
+  const taken = new Set<string>([...SCENARIO_KNOWN_CODES, ...table.values()]);
   for (const sheet of sheets) {
     if (!sheet.scenario || scenarioFor(sheet.name, table) !== null) continue;
     aliases.push([sheet.name, slugCode(sheet.name.trim(), taken)]);
   }
   return aliases;
-}
-
-/** « Sales - Funnel » est le scénario SF du module (MC côté Base de facturation). */
-function moduleCode(code: string, label: string): string {
-  return code === "MC" && /sales|funnel/i.test(label) ? "SF" : code;
 }
 
 const idKey = (client: string, code: string | null, product: string | null) =>
