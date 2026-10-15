@@ -1,0 +1,12 @@
+# Application Opencell — Python 3.13 recommandé.
+# Tests : requirements-dev.txt ; Data Science : analyses/requirements.txt.
+pandas==2.3.3
+openpyxl==3.1.5
+# Import des anciens classeurs Excel .xls (openpyxl traite .xlsx/.xlsm).
+xlrd>=2.0.1,<3
+streamlit==1.64.0
+# Parquet et collecte explicite de pyarrow par la recette PyInstaller.
+pyarrow>=19,!=25.0.0,<26
+requests>=2.32,<3
+msal>=1.31,<2
+python-dotenv>=1.0,<2

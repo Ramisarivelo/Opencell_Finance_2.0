@@ -1,0 +1,2 @@
+# Outils de construction de l’exécutable Windows (en plus de requirements.txt)
+pyinstaller>=6.10,<7

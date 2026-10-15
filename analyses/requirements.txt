@@ -1,0 +1,27 @@
+# Environnement Data Science complet, incluant les connecteurs de l'application.
+# Installation depuis la racine : python -m pip install -r analyses/requirements.txt
+-r ../requirements.txt
+
+# Calcul et statistiques ; versions du projet conservées.
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+statsmodels==0.15.0
+lifelines==0.30.3
+# Sous Windows/Python 3.13, ecos peut être compilé depuis ses sources :
+# prévoir les outils C/C++ Microsoft si aucune roue compatible n’est disponible.
+scikit-survival==0.28.0
+
+# Graphiques et tableaux Markdown utilisés par les analyses.
+matplotlib>=3.9,<4
+tabulate>=0.9,<1
+
+# Lecture, exécution et édition des notebooks.
+nbformat==5.11.1
+nbconvert==7.17.1
+ipykernel==7.3.0
+ipython>=9,<10
+jupyterlab>=4,<5
+
+# Ne pas utiliser --no-deps : laisser pip contrôler la compatibilité,
+# notamment entre scikit-survival, scikit-learn et les bibliothèques natives.

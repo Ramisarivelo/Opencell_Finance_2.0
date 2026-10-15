@@ -1,0 +1,51 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
+*.pfx
+# Environnements, caches et builds
+.venv*/
+venv/
+.build-env/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.test_tmp/
+.jupyter_local/
+build/
+dist/
+*.log
+~$*
+tmp-test/
+# Données privées et artefacts
+data/**
+!data/**/
+!data/**/.gitkeep
+MRR/**
+!MRR/.gitkeep
+analyses/data/**
+!analyses/data/**/
+!analyses/data/**/.gitkeep
+analyses/models/**
+!analyses/models/**/
+!analyses/models/**/.gitkeep
+*.xlsx
+*.xlsm
+*.xls
+*.parquet
+*.pkl
+*.joblib
+*.db
+*.sqlite*
+*.zip
+*.csv
+!tests/cutoff/fixtures/*.csv
+Prediction_delai_reglement/
+projet_delai_reglement/
+
+# Modèle public vide : aucune ligne client.
+!MRR/referentiel_forecast_modele.xlsx

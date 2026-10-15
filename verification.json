@@ -1,0 +1,82 @@
+{
+  "verified_on": "2026-10-15",
+  "scope": "Copie des sources pour dépôt GitHub privé entreprise",
+  "application_tests": {
+    "passed": 881,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 14,
+    "subtests_passed": 107,
+    "warnings": 22,
+    "skipped_tests": [
+      "test_actual_mrr",
+      "test_real_mrr_without_referential",
+      "test_real_mrr_strict_export_is_blocked_without_referential",
+      "test_all_scenarios_stay_close",
+      "test_base_case_matches_validated_forecast",
+      "test_inputs_are_valid",
+      "test_import_generate_download_preserves_source",
+      "test_alerts_for_missing_start_dates",
+      "test_billed_amount_spread_equals_closing_mrr",
+      "test_detailed_closing_equals_summary_from_january_2026",
+      "test_generated_services_equal_non_recurring_total",
+      "test_reader_is_valid_v6",
+      "test_revenue_by_customer_equals_licences_plus_services",
+      "test_rollforward_from_january_2026"
+    ],
+    "duration_seconds": 96.48
+  },
+  "startup": {
+    "health": "ok",
+    "http_home": 200,
+    "main_exceptions": [],
+    "main_errors": [],
+    "mrr_manager": {
+      "exceptions": [],
+      "errors": []
+    },
+    "cut_off": {
+      "exceptions": [],
+      "errors": []
+    },
+    "overdue": {
+      "exceptions": [],
+      "errors": []
+    },
+    "payment_prediction": {
+      "exceptions": [],
+      "errors": []
+    }
+  },
+  "privacy": {
+    "private_data_removed": true,
+    "private_config_removed": true,
+    "notebook_outputs_removed": true,
+    "known_secret_exact_match_scan_hits": 0,
+    "git_candidate_private_files": 0,
+    "public_excel_template": "En-têtes uniquement ; aucune ligne client",
+    "test_fixtures": "Identités, codes et numéros anonymisés ; valeurs de régression conservées",
+    "limitations": "Le contrôle automatisé ne remplace pas la revue de sécurité de l’entreprise."
+  },
+  "not_verified": [
+    "Appels réels Pennylane et Microsoft (aucune publication externe effectuée)",
+    "Construction complète de l’exécutable",
+    "Entraînement et validation Data Science",
+    "Déploiement multi-utilisateur"
+  ],
+  "changes": [
+    "Exclusion des données, secrets, environnements, caches, modèles entraînés et anciens documents",
+    "Recette PyInstaller sans classeurs clients, xlrd inclus explicitement",
+    "Suppression de la liste de clients préconfigurée inutilisée",
+    "Fixtures TVA autonomes et tests actualisés pour les parcours actuels",
+    "Contrôle de livraison et workflow GitHub ajoutés"
+  ],
+  "verified_at_utc": "2026-10-15T10:15:58.678310+00:00",
+  "release_check": {
+    "files_checked": 380,
+    "errors": [],
+    "known_secret_matches": 0,
+    "symlinks": 0
+  },
+  "source_fingerprint_sha256": "f1c5f460bcf333aa5730971ade356887b219a8a51304c3c004aadf006934e386"
+}
