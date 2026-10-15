@@ -1,95 +1,96 @@
 import "server-only";
-import type { IsoDate } from "@/lib/core/dates";
-import { appTransport } from "@/lib/integrations/microsoft/graph";
+import { todayParis } from "@/lib/core/dates";
 import {
   PennylaneClient,
   PennylaneConfigurationError,
   validatePennylaneConfig,
 } from "@/lib/integrations/pennylane/client";
-import { resolveDatasetId } from "@/lib/integrations/powerbi/client";
-import { pennylaneConfig, powerBiConfig, sharePointConfig } from "@/lib/server/env";
-import { OverdueCloudClient } from "./cloud-client";
-import { FIXTURE_COMPANY, FixturePennylane, overdueFixtureEnabled } from "./dev-fixture";
-import type { PennylaneReader } from "./extraction";
+import {
+  FAKE_COMPANY,
+  FAKE_CONFIG,
+  FakePennylaneBackend,
+  seedDemoBackend,
+} from "@/lib/integrations/pennylane/overdue-fake";
+import { pennylaneConfig } from "@/lib/server/env";
+import type { SyncReader } from "./sync";
 
 /** État de configuration affiché par la page (aucun secret). */
 export type OverdueSetup = {
+  /** Faux Pennylane de développement (`OVERDUE_DEV_FIXTURE=1`). */
   fixture: boolean;
-  pennylane: { configured: boolean; environment: string; error: string | null };
+  configured: boolean;
+  environment: string;
+  error: string | null;
   companyId: string | null;
-  publication: { enabled: boolean; reason: string | null; sheet: string; sourceUrl: string | null };
 };
 
-export function overdueSetup(): OverdueSetup {
-  const fixture = overdueFixtureEnabled();
-  let configured = false;
-  let environment = "sandbox";
-  let error: string | null = null;
-  let companyId: string | null = null;
-  try {
-    const config = pennylaneConfig();
-    environment = config.environment;
-    validatePennylaneConfig(config);
-    configured = true;
-    companyId = config.companyId ?? null;
-  } catch (cause) {
-    error =
-      cause instanceof PennylaneConfigurationError
-        ? "PENNYLANE_API_TOKEN et PENNYLANE_COMPANY_ID sont requis."
-        : (cause as Error).message;
-  }
-  if (fixture) companyId = FIXTURE_COMPANY.id;
-
-  const sharePoint = sharePointConfig();
-  let reason: string | null = null;
-  try {
-    if (!powerBiConfig())
-      reason = "Microsoft non configuré : TENANT_ID, CLIENT_ID et CLIENT_SECRET sont requis.";
-  } catch (cause) {
-    reason = (cause as Error).message;
-  }
-  if (!reason && fixture) reason = "Publication désactivée avec les données de démonstration.";
-  if (!reason && !configured) reason = "Pennylane non configuré : la société de référence est inconnue.";
-  return {
-    fixture,
-    pennylane: { configured, environment, error },
-    companyId,
-    publication: {
-      enabled: reason === null,
-      reason,
-      sheet: sharePoint.sheet,
-      sourceUrl: sharePoint.sourceUrl ?? null,
-    },
-  };
+/**
+ * Faux Pennylane local : actif seulement avec `OVERDUE_DEV_FIXTURE=1`, hors
+ * production et hors Vercel. Il passe par le vrai `PennylaneClient` (HTTP simulé).
+ */
+export function overdueFixtureEnabled(): boolean {
+  return (
+    process.env.OVERDUE_DEV_FIXTURE === "1" && process.env.NODE_ENV !== "production" && !process.env.VERCEL
+  );
 }
 
-/** Lecteur Pennylane : API réelle (lecture seule) ou jeu de démonstration local. */
-export function pennylaneReader(today: IsoDate): PennylaneReader {
-  if (overdueFixtureEnabled()) return new FixturePennylane(today);
+const globalForFake = globalThis as unknown as { __overdueFake?: FakePennylaneBackend };
+
+/** Instance unique du faux Pennylane (partagée entre les routes du processus de développement). */
+export function fixtureBackend(): FakePennylaneBackend {
+  if (!overdueFixtureEnabled()) throw new Error("Données de démonstration désactivées.");
+  if (!globalForFake.__overdueFake) {
+    const backend = new FakePennylaneBackend();
+    seedDemoBackend(backend, todayParis());
+    globalForFake.__overdueFake = backend;
+  }
+  return globalForFake.__overdueFake;
+}
+
+export function resetFixtureBackend() {
+  globalForFake.__overdueFake = undefined;
+}
+
+export function overdueSetup(): OverdueSetup {
+  if (overdueFixtureEnabled()) {
+    return {
+      fixture: true,
+      configured: true,
+      environment: "sandbox",
+      error: null,
+      companyId: FAKE_COMPANY.id,
+    };
+  }
+  try {
+    const config = pennylaneConfig();
+    validatePennylaneConfig(config);
+    return {
+      fixture: false,
+      configured: true,
+      environment: config.environment,
+      error: null,
+      companyId: config.companyId ?? null,
+    };
+  } catch (cause) {
+    return {
+      fixture: false,
+      configured: false,
+      environment: "sandbox",
+      error:
+        cause instanceof PennylaneConfigurationError
+          ? "PENNYLANE_API_TOKEN et PENNYLANE_COMPANY_ID sont requis."
+          : (cause as Error).message,
+      companyId: null,
+    };
+  }
+}
+
+/** Lecteur Pennylane (lecture seule) : API réelle ou faux Pennylane de développement. */
+export function createReader(): SyncReader {
+  if (overdueFixtureEnabled()) {
+    return new PennylaneClient({ config: FAKE_CONFIG, fetch: fixtureBackend().fetch, backoffMs: 0 });
+  }
   const client = new PennylaneClient();
   validatePennylaneConfig(client.config);
   return client;
-}
-
-/** Client SharePoint / Power BI de la publication (jeu de données configuré ou découvert). */
-export async function createCloudClient(): Promise<OverdueCloudClient> {
-  const setup = overdueSetup();
-  if (!setup.publication.enabled || !setup.companyId) {
-    throw new Error(setup.publication.reason ?? "Publication non configurée.");
-  }
-  const config = powerBiConfig();
-  if (!config) throw new Error("Microsoft non configuré.");
-  const datasetId = await resolveDatasetId(config);
-  const sharePoint = sharePointConfig();
-  return new OverdueCloudClient(
-    {
-      workspaceId: config.workspaceId,
-      datasetId,
-      companyId: setup.companyId,
-      sourceUrl: sharePoint.sourceUrl,
-      sheet: sharePoint.sheet,
-      verifyTable: sharePoint.verifyTable,
-    },
-    appTransport(config),
-  );
 }

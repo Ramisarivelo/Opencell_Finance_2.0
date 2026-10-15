@@ -3,88 +3,98 @@ import { z } from "zod";
 import { todayParis } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/server/session";
-import { createCloudClient, overdueSetup } from "./config";
-import { withInvoiceDates } from "./edits";
-import { loadExtraction, loadLatestExtraction } from "./extraction-store";
-import { loadCorrections, loadHistory, saveCorrections } from "./history";
-import { checkPublication, loadLatestPublication, preparePublication, publish } from "./publication";
-import { reconcile } from "./reconciliation";
+import { fixtureBackend, overdueFixtureEnabled, overdueSetup, resetFixtureBackend } from "./config";
+import { loadOverdueView } from "./queries";
+import { loadInvoiceHistory, ValidationConflict, validatePaymentDates } from "./validation";
 
+/** Données de la page. Les erreurs métier sont renvoyées (les messages des exceptions sont masqués en production). */
 export async function overdueState() {
   await requireUser();
   const setup = overdueSetup();
-  const db = await getDb();
-  const extraction = setup.companyId ? await loadLatestExtraction(db, setup.companyId) : null;
-  const restored = extraction
-    ? reconcile(extraction.snapshot, await loadCorrections(db, extraction.snapshot.companyId))
-    : null;
-  return {
-    setup,
-    extraction,
-    restored,
-    history: setup.companyId ? await loadHistory(db, setup.companyId) : [],
-    publication: setup.companyId ? await loadLatestPublication(db, setup.companyId) : null,
-    today: todayParis(),
-  };
+  const view = setup.companyId
+    ? await loadOverdueView(await getDb(), setup.companyId, todayParis())
+    : {
+        rows: [],
+        sync: { lastSyncAt: null, lastFullSyncAt: null, lastStats: null, running: false, error: null },
+      };
+  return { setup, ...view, today: todayParis(), serverNow: Date.now() };
 }
-export async function saveOverdue(
-  id: string,
-  dates: Record<string, string>,
-  expectedRevisions: Record<string, number>,
-) {
+
+const itemSchema = z.object({
+  invoiceId: z.string().regex(/^\d+$/),
+  expectedDate: z.iso.date(),
+  expectedRevision: z.number().int().nonnegative(),
+  origin: z.enum(["manual", "rule"]),
+  ruleDays: z.number().int().nonnegative().nullable(),
+});
+
+export type ValidateOutcome =
+  | { ok: true; validated: number; unchanged: number; paymentRows: number }
+  | { ok: false; conflict: boolean; error: string };
+
+/** Valide des dates attendues : écriture immédiate dans la table lue par Power BI. */
+export async function validateOverdue(items: z.input<typeof itemSchema>[]): Promise<ValidateOutcome> {
   const user = await requireUser();
-  const db = await getDb();
-  const extraction = await loadExtraction(db, z.uuid().parse(id));
-  if (extraction.snapshot.companyId !== overdueSetup().companyId)
-    throw new Error("Société différente de la configuration.");
-  const parsed = z.record(z.string().regex(/^\d+$/), z.iso.date()).parse(dates);
-  const restored = reconcile(extraction.snapshot, await loadCorrections(db, extraction.snapshot.companyId));
-  await saveCorrections(db, {
-    original: extraction.snapshot.rows,
-    edited: withInvoiceDates(restored.frame, parsed),
-    baseline: restored.frame,
-    snapshot: extraction.snapshot,
-    expectedRevisions: z.record(z.string(), z.number().int().nonnegative()).parse(expectedRevisions),
-    origins: Object.fromEntries(Object.keys(parsed).map((key) => [key, ["manual", null]])),
-    actor: user.email,
-    confirmUnregistered: true,
-  });
-  return overdueState();
+  const setup = overdueSetup();
+  if (!setup.companyId) return { ok: false, conflict: false, error: "Pennylane n'est pas configuré." };
+  try {
+    const parsed = z.array(itemSchema).min(1).max(2000).parse(items);
+    const result = await validatePaymentDates(await getDb(), {
+      companyId: setup.companyId,
+      items: parsed,
+      actor: user.email,
+    });
+    return {
+      ok: true,
+      validated: result.validated,
+      unchanged: result.unchanged,
+      paymentRows: result.paymentRows,
+    };
+  } catch (error) {
+    if (error instanceof ValidationConflict) return { ok: false, conflict: true, error: error.message };
+    return {
+      ok: false,
+      conflict: false,
+      error: error instanceof Error ? error.message : "Validation impossible.",
+    };
+  }
 }
-async function publicationPlan(id: string) {
-  const db = await getDb();
-  const extraction = await loadExtraction(db, z.uuid().parse(id));
-  const restored = reconcile(extraction.snapshot, await loadCorrections(db, extraction.snapshot.companyId));
-  const client = await createCloudClient();
-  const plan = await preparePublication(
-    client,
-    extraction.snapshot.rows,
-    restored.frame,
-    extraction.snapshot.companyId,
-  );
-  return { db, client, plan };
-}
-export async function previewOverduePublication(id: string) {
+
+export async function invoiceHistory(invoiceId: string) {
   await requireUser();
-  const { plan } = await publicationPlan(id);
-  return {
-    etag: plan.etag,
-    fingerprint: plan.fingerprint,
-    url: plan.url,
-    counts: plan.counts,
-    preview: plan.preview,
-  };
+  const setup = overdueSetup();
+  if (!setup.companyId) return [];
+  return loadInvoiceHistory(await getDb(), setup.companyId, z.string().regex(/^\d+$/).parse(invoiceId));
 }
-export async function publishOverdue(id: string, etag: string, fingerprint: string) {
-  const user = await requireUser();
-  const { db, client, plan } = await publicationPlan(id);
-  if (etag !== plan.etag || fingerprint !== plan.fingerprint)
-    throw new Error("La source ou les données ont changé. Refaire l'aperçu avant de publier.");
-  await publish(db, client, plan, user.email);
-  return overdueState();
-}
-export async function verifyOverduePublication() {
+
+/** Scénarios du faux Pennylane (développement uniquement). */
+export async function simulatePennylane(action: "new" | "paid" | "partial" | "reset") {
   await requireUser();
-  await checkPublication(await getDb(), await createCloudClient());
-  return overdueState();
+  if (!overdueFixtureEnabled()) throw new Error("Indisponible.");
+  const backend = fixtureBackend();
+  if (action === "reset") {
+    resetFixtureBackend();
+    return;
+  }
+  const ids = [...backend.invoices.keys()];
+  const open = ids.filter((id) => backend.invoices.get(id)?.raw.status === "late");
+  if (action === "new") {
+    const today = todayParis();
+    const { addDays } = await import("@/lib/core/dates");
+    backend.addInvoice({
+      customerId: 102,
+      issued: addDays(today, -20),
+      due: addDays(today, -1),
+      lines: [
+        ["2400", "400"],
+        ["1200", "200"],
+      ],
+    });
+  } else if (action === "paid" && open.length > 0) {
+    backend.markPaid(open[Math.floor(open.length / 2)]);
+  } else if (action === "partial" && open.length > 0) {
+    const id = open[0];
+    const remaining = Number(backend.invoices.get(id)?.raw.remaining_amount_with_tax ?? 0);
+    backend.setRemaining(id, String(Math.round(remaining / 2)));
+  }
 }
