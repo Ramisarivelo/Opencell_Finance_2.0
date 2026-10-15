@@ -10,9 +10,14 @@ import {
   type ScenarioAlias,
   scenarioFor,
 } from "@/modules/billing/engine/scenarios";
-import { moduleCode, SCENARIO_KNOWN_CODES, slugCode } from "./engine/scenario-codes";
 import type { ContentLine, ContentPs, ContentScenario, MrrContent } from "./engine/model";
-import { type FileBlockAmount, type FileRole, type ReconciliationReport, reconcileMovements } from "./engine/reconcile";
+import {
+  type FileBlockAmount,
+  type FileRole,
+  type ReconciliationReport,
+  reconcileMovements,
+} from "./engine/reconcile";
+import { moduleCode, SCENARIO_KNOWN_CODES, slugCode } from "./engine/scenario-codes";
 import { normalizeFrequency, vatString } from "./engine/schema";
 
 /**
@@ -107,7 +112,7 @@ export async function parseMrrWorkbook(
     months.push(month);
     if (FILE_ROLES.has(row.sourceBlock) && row.projectCode) {
       const sk = scenarioCodes.get(row.scenario) ?? row.scenario;
-      const key = [sk, row.projectCode, month, row.sourceBlock].join("");
+      const key = [sk, row.projectCode, month, row.sourceBlock].join("|");
       const total = blockTotals.get(key);
       if (total) total.amount = new D(total.amount).plus(row.amount).toFixed(2);
       else

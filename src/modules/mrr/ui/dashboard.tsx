@@ -363,8 +363,7 @@ function MovementCell({
   const text = zero ? "—" : int(value);
   if (actual) {
     // Mois réel : lecture seule, mais le détail du mouvement (par code et sous-catégorie) reste consultable.
-    if (zero)
-      return <TableCell className="figure text-right text-muted-foreground/60">{text}</TableCell>;
+    if (zero) return <TableCell className="figure text-right text-muted-foreground/60">{text}</TableCell>;
     return (
       <TableCell className="p-0 text-right">
         <button

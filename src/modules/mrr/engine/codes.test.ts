@@ -60,18 +60,95 @@ describe("classification DAX par ligne (code × mois)", () => {
     first: string | null;
     expected: string;
   }[] = [
-    { name: "année de création, hausse", mrr: 150, prev: 100, period: "2026-06", first: "2026-03", expected: "New" },
-    { name: "année de création, baisse (reste actif)", mrr: 80, prev: 100, period: "2026-06", first: "2026-03", expected: "New" },
-    { name: "année de création, stable", mrr: 100, prev: 100, period: "2026-06", first: "2026-03", expected: "New" },
-    { name: "année de création, arrêt", mrr: 0, prev: 100, period: "2026-06", first: "2026-03", expected: "Churn" },
-    { name: "année de création, reprise après arrêt", mrr: 100, prev: 0, period: "2026-09", first: "2026-03", expected: "New" },
-    { name: "après la création, reprise", mrr: 100, prev: 0, period: "2027-02", first: "2026-03", expected: "Reactivation" },
-    { name: "après la création, hausse", mrr: 150, prev: 100, period: "2027-02", first: "2026-03", expected: "Upsell" },
-    { name: "après la création, baisse", mrr: 50, prev: 100, period: "2027-02", first: "2026-03", expected: "Downsell" },
-    { name: "après la création, stable", mrr: 100, prev: 100, period: "2027-02", first: "2026-03", expected: "Carry-over" },
-    { name: "après la création, arrêt", mrr: 0, prev: 100, period: "2027-02", first: "2026-03", expected: "Churn" },
+    {
+      name: "année de création, hausse",
+      mrr: 150,
+      prev: 100,
+      period: "2026-06",
+      first: "2026-03",
+      expected: "New",
+    },
+    {
+      name: "année de création, baisse (reste actif)",
+      mrr: 80,
+      prev: 100,
+      period: "2026-06",
+      first: "2026-03",
+      expected: "New",
+    },
+    {
+      name: "année de création, stable",
+      mrr: 100,
+      prev: 100,
+      period: "2026-06",
+      first: "2026-03",
+      expected: "New",
+    },
+    {
+      name: "année de création, arrêt",
+      mrr: 0,
+      prev: 100,
+      period: "2026-06",
+      first: "2026-03",
+      expected: "Churn",
+    },
+    {
+      name: "année de création, reprise après arrêt",
+      mrr: 100,
+      prev: 0,
+      period: "2026-09",
+      first: "2026-03",
+      expected: "New",
+    },
+    {
+      name: "après la création, reprise",
+      mrr: 100,
+      prev: 0,
+      period: "2027-02",
+      first: "2026-03",
+      expected: "Reactivation",
+    },
+    {
+      name: "après la création, hausse",
+      mrr: 150,
+      prev: 100,
+      period: "2027-02",
+      first: "2026-03",
+      expected: "Upsell",
+    },
+    {
+      name: "après la création, baisse",
+      mrr: 50,
+      prev: 100,
+      period: "2027-02",
+      first: "2026-03",
+      expected: "Downsell",
+    },
+    {
+      name: "après la création, stable",
+      mrr: 100,
+      prev: 100,
+      period: "2027-02",
+      first: "2026-03",
+      expected: "Carry-over",
+    },
+    {
+      name: "après la création, arrêt",
+      mrr: 0,
+      prev: 100,
+      period: "2027-02",
+      first: "2026-03",
+      expected: "Churn",
+    },
     { name: "inactif", mrr: 0, prev: 0, period: "2027-02", first: "2026-03", expected: "No MRR" },
-    { name: "1re année, inactif avant création", mrr: 0, prev: 0, period: "2026-01", first: "2026-03", expected: "No MRR" },
+    {
+      name: "1re année, inactif avant création",
+      mrr: 0,
+      prev: 0,
+      period: "2026-01",
+      first: "2026-03",
+      expected: "No MRR",
+    },
   ];
   for (const c of cases) {
     it(c.name, () => {
@@ -207,7 +284,12 @@ describe("pont par code projet", () => {
       for (const row of rows) {
         const roles = billingRoles(row);
         expect(
-          row.previousMrr.plus(roles.churn).plus(roles.downsell).plus(roles.upsell).plus(roles.newMrr).toFixed(2),
+          row.previousMrr
+            .plus(roles.churn)
+            .plus(roles.downsell)
+            .plus(roles.upsell)
+            .plus(roles.newMrr)
+            .toFixed(2),
         ).toBe(row.mrr.toFixed(2));
         expect(roles.newMrr.gte(0) && roles.upsell.gte(0)).toBe(true);
         expect(roles.churn.lte(0) && roles.downsell.lte(0)).toBe(true);

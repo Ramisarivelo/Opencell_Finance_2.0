@@ -52,7 +52,11 @@ export const isRealSource = (source: string | null | undefined) =>
 
 /** Requête de découverte (valeurs distinctes + effectifs). */
 export function discoveryQuery(hasTransType: boolean): string {
-  const cols = [`'${TABLE}'[Source]`, ...(hasTransType ? [`'${TABLE}'[TransType]`] : []), `'${TABLE}'[Scenario]`];
+  const cols = [
+    `'${TABLE}'[Source]`,
+    ...(hasTransType ? [`'${TABLE}'[TransType]`] : []),
+    `'${TABLE}'[Scenario]`,
+  ];
   return `EVALUATE SUMMARIZECOLUMNS(${cols.join(", ")}, "Rows", COUNTROWS('${TABLE}'))`;
 }
 
@@ -121,7 +125,8 @@ export async function fetchScope(
   const out: DaxRow[] = [];
   for (const p of unique) {
     // Un préfixe plus court que demandé est le code entier : requête exacte (jamais redécoupée).
-    const code: Scope["code"] = p.length < length ? { kind: "exact", value: p } : { kind: "prefix", value: p };
+    const code: Scope["code"] =
+      p.length < length ? { kind: "exact", value: p } : { kind: "prefix", value: p };
     out.push(...(await fetchScope(run, { ...scope, code }, columns, depth + 1)));
   }
   return out;
@@ -139,10 +144,7 @@ export function resolveColumns(sample: DaxRow | undefined): { alias: string; act
   return out;
 }
 
-export async function extractFactForecast(
-  run: Execute,
-  datasetId: string,
-): Promise<ForecastExtraction> {
+export async function extractFactForecast(run: Execute, datasetId: string): Promise<ForecastExtraction> {
   const warnings: string[] = [];
   const [sample] = await run(`EVALUATE TOPN(1, '${TABLE}')`);
   if (!sample) {
@@ -172,7 +174,9 @@ export async function extractFactForecast(
 
   const rawRows: DaxRow[] = [];
   for (const scenario of scenarios) {
-    rawRows.push(...(await fetchScope(run, { scenario: { value: scenario }, code: { kind: "all" } }, columns)));
+    rawRows.push(
+      ...(await fetchScope(run, { scenario: { value: scenario }, code: { kind: "all" } }, columns)),
+    );
   }
   let unreadablePeriods = 0;
   let unreadableMrr = 0;
@@ -217,10 +221,7 @@ export type FactForecastData = {
 };
 
 /** Enregistre une nouvelle extraction prévisionnelle et supprime la précédente. */
-export async function storeFactForecastSnapshot(
-  db: Db,
-  input: ForecastExtraction & { actor: string },
-) {
+export async function storeFactForecastSnapshot(db: Db, input: ForecastExtraction & { actor: string }) {
   return db.transaction(async (tx) => {
     const [snapshot] = await tx
       .insert(factForecastSnapshot)

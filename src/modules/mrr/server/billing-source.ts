@@ -131,7 +131,13 @@ export function buildBillingSource(data: VersionData): BillingSource {
           New: roles.newMrr,
           Closing: row.mrr,
         };
-        const sourceKey = [scenario.code, line.client, line.projectCode, line.product, `${row.period}-01`].join("|");
+        const sourceKey = [
+          scenario.code,
+          line.client,
+          line.projectCode,
+          line.product,
+          `${row.period}-01`,
+        ].join("|");
         const prefix = `mrr-module:${versionId}:${sha256(sourceKey).slice(0, 16)}`;
         for (const role of MRR_ROLES) {
           records.push({

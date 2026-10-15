@@ -115,11 +115,7 @@ describe("création d'un brouillon depuis un classeur importé", () => {
     await storeFactRevenueSnapshot(db, {
       datasetId: "ds",
       actor: "t@example.test",
-      lines: [
-        invoice("2026-01", "100.00"),
-        invoice("2026-02", "100.00"),
-        invoice("2026-03", "120.00"),
-      ],
+      lines: [invoice("2026-01", "100.00"), invoice("2026-02", "100.00"), invoice("2026-03", "120.00")],
     });
     const created = await createMrrFromImport(db, {
       content,
@@ -140,7 +136,11 @@ describe("création d'un brouillon depuis un classeur importé", () => {
 
   it("la création de l'import et du seed passent par la même fonction (mouvements DAX dérivés)", async () => {
     const db = await createTestDb();
-    const created = await createMrrFromImport(db, { content, closingMonth: "2026-03", actor: "t@example.test" });
+    const created = await createMrrFromImport(db, {
+      content,
+      closingMonth: "2026-03",
+      actor: "t@example.test",
+    });
     const data = await loadVersion(db, created.versionId);
     const computation = computeScenario(data?.lines ?? [], data?.horizon ?? content.horizon, "2026-03");
     expect(computation.monthly.find((m) => m.month === "2026-04")?.upsell.toFixed(2)).toBe("20.00");
@@ -212,8 +212,8 @@ describe("création à partir de Power BI : réels + prévisions du modèle", ()
 
   it("refuse sans instantané des factures réelles", async () => {
     const db = await createTestDb();
-    await expect(createMrrFromFacts(db, { closingMonth: "2026-03", actor: "t@example.test" })).rejects.toThrow(
-      /Fact_Revenue/,
-    );
+    await expect(
+      createMrrFromFacts(db, { closingMonth: "2026-03", actor: "t@example.test" }),
+    ).rejects.toThrow(/Fact_Revenue/);
   });
 });

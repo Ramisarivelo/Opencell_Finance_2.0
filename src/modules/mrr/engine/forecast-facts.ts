@@ -80,7 +80,10 @@ export function deriveForecast(
     scenarios: [],
   };
   const labels = resolveScenarioLabels([...new Set(lines.map((l) => l.scenario))]);
-  const byScenario = new Map<string, { code: string; label: string; sources: Set<string>; lic: Map<string, Builder>; ps: Map<string, Builder> }>();
+  const byScenario = new Map<
+    string,
+    { code: string; label: string; sources: Set<string>; lic: Map<string, Builder>; ps: Map<string, Builder> }
+  >();
   const inRange = (month: IsoMonth) => month > closingMonth && month <= horizon.end && month >= horizon.start;
 
   for (const line of lines) {
@@ -103,7 +106,13 @@ export function deriveForecast(
     if (mrr && !mrr.eq(0) && line.periodMonth) {
       allocations = [{ month: line.periodMonth, amount: mrr }];
       report.usedMrrColumn++;
-    } else if (base && !base.eq(0) && line.periodStartDate && line.periodEndDate && line.periodEndDate >= line.periodStartDate) {
+    } else if (
+      base &&
+      !base.eq(0) &&
+      line.periodStartDate &&
+      line.periodEndDate &&
+      line.periodEndDate >= line.periodStartDate
+    ) {
       const spread = allocateInvoice({
         baseAmountExVat: base.toFixed(2),
         periodStartDate: line.periodStartDate,
@@ -185,7 +194,10 @@ export function deriveForecast(
 }
 
 function classify(line: FactForecastLine): "licensing" | "ps" | "other" {
-  return classifyInvoice({ revenueCategory: line.revenueCategory, revenueSubCategory: line.revenueSubCategory });
+  return classifyInvoice({
+    revenueCategory: line.revenueCategory,
+    revenueSubCategory: line.revenueSubCategory,
+  });
 }
 
 /**
@@ -221,7 +233,8 @@ export function contentFromFacts(
     for (const identity of entry.licensing) {
       let target = byKey.get(identity.key);
       if (!target) {
-        const candidates = byCodeProduct.get(`${norm(identity.projectCode)}\u0000${norm(identity.product)}`) ?? [];
+        const candidates =
+          byCodeProduct.get(`${norm(identity.projectCode)}\u0000${norm(identity.product)}`) ?? [];
         if (candidates.length === 1) target = candidates[0];
       }
       if (target) {

@@ -46,12 +46,16 @@ function printReconciliation(report: ReconciliationReport) {
   console.log(
     `    rapprochement : ${report.matchingMonths}/${report.comparedMonths} mois identiques, ` +
       `${report.differenceCount} écart(s) par code, MRR de clôture ` +
-      (report.closingMismatches === 0 ? "identique au classeur (au centime) pour chaque mois et scénario" : `DIFFÉRENT sur ${report.closingMismatches} mois`),
+      (report.closingMismatches === 0
+        ? "identique au classeur (au centime) pour chaque mois et scénario"
+        : `DIFFÉRENT sur ${report.closingMismatches} mois`),
   );
   for (const c of report.categories) console.log(`      ${c.count} × ${c.category} (|montant| ${c.amount})`);
   const bad = report.months.filter((m) => !m.closingOk).slice(0, 5);
   for (const m of bad) {
-    console.log(`      CLÔTURE ${m.scenario} ${m.month} : fichier ${m.file.closing} / module ${m.dax.closing}`);
+    console.log(
+      `      CLÔTURE ${m.scenario} ${m.month} : fichier ${m.file.closing} / module ${m.dax.closing}`,
+    );
   }
 }
 

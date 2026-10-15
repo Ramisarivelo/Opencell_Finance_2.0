@@ -148,7 +148,8 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       const next = await work();
       adopt(next);
       if (success) toast.success(success);
-      for (const notice of (next as { notices?: string[] }).notices ?? []) toast.warning(notice, { duration: 12000 });
+      for (const notice of (next as { notices?: string[] }).notices ?? [])
+        toast.warning(notice, { duration: 12000 });
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Opération impossible.";
@@ -422,7 +423,10 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                 ))}
               </select>
               {isDraft && data.version.actualsSource === "import" && (
-                <Badge variant="warning" title="Les mois réels viennent du classeur importé, pas de Fact_Revenue.">
+                <Badge
+                  variant="warning"
+                  title="Les mois réels viennent du classeur importé, pas de Fact_Revenue."
+                >
                   Réels du classeur : non alignés
                 </Badge>
               )}

@@ -235,7 +235,11 @@ export function CreateDialog({
                   }
                 }}
               >
-                {forecastBusy ? <Loader2 className="animate-spin" aria-hidden /> : <DatabaseZap aria-hidden />}{" "}
+                {forecastBusy ? (
+                  <Loader2 className="animate-spin" aria-hidden />
+                ) : (
+                  <DatabaseZap aria-hidden />
+                )}{" "}
                 Actualiser les prévisions Power BI
               </Button>
               <span className="text-xs text-muted-foreground">
@@ -349,8 +353,8 @@ export function CreateDialog({
             ) : (
               <p className="rounded-md bg-warning-tint p-2 text-xs text-warning">
                 Aucun instantané Fact_Revenue : les mois réels du classeur seront conservés pour l'instant.
-                Actualisez Fact_Revenue (Sources de données), puis utilisez « Aligner sur Fact_Revenue » sur le
-                brouillon.
+                Actualisez Fact_Revenue (Sources de données), puis utilisez « Aligner sur Fact_Revenue » sur
+                le brouillon.
               </p>
             )}
           </div>

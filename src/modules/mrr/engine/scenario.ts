@@ -207,14 +207,16 @@ export function billingMonthly(
   return result;
 }
 
-export const MOVEMENT_FIELD: Record<MovementType, "newMrr" | "reactivation" | "upsell" | "downsell" | "churn"> =
-  {
-    New: "newMrr",
-    Reactivation: "reactivation",
-    Upsell: "upsell",
-    Downsell: "downsell",
-    Churn: "churn",
-  };
+export const MOVEMENT_FIELD: Record<
+  MovementType,
+  "newMrr" | "reactivation" | "upsell" | "downsell" | "churn"
+> = {
+  New: "newMrr",
+  Reactivation: "reactivation",
+  Upsell: "upsell",
+  Downsell: "downsell",
+  Churn: "churn",
+};
 
 function distinct(values: string[]): string {
   const seen = [...new Set(values.map((v) => v.trim()).filter(Boolean))];
@@ -303,7 +305,9 @@ export function computeScenario(
         lineId: main?.lineId ?? members[0].id,
         contributions,
         bySubCategory: [...bySub.values()].filter((d) => !d.delta.eq(0)),
-        client: distinct(contributions.map((c) => c.client).concat(contributions.length ? [] : [members[0].client])),
+        client: distinct(
+          contributions.map((c) => c.client).concat(contributions.length ? [] : [members[0].client]),
+        ),
         projectCode: code.code,
         projectName: code.projectName,
         product: distinct(contributions.map((c) => c.product)),
@@ -319,7 +323,13 @@ export function computeScenario(
   const monthly = months.map((month, index) => {
     const t = totals[index];
     const bridgeGap = q(
-      t.opening.plus(t.newMrr).plus(t.reactivation).plus(t.upsell).plus(t.downsell).plus(t.churn).minus(t.closing),
+      t.opening
+        .plus(t.newMrr)
+        .plus(t.reactivation)
+        .plus(t.upsell)
+        .plus(t.downsell)
+        .plus(t.churn)
+        .minus(t.closing),
     );
     const identityGap = q(t.carryOver.minus(t.opening.plus(t.downsell).plus(t.churn)));
     return {

@@ -119,7 +119,12 @@ function fakeModel(rows: DaxRow[], limit = 4) {
       const groups = new Map<string, DaxRow>();
       for (const row of rows) {
         const key = `${row.Source}|${row.TransType}|${row.Scenario}`;
-        const g = groups.get(key) ?? { Source: row.Source, TransType: row.TransType, Scenario: row.Scenario, Rows: 0 };
+        const g = groups.get(key) ?? {
+          Source: row.Source,
+          TransType: row.TransType,
+          Scenario: row.Scenario,
+          Rows: 0,
+        };
         g.Rows = Number(g.Rows) + 1;
         groups.set(key, g);
       }
@@ -147,14 +152,70 @@ function fakeModel(rows: DaxRow[], limit = 4) {
 }
 
 const model: DaxRow[] = [
-  { Source: "Pennylane", TransType: "Invoice", Scenario: "Base case", "Long code": "AAA-1", Period: "2026-01-01", MRR: "10" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: "Base case", "Long code": "AAA-1", Period: "2026-11-01", MRR: "100" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: "Base case", "Long code": "AAA-2", Period: "2026-11-01", MRR: "200" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: "Base case", "Long code": "AB-3", Period: "2026-12-01", MRR: "300" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: "Base case", "Long code": "AB", Period: "2026-12-01", MRR: "50" },
-  { Source: "Accrual", TransType: "Accrual", Scenario: "Base case", "Long code": "B-1", Period: "2026-12-01", MRR: "1" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: "Sales case", "Long code": "AAA-1", Period: "2026-11-01", MRR: "120" },
-  { Source: "Forecast", TransType: "Forecast", Scenario: null, "Long code": "", Period: "2026-12-01", MRR: "7" },
+  {
+    Source: "Pennylane",
+    TransType: "Invoice",
+    Scenario: "Base case",
+    "Long code": "AAA-1",
+    Period: "2026-01-01",
+    MRR: "10",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: "Base case",
+    "Long code": "AAA-1",
+    Period: "2026-11-01",
+    MRR: "100",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: "Base case",
+    "Long code": "AAA-2",
+    Period: "2026-11-01",
+    MRR: "200",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: "Base case",
+    "Long code": "AB-3",
+    Period: "2026-12-01",
+    MRR: "300",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: "Base case",
+    "Long code": "AB",
+    Period: "2026-12-01",
+    MRR: "50",
+  },
+  {
+    Source: "Accrual",
+    TransType: "Accrual",
+    Scenario: "Base case",
+    "Long code": "B-1",
+    Period: "2026-12-01",
+    MRR: "1",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: "Sales case",
+    "Long code": "AAA-1",
+    Period: "2026-11-01",
+    MRR: "120",
+  },
+  {
+    Source: "Forecast",
+    TransType: "Forecast",
+    Scenario: null,
+    "Long code": "",
+    Period: "2026-12-01",
+    MRR: "7",
+  },
 ];
 
 describe("extraction Fact_Revenue prévisionnelle", () => {
@@ -169,12 +230,28 @@ describe("extraction Fact_Revenue prévisionnelle", () => {
     expect(result.hasMrrColumn).toBe(true);
     // Le scénario « Base case » (5 lignes > limite 3) a été découpé : plusieurs requêtes de lignes.
     expect(queries.filter((q) => q.includes("LEFT('Fact_Revenue'[Long code]")).length).toBeGreaterThan(2);
-    expect(result.lines.map((l) => l.longCode ?? "").sort()).toEqual(["", "AAA-1", "AAA-1", "AAA-2", "AB", "AB-3", "B-1"]);
+    expect(result.lines.map((l) => l.longCode ?? "").sort()).toEqual([
+      "",
+      "AAA-1",
+      "AAA-1",
+      "AAA-2",
+      "AB",
+      "AB-3",
+      "B-1",
+    ]);
   });
 
   it("signale les colonnes facultatives absentes", async () => {
     const { run } = fakeModel(
-      [{ Source: "Forecast", Scenario: "Base case", "Long code": "A", Period: "202611", "Base Amount Ex VAT": "12" }],
+      [
+        {
+          Source: "Forecast",
+          Scenario: "Base case",
+          "Long code": "A",
+          Period: "202611",
+          "Base Amount Ex VAT": "12",
+        },
+      ],
       10,
     );
     const result = await extractFactForecast(run, "ds");
@@ -205,7 +282,11 @@ describe("instantané prévisionnel", () => {
     const { run } = fakeModel(model, 100);
     const extraction = await extractFactForecast(run, "ds");
     await storeFactForecastSnapshot(db, { ...extraction, actor: "a@b.c" });
-    await storeFactForecastSnapshot(db, { ...extraction, lines: extraction.lines.slice(0, 2), actor: "a@b.c" });
+    await storeFactForecastSnapshot(db, {
+      ...extraction,
+      lines: extraction.lines.slice(0, 2),
+      actor: "a@b.c",
+    });
     const loaded = await loadFactForecast(db);
     expect(loaded.snapshot?.rowCount).toBe(2);
     expect(loaded.lines).toHaveLength(2);

@@ -46,14 +46,25 @@ const content: MrrContent = {
   horizon,
   scenarios: [{ key: "BC", code: "BC", label: "Board" }],
   lines: [
-    cl("P-OLD", "Support", [["2025-12", 50000], ["2026-11", 63000]]),
+    cl("P-OLD", "Support", [
+      ["2025-12", 50000],
+      ["2026-11", 63000],
+    ]),
     cl("P-OLD", "Nouveau module", [["2026-11", 11400]]),
-    cl("P-NEW", "Licence", [["2026-03", 100], ["2026-07", 160]]),
+    cl("P-NEW", "Licence", [
+      ["2026-03", 100],
+      ["2026-07", 160],
+    ]),
   ],
   ps: [],
 };
 
-const block = (code: string, month: string, role: FileBlockAmount["role"], amount: number): FileBlockAmount => ({
+const block = (
+  code: string,
+  month: string,
+  role: FileBlockAmount["role"],
+  amount: number,
+): FileBlockAmount => ({
   scenarioKey: "BC",
   projectCode: code,
   month,
@@ -92,7 +103,10 @@ describe("rapprochement des blocs du classeur avec la règle DAX", () => {
     const july = report.differences.find((d) => d.month === "2026-07");
     expect(july?.category).toBe("creation_year");
     expect(july?.daxType).toBe("New");
-    expect(report.categories.map((c) => c.category).sort()).toEqual(["creation_year", "new_product_on_active_code"]);
+    expect(report.categories.map((c) => c.category).sort()).toEqual([
+      "creation_year",
+      "new_product_on_active_code",
+    ]);
     expect(report.note).toContain("règle DAX");
   });
 });
@@ -125,11 +139,24 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
     const result = deriveForecast(
       [
         { ...base, mrr: "100", periodMonth: "2026-05", baseAmountExVat: "9999" },
-        { ...base, longCode: "P-2", baseAmountExVat: "1200", periodStartDate: "2026-04-01", periodEndDate: "2026-09-30" },
+        {
+          ...base,
+          longCode: "P-2",
+          baseAmountExVat: "1200",
+          periodStartDate: "2026-04-01",
+          periodEndDate: "2026-09-30",
+        },
         { ...base, longCode: "P-3", baseAmountExVat: "70", periodMonth: "2026-06" },
         { ...base, longCode: "P-4" },
         { ...base, longCode: null },
-        { ...base, longCode: "P-6", revenueCategory: "Hardware", revenueSubCategory: "Box", mrr: "5", periodMonth: "2026-05" },
+        {
+          ...base,
+          longCode: "P-6",
+          revenueCategory: "Hardware",
+          revenueSubCategory: "Box",
+          mrr: "5",
+          periodMonth: "2026-05",
+        },
         // Mois ≤ clôture ou hors horizon : non repris.
         { ...base, longCode: "P-7", mrr: "5", periodMonth: "2026-02" },
       ],

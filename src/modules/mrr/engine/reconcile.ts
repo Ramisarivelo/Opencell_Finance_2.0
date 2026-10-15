@@ -23,7 +23,14 @@ export type FileBlockAmount = {
   amount: string;
 };
 
-type Totals = { opening: string; newMrr: string; upsell: string; downsell: string; churn: string; closing: string };
+type Totals = {
+  opening: string;
+  newMrr: string;
+  upsell: string;
+  downsell: string;
+  churn: string;
+  closing: string;
+};
 
 export type MonthReconciliation = {
   scenario: string;
@@ -49,8 +56,7 @@ export type DifferenceCategory =
 export const CATEGORY_LABELS: Record<DifferenceCategory, string> = {
   creation_year:
     "Année de création du code : la règle DAX classe New toute variation de l'année civile de première activation, le fichier la classe Upsell / Downsell / Churn",
-  reactivation:
-    "Reprise après l'année de création : Reactivation selon la règle DAX, New dans le fichier",
+  reactivation: "Reprise après l'année de création : Reactivation selon la règle DAX, New dans le fichier",
   new_product_on_active_code:
     "Nouveau produit sur un code déjà actif : Upsell / Downsell du code selon la règle DAX (niveau code projet), New dans le fichier (niveau produit)",
   product_stopped_on_active_code:

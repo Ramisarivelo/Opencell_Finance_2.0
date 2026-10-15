@@ -1,9 +1,9 @@
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { frMoney, frMonth } from "@/lib/core/format";
 import { D, type Dec, ZERO } from "@/lib/core/money";
+import { codeKeyOf, explainClass, isMovementClass } from "./codes";
 import type { Horizon, LineUpdate, MrrLine, MrrPatch, NewLine } from "./model";
 import { isActualMonth, NEW_ID_PREFIX, projectLabel } from "./model";
-import { codeKeyOf, explainClass, isMovementClass } from "./codes";
 import { MovementOperationError, type MovementScope } from "./operations";
 import { computeScenario, horizonMonths, type MonthBridge } from "./scenario";
 import { type Frequency, type MovementType, movementSign, parseAmount } from "./schema";
@@ -91,14 +91,6 @@ export const SCOPE_LABELS: Record<MovementScope, string> = {
   period: "sur une période",
 };
 
-const TYPE_LABELS: Record<MovementType, string> = {
-  New: "New",
-  Reactivation: "Reactivation",
-  Upsell: "Upsell",
-  Downsell: "Downsell",
-  Churn: "Churn",
-};
-
 let tempCounter = 0;
 export function newTempId(): string {
   tempCounter += 1;
@@ -180,12 +172,6 @@ function resolveLine(ctx: EditContext, lineId: string | null, draft?: NewLineDra
 /** Clé d'identité normalisée (casse et espaces ignorés) d'une ligne d'un scénario. */
 export function identityKey(line: { client: string; projectCode: string; product: string }): string {
   return [line.client, line.projectCode, line.product].map((v) => v.trim().toLowerCase()).join("\u0000");
-}
-
-function valuesFromRows(rows: { period: IsoMonth; mrr: Dec | null }[]): Record<IsoMonth, string> {
-  const values: Record<IsoMonth, string> = {};
-  for (const row of rows) if (row.mrr && !row.mrr.eq(0)) values[row.period] = row.mrr.toFixed(2);
-  return values;
 }
 
 function valuePatch(before: MrrLine, after: MrrLine, months: IsoMonth[], closingMonth: IsoMonth) {
@@ -308,7 +294,9 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
         throw new MovementOperationError("Le mouvement demandé n'existe pas au mois d'effet.");
       }
       for (const member of codeLines) {
-        const d = new D(member.values[request.month] ?? "0").minus(new D(member.values[addMonths(request.month, -1)] ?? "0"));
+        const d = new D(member.values[request.month] ?? "0").minus(
+          new D(member.values[addMonths(request.month, -1)] ?? "0"),
+        );
         if (!d.eq(0)) shifts.set(member.id, d.neg());
       }
     } else {
@@ -318,7 +306,9 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
       if (request.action === "add") {
         const positive = movementSign(request.type) === 1;
         if ((positive && amount.lt(0)) || (!positive && amount.gt(0))) {
-          throw new MovementOperationError("New, Reactivation et Upsell sont positifs ; Downsell et Churn négatifs.");
+          throw new MovementOperationError(
+            "New, Reactivation et Upsell sont positifs ; Downsell et Churn négatifs.",
+          );
         }
         shifts.set(line.id, amount);
         expected = { type: request.type, amount };
@@ -395,12 +385,16 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     if (newType !== expected.type || !newDelta.eq(expected.amount)) {
       notes.push(
         `Au ${frMonth(request.month)}, le mouvement ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel)}` +
-          (newDelta.eq(expected.amount) ? "" : ` Montant du code : ${signedMoney(newDelta)} (les autres lignes du code sont incluses).`),
+          (newDelta.eq(expected.amount)
+            ? ""
+            : ` Montant du code : ${signedMoney(newDelta)} (les autres lignes du code sont incluses).`),
       );
     }
     if (isMovementClass(newType)) meta.type = newType;
   } else if (request.kind === "level" && !newDelta.eq(oldDelta)) {
-    notes.push(`Au ${frMonth(request.month)}, le code ${codeLabel} ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel).replace(/^sera classé/, "est classé")}`);
+    notes.push(
+      `Au ${frMonth(request.month)}, le code ${codeLabel} ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel).replace(/^sera classé/, "est classé")}`,
+    );
   } else if (request.kind === "movement" && request.action === "cancel" && !newDelta.eq(0)) {
     notes.push("D'autres lignes du code gardent un écart ce mois-là.");
   }
@@ -458,7 +452,9 @@ export function previewImpact(
   // Les mouvements se calculent par code projet : on recalcule tous les codes touchés (avant et après).
   const ids = new Set(changedLineIds);
   const codes = new Set(
-    [...beforeLines, ...afterLines].filter((line) => ids.has(line.id)).map((line) => codeKeyOf(line.projectCode)),
+    [...beforeLines, ...afterLines]
+      .filter((line) => ids.has(line.id))
+      .map((line) => codeKeyOf(line.projectCode)),
   );
   const inCodes = (line: MrrLine) => codes.has(codeKeyOf(line.projectCode));
   const before = computeScenario(beforeLines.filter(inCodes), horizon, closingMonth).monthly;

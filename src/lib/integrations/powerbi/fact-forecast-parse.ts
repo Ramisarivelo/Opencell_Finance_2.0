@@ -70,7 +70,9 @@ export const OPTIONAL_COLUMNS = [
 const columnKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Renomme les colonnes d'une ligne DAX vers les champs de `FactForecastLine` (casse ignorée). */
-export function normalizeColumns(row: Record<string, unknown>): Partial<Record<keyof FactForecastLine, unknown>> {
+export function normalizeColumns(
+  row: Record<string, unknown>,
+): Partial<Record<keyof FactForecastLine, unknown>> {
   const out: Partial<Record<keyof FactForecastLine, unknown>> = {};
   for (const [name, value] of Object.entries(row)) {
     const field = FORECAST_COLUMNS[columnKey(name)];
@@ -99,7 +101,9 @@ export function parseLooseNumber(raw: unknown): Dec | null {
   text = text.replace(/[\s  €$£]|eur\b/gi, "");
   if (text.includes(",") && text.includes(".")) {
     text =
-      text.lastIndexOf(",") > text.lastIndexOf(".") ? text.replaceAll(".", "").replace(",", ".") : text.replaceAll(",", "");
+      text.lastIndexOf(",") > text.lastIndexOf(".")
+        ? text.replaceAll(".", "").replace(",", ".")
+        : text.replaceAll(",", "");
   } else if (text.includes(",")) {
     text = text.replace(",", ".");
   }
@@ -193,29 +197,26 @@ export function parsePeriodMonth(raw: unknown): PeriodResult {
     return { month: null, error: `période illisible : ${raw}` };
   }
   const text = String(raw).trim();
-  let m: RegExpExecArray | null;
-  if ((m = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/.exec(text))) {
-    const month = monthIf(Number(m[1]), Number(m[2]));
-    if (month) return { month };
-  }
-  if ((m = /^(\d{4})\/(\d{1,2})(?:\/\d{1,2})?$/.exec(text))) {
-    const month = monthIf(Number(m[1]), Number(m[2]));
-    if (month) return { month };
-  }
-  if ((m = /^(\d{4})(\d{2})(\d{2})?$/.exec(text))) {
-    const month = monthIf(Number(m[1]), Number(m[2]));
+  // Formats numériques, essayés dans l'ordre : [expression, (match) => [année, mois]].
+  const patterns: [RegExp, (m: RegExpExecArray) => [number, number]][] = [
+    [
+      /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/,
+      (m) => [Number(m[1]), Number(m[2])],
+    ],
+    [/^(\d{4})\/(\d{1,2})(?:\/\d{1,2})?$/, (m) => [Number(m[1]), Number(m[2])]],
+    [/^(\d{4})(\d{2})(\d{2})?$/, (m) => [Number(m[1]), Number(m[2])]],
+    [/^(\d{1,2})[/.-](\d{4})$/, (m) => [Number(m[2]), Number(m[1])]],
+    [/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/, (m) => [Number(m[3]), Number(m[2])]],
+  ];
+  for (const [pattern, pick] of patterns) {
+    const match = pattern.exec(text);
+    if (!match) continue;
+    const [year, monthNumber] = pick(match);
+    const month = monthIf(year, monthNumber);
     if (month) return { month };
   }
   if (/^\d{5}(\.\d+)?$/.test(text)) {
     const month = fromExcelSerial(Number(text));
-    if (month) return { month };
-  }
-  if ((m = /^(\d{1,2})[/.-](\d{4})$/.exec(text))) {
-    const month = monthIf(Number(m[2]), Number(m[1]));
-    if (month) return { month };
-  }
-  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text))) {
-    const month = monthIf(Number(m[3]), Number(m[2]));
     if (month) return { month };
   }
   const word = /^([A-Za-zÀ-ÿ]+)\.?[\s\-/.]*(\d{2}|\d{4})$/.exec(text);
@@ -275,6 +276,8 @@ export function toForecastLine(row: Record<string, unknown>): ForecastRowResult 
     periodEndDate: isoDate(v.periodEndDate),
   };
   const mrrError =
-    rawMrr !== null && rawMrr !== undefined && String(rawMrr).trim() !== "" && mrr === null ? true : undefined;
+    rawMrr !== null && rawMrr !== undefined && String(rawMrr).trim() !== "" && mrr === null
+      ? true
+      : undefined;
   return { line, periodError: period.error, mrrError };
 }

@@ -73,7 +73,14 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
     expect(plan.notes.join(" ")).toContain("nouveau en 2026");
     expect(plan.meta.type).toBe("New");
     const before = computeScenario(lines, horizon, closingMonth);
-    const impact = previewImpact(before.monthly, lines, plan.afterLines, plan.changedLineIds, horizon, closingMonth);
+    const impact = previewImpact(
+      before.monthly,
+      lines,
+      plan.afterLines,
+      plan.changedLineIds,
+      horizon,
+      closingMonth,
+    );
     const row = impact.rows.find((r) => r.month === "2026-07");
     expect(row?.before.newMrr.toFixed(2)).toBe("0.00");
     expect(row?.after.newMrr.toFixed(2)).toBe("50.00");
@@ -90,7 +97,11 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
       amount: "200",
       scope: "future",
     });
-    expect(after(plan).monthly.find((b) => b.month === "2026-07")?.upsell.toFixed(2)).toBe("200.00");
+    expect(
+      after(plan)
+        .monthly.find((b) => b.month === "2026-07")
+        ?.upsell.toFixed(2),
+    ).toBe("200.00");
     expect(plan.notes.join(" ")).not.toContain("sera classé");
   });
 
@@ -137,7 +148,11 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
       amount: "120",
       scope: "future",
     });
-    expect(after(next).monthly.find((b) => b.month === "2026-07")?.upsell.toFixed(2)).toBe("120.00");
+    expect(
+      after(next)
+        .monthly.find((b) => b.month === "2026-07")
+        ?.upsell.toFixed(2),
+    ).toBe("120.00");
   });
 
   it("supprimer un mouvement d'un code multi-lignes annule l'écart de toutes ses lignes", () => {
@@ -159,7 +174,11 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
       amount: "60",
       scope: "future",
     });
-    expect(after(both).monthly.find((b) => b.month === "2026-06")?.upsell.toFixed(2)).toBe("100.00");
+    expect(
+      after(both)
+        .monthly.find((b) => b.month === "2026-06")
+        ?.upsell.toFixed(2),
+    ).toBe("100.00");
     const cancelled = planEdit(ctx({ lines: both.afterLines }), {
       kind: "movement",
       action: "cancel",
