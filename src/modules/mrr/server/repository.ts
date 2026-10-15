@@ -13,8 +13,9 @@ import {
   mrrValue,
   mrrVersion,
 } from "@/lib/db/schema";
-import { type ControlResult, checkVersion } from "../engine/controls";
 import { versionToContent } from "../engine/content";
+import { type ControlResult, checkVersion } from "../engine/controls";
+import type { EditMeta } from "../engine/edit";
 import {
   isActualMonth,
   isTempId,
@@ -27,7 +28,6 @@ import {
   type VersionMeta,
   type VersionStatus,
 } from "../engine/model";
-import type { EditMeta } from "../engine/edit";
 import { isFrequency, type MovementType, vatString } from "../engine/schema";
 
 /**
@@ -213,7 +213,6 @@ export async function loadVersion(db: Executor, versionId: string): Promise<Vers
     );
   return { version: head.meta, closingMonth: head.closingMonth, horizon: head.horizon, scenarios, lines, ps };
 }
-
 
 export async function listChanges(db: Executor, mrrId: string, limit = 300): Promise<ChangeEntry[]> {
   const rows = await db
@@ -454,8 +453,7 @@ export async function replaceDraftContent(
   return db.transaction(async (tx) => {
     const [draft] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
     if (!draft) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (draft.status !== "DRAFT")
-      throw new MrrError("Une version validée ou archivée est figée.", "LOCKED");
+    if (draft.status !== "DRAFT") throw new MrrError("Une version validée ou archivée est figée.", "LOCKED");
     if (
       input.expectedRevision !== undefined &&
       input.expectedRevision !== null &&
@@ -565,7 +563,9 @@ export async function renameVersion(
       versionNumber: version.number,
       actor: input.actor,
       kind: "version.rename",
-      summary: label ? `Version v${version.number} renommée « ${label} »` : `Libellé de v${version.number} retiré`,
+      summary: label
+        ? `Version v${version.number} renommée « ${label} »`
+        : `Libellé de v${version.number} retiré`,
       detail: { before: version.label, after: label },
     });
   });
@@ -1065,7 +1065,10 @@ export async function archiveVersion(db: Db, input: { versionId: string; actor: 
 /** Versions validées (non archivées), de la plus récente à la plus ancienne. */
 export async function validatedVersions(db: Executor) {
   const rows = await db
-    .select({ version: mrrVersion, closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})` })
+    .select({
+      version: mrrVersion,
+      closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`,
+    })
     .from(mrrVersion)
     .innerJoin(mrr, eq(mrr.id, mrrVersion.mrrId))
     .where(eq(mrrVersion.status, "VALIDATED"))
@@ -1076,7 +1079,10 @@ export async function validatedVersions(db: Executor) {
 /** Dernière version validée d'un MRR antérieur au mois donné (report de prévision). */
 export async function latestValidatedBefore(db: Executor, closingMonth: IsoMonth) {
   const [row] = await db
-    .select({ version: mrrVersion, closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})` })
+    .select({
+      version: mrrVersion,
+      closingMonth: sql<string>`coalesce(${mrrVersion.closingMonth}, ${mrr.closingMonth})`,
+    })
     .from(mrrVersion)
     .innerJoin(mrr, eq(mrr.id, mrrVersion.mrrId))
     .where(

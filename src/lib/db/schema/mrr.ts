@@ -65,9 +65,7 @@ export const mrrVersion = pgTable(
     validatedAt: timestamp({ withTimezone: true }),
     validatedBy: text(),
   },
-  (t) => [
-    uniqueIndex("mrr_version_number_idx").on(t.mrrId, t.number),
-  ],
+  (t) => [uniqueIndex("mrr_version_number_idx").on(t.mrrId, t.number)],
 );
 
 export const mrrScenario = pgTable(

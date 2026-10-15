@@ -69,7 +69,12 @@ export function cellValue(cell: ExcelJS.Cell | undefined): CellPrimitive {
 /** exceljs perd un résultat de formule égal à 0 dans `cell.value` : on le retrouve dans le modèle. */
 function withZeroResult(cell: ExcelJS.Cell): ExcelJS.CellValue {
   const value = cell.value;
-  if (value && typeof value === "object" && ("formula" in value || "sharedFormula" in value) && !("result" in value)) {
+  if (
+    value &&
+    typeof value === "object" &&
+    ("formula" in value || "sharedFormula" in value) &&
+    !("result" in value)
+  ) {
     const result = (cell as unknown as { model?: { result?: ExcelJS.CellFormulaValue["result"] } }).model
       ?.result;
     if (result !== undefined) return { ...value, result } as ExcelJS.CellValue;

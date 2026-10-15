@@ -74,7 +74,11 @@ export function scenarioSheetName(scenario: Scenario, taken: Set<string> = new S
   const table = aliasTable();
   const label = scenario.label.trim();
   let name = known ?? (scenarioFor(label, table) !== null ? label : label || `MRR - ${scenario.code}`);
-  name = name.replace(/[\\/*?:[\]]/g, " ").trim().slice(0, 31) || scenario.code;
+  name =
+    name
+      .replace(/[\\/*?:[\]]/g, " ")
+      .trim()
+      .slice(0, 31) || scenario.code;
   let candidate = name;
   let n = 2;
   while (taken.has(candidate.toLowerCase())) {
@@ -106,7 +110,9 @@ export function exportWarnings(data: VersionData): string[] {
   }
   for (const row of data.ps) {
     if (!row.projectCode || !row.product) {
-      warnings.push("Des lignes Professional Services n'ont pas de code projet ou de produit : renseignez-les.");
+      warnings.push(
+        "Des lignes Professional Services n'ont pas de code projet ou de produit : renseignez-les.",
+      );
       break;
     }
   }
@@ -146,12 +152,6 @@ export function summaryPeriods(data: VersionData): Period[] {
     }
   }
   return periods;
-}
-
-type Style = Partial<ExcelJS.Style>;
-
-function style(cell: ExcelJS.Cell, s: Style) {
-  Object.assign(cell, s);
 }
 
 const baseFont = (extra: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({
@@ -194,7 +194,13 @@ function matrixOf(computation: ScenarioComputation, lines: MrrLine[]): LineMatri
   });
 }
 
-type PsLine = { client: string; projectCode: string | null; projectName: string | null; product: string | null; months: Dec[] };
+type PsLine = {
+  client: string;
+  projectCode: string | null;
+  projectName: string | null;
+  product: string | null;
+  months: Dec[];
+};
 
 function psLines(ps: PsRow[], months: IsoMonth[]): PsLine[] {
   const index = new Map(months.map((m, i) => [m, i]));
@@ -308,14 +314,18 @@ function writeScenarioSheet(
     cell.font = baseFont({ color: { argb: color } });
     cell.border = BORDER;
   };
-  const identityCells = (row: number, index: number, line: {
-    client: string;
-    projectCode: string | null;
-    projectName: string | null | undefined;
-    product: string | null;
-    frequency?: string | null;
-    startDate?: string | null;
-  }) => {
+  const identityCells = (
+    row: number,
+    index: number,
+    line: {
+      client: string;
+      projectCode: string | null;
+      projectName: string | null | undefined;
+      product: string | null;
+      frequency?: string | null;
+      startDate?: string | null;
+    },
+  ) => {
     const b = sheet.getCell(row, 2);
     b.value = index;
     b.font = baseFont({ color: { argb: BLACK } });
@@ -355,7 +365,14 @@ function writeScenarioSheet(
 
   // Lignes de blocs
   section(3, "RECURRING REVENUE");
-  const totalRow: Record<Role, number> = { Opening: 5, Churn: 6, Downsell: 7, Upsell: 8, New: 9, Closing: 10 };
+  const totalRow: Record<Role, number> = {
+    Opening: 5,
+    Churn: 6,
+    Downsell: 7,
+    Upsell: 8,
+    New: 9,
+    Closing: 10,
+  };
   const header: Record<Role, number> = {} as Record<Role, number>;
   let cursor = 12;
   for (const role of ROLES) {
@@ -367,8 +384,7 @@ function writeScenarioSheet(
     `${colLetter(c)}${header[role] + 1}:${colLetter(c)}${header[role] + n}`;
 
   // Totaux de bloc (résultats calculés pour la lecture sans recalcul)
-  const blockTotals = (role: Role) =>
-    months.map((_, k) => sumDec(matrix.map((m) => m.cells[role][k])));
+  const blockTotals = (role: Role) => months.map((_, k) => sumDec(matrix.map((m) => m.cells[role][k])));
   const totals = Object.fromEntries(ROLES.map((role) => [role, blockTotals(role)])) as Record<Role, Dec[]>;
 
   for (const role of ROLES) {
@@ -394,7 +410,13 @@ function writeScenarioSheet(
     bar(header[role], ROLE_TITLES[role]);
     months.forEach((_, k) => {
       const c = col(k);
-      const cell = formulaCell(sheet, header[role], c, n ? `SUM(${range(role, c)})` : "0", num(totals[role][k]));
+      const cell = formulaCell(
+        sheet,
+        header[role],
+        c,
+        n ? `SUM(${range(role, c)})` : "0",
+        num(totals[role][k]),
+      );
       cell.numFmt = MONEY;
     });
     // Lignes
@@ -414,7 +436,10 @@ function writeScenarioSheet(
         const value = m.cells[role][k];
         if (role === "Opening") {
           if (k > 0) {
-            cell.value = { formula: `${colLetter(c - 1)}${detail("Closing", i)}`, result: num(value ?? ZERO) };
+            cell.value = {
+              formula: `${colLetter(c - 1)}${detail("Closing", i)}`,
+              result: num(value ?? ZERO),
+            };
           }
         } else if (role === "Closing") {
           if (k === 0) cell.value = num(value ?? ZERO);
@@ -433,7 +458,12 @@ function writeScenarioSheet(
   }
 
   // Colonnes FY des blocs
-  const writeFy = (row: number, role: Role | "ps", values: Dec[], formulaRows?: { first: number; last: number }) => {
+  const writeFy = (
+    row: number,
+    role: Role | "ps",
+    values: Dec[],
+    formulaRows?: { first: number; last: number },
+  ) => {
     periods.forEach((period, p) => {
       const from = monthIndex.get(period.from);
       const to = monthIndex.get(period.to);
@@ -466,7 +496,7 @@ function writeScenarioSheet(
         role,
         m.cells[role].map((v) => v ?? ZERO),
       );
-      periods.forEach((_, p) => moneyCell(sheet.getCell(row, fyCol(p))));
+      for (let p = 0; p < periods.length; p++) moneyCell(sheet.getCell(row, fyCol(p)));
     });
   }
 
@@ -505,7 +535,7 @@ function writeScenarioSheet(
       moneyCell(cell, "FF0000FF");
     });
     writeFy(row, "ps", line.months);
-    periods.forEach((_, p) => moneyCell(sheet.getCell(row, fyCol(p))));
+    for (let p = 0; p < periods.length; p++) moneyCell(sheet.getCell(row, fyCol(p)));
   });
 
   // REVENUE BY CUSTOMER
@@ -526,7 +556,9 @@ function writeScenarioSheet(
   const psPartFirst = psHeader + 1;
   const psPartLast = psHeader + names.length;
   const licAmount = (key: string) =>
-    months.map((_, k) => sumDec(matrix.filter((m) => customerKey(m.line.client) === key).map((m) => m.cells.Closing[k])));
+    months.map((_, k) =>
+      sumDec(matrix.filter((m) => customerKey(m.line.client) === key).map((m) => m.cells.Closing[k])),
+    );
   const psAmount = (key: string) =>
     months.map((_, k) => sumDec(ps.filter((l) => customerKey(l.client) === key).map((l) => l.months[k])));
   const lic = names.map(([key]) => licAmount(key));
@@ -534,7 +566,14 @@ function writeScenarioSheet(
   const sumColumn = (rows: Dec[][]) =>
     months.map((_, k) => rows.reduce<Dec>((acc, r) => acc.plus(r[k]), ZERO));
   const custAll = names.map((_, i) => months.map((__, k) => lic[i][k].plus(psc[i][k])));
-  const totalLine = (row: number, label: string, labelCol: number, first: number, last: number, values: Dec[]) => {
+  const totalLine = (
+    row: number,
+    label: string,
+    labelCol: number,
+    first: number,
+    last: number,
+    values: Dec[],
+  ) => {
     bar(row, label, labelCol);
     months.forEach((_, k) => {
       const c = col(k);
@@ -583,7 +622,7 @@ function writeScenarioSheet(
         moneyCell(cell);
       });
       writeFy(row, "ps", values);
-      periods.forEach((_, p) => moneyCell(sheet.getCell(row, fyCol(p))));
+      for (let p = 0; p < periods.length; p++) moneyCell(sheet.getCell(row, fyCol(p)));
     }
     months.forEach((_, k) => {
       const c = col(k);
@@ -597,13 +636,15 @@ function writeScenarioSheet(
       moneyCell(cell);
     });
     writeFy(rowAll, "ps", custAll[i]);
-    periods.forEach((_, p) => moneyCell(sheet.getCell(rowAll, fyCol(p))));
+    for (let p = 0; p < periods.length; p++) moneyCell(sheet.getCell(rowAll, fyCol(p)));
   });
 
   // REVENUE BY SUB-CATEGORY
   const subs = new Map<string, string>();
   for (const m of matrix) subs.set(m.line.product.trim().toLowerCase(), m.line.product);
-  for (const l of ps) if (l.product) subs.set(l.product.trim().toLowerCase(), subs.get(l.product.trim().toLowerCase()) ?? l.product);
+  for (const l of ps)
+    if (l.product)
+      subs.set(l.product.trim().toLowerCase(), subs.get(l.product.trim().toLowerCase()) ?? l.product);
   const subList = [...subs.entries()];
   const bySub = psPartLast + 3;
   section(bySub, "REVENUE BY SUB-CATEGORY");
@@ -612,7 +653,9 @@ function writeScenarioSheet(
   const subLast = subTotal + subList.length;
   const subValues = subList.map(([key]) =>
     months.map((_, k) =>
-      sumDec(matrix.filter((m) => m.line.product.trim().toLowerCase() === key).map((m) => m.cells.Closing[k])).plus(
+      sumDec(
+        matrix.filter((m) => m.line.product.trim().toLowerCase() === key).map((m) => m.cells.Closing[k]),
+      ).plus(
         sumDec(ps.filter((l) => (l.product ?? "").trim().toLowerCase() === key).map((l) => l.months[k])),
       ),
     ),
@@ -639,13 +682,15 @@ function writeScenarioSheet(
     sheet.getCell(row, 3).value = display;
     months.forEach((_, k) => {
       const c = col(k);
-      const licRange = n ? `SUMIF($F$${header.Closing + 1}:$F$${closingEnd},$C${row},${closingRange(c)})` : "0";
+      const licRange = n
+        ? `SUMIF($F$${header.Closing + 1}:$F$${closingEnd},$C${row},${closingRange(c)})`
+        : "0";
       const psPart = ps.length ? `+SUMIF($F$${psFirst}:$F$${psLast},$C${row},${psRange(c)})` : "";
       const cell = formulaCell(sheet, row, c, `${licRange}${psPart}`, num(subValues[i][k]));
       moneyCell(cell);
     });
     writeFy(row, "ps", subValues[i]);
-    periods.forEach((_, p) => moneyCell(sheet.getCell(row, fyCol(p))));
+    for (let p = 0; p < periods.length; p++) moneyCell(sheet.getCell(row, fyCol(p)));
   });
 
   // Largeurs (reprises du classeur de référence)
@@ -687,13 +732,43 @@ function writeSummary(book: Workbook, data: VersionData, sheetNames: Map<string,
     titleCell.value = title;
     titleCell.alignment = { horizontal: "left" };
     const k = (value: Dec) => Number(value.div(1000).toFixed(6));
-    const metrics: { row: number; label: string; col: 2 | 3; bold: boolean; pick: (m: typeof computation.monthly) => Dec }[] = [
+    const metrics: {
+      row: number;
+      label: string;
+      col: 2 | 3;
+      bold: boolean;
+      pick: (m: typeof computation.monthly) => Dec;
+    }[] = [
       { row: t + 2, label: "Net MRR", col: 2, bold: true, pick: (m) => m[m.length - 1].closing },
       { row: t + 3, label: "Carry-over", col: 3, bold: false, pick: (m) => m[0].opening },
-      { row: t + 4, label: "Churn", col: 3, bold: false, pick: (m) => m.reduce((a, b) => a.plus(b.churn), ZERO) },
-      { row: t + 5, label: "Downsell", col: 3, bold: false, pick: (m) => m.reduce((a, b) => a.plus(b.downsell), ZERO) },
-      { row: t + 6, label: "Upsell", col: 3, bold: false, pick: (m) => m.reduce((a, b) => a.plus(b.upsell), ZERO) },
-      { row: t + 7, label: "New", col: 3, bold: false, pick: (m) => m.reduce((a, b) => a.plus(b.newMrr), ZERO) },
+      {
+        row: t + 4,
+        label: "Churn",
+        col: 3,
+        bold: false,
+        pick: (m) => m.reduce((a, b) => a.plus(b.churn), ZERO),
+      },
+      {
+        row: t + 5,
+        label: "Downsell",
+        col: 3,
+        bold: false,
+        pick: (m) => m.reduce((a, b) => a.plus(b.downsell), ZERO),
+      },
+      {
+        row: t + 6,
+        label: "Upsell",
+        col: 3,
+        bold: false,
+        pick: (m) => m.reduce((a, b) => a.plus(b.upsell), ZERO),
+      },
+      {
+        row: t + 7,
+        label: "New",
+        col: 3,
+        bold: false,
+        pick: (m) => m.reduce((a, b) => a.plus(b.newMrr), ZERO),
+      },
       {
         row: t + 9,
         label: "Revenue",
@@ -701,7 +776,13 @@ function writeSummary(book: Workbook, data: VersionData, sheetNames: Map<string,
         bold: true,
         pick: (m) => m.reduce((a, b) => a.plus(b.closing).plus(psByMonth.get(b.month) ?? ZERO), ZERO),
       },
-      { row: t + 10, label: "Licensing", col: 3, bold: false, pick: (m) => m.reduce((a, b) => a.plus(b.closing), ZERO) },
+      {
+        row: t + 10,
+        label: "Licensing",
+        col: 3,
+        bold: false,
+        pick: (m) => m.reduce((a, b) => a.plus(b.closing), ZERO),
+      },
       {
         row: t + 11,
         label: "Professional services",
@@ -755,7 +836,8 @@ function writeSummary(book: Workbook, data: VersionData, sheetNames: Map<string,
 function scenarioTitle(scenario: Scenario, sheetName: string): string {
   const code = scenarioFor(sheetName);
   if (code === "BC" && normalizeScenarioLabel(sheetName) === "board forecast") return "BOARD CASE: Forecast";
-  if (code === "MC" && normalizeScenarioLabel(sheetName) === "sales funnel") return "SALES CASE: Sales funnel";
+  if (code === "MC" && normalizeScenarioLabel(sheetName) === "sales funnel")
+    return "SALES CASE: Sales funnel";
   return sheetName || scenario.label;
 }
 

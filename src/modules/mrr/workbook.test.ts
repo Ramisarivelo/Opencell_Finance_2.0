@@ -209,7 +209,10 @@ describe("export au format MRR final", () => {
     expect(exportWarnings(data).join(" ")).toContain("Hypothèse optimiste");
     // Le module, lui, relit ce scénario libre avec un code dérivé du nom de la feuille.
     const imported = await parseMrrWorkbook(await buffer(data), "libre.xlsx", { closing: "2026-09" });
-    expect(imported.content.scenarios.map((s) => s.label)).toEqual(["Board - Forecast", "Hypothèse optimiste"]);
+    expect(imported.content.scenarios.map((s) => s.label)).toEqual([
+      "Board - Forecast",
+      "Hypothèse optimiste",
+    ]);
     expect(imported.content.scenarios[1].code).toBe("HYPOTHESE-OP");
     expect(imported.content.lines.filter((l) => l.scenarioKey === "HYPOTHESE-OP")).toHaveLength(3);
   });

@@ -4,7 +4,12 @@ import { readWorkbook } from "@/lib/excel/workbook";
 import { gridFromWorkbook } from "@/modules/billing/engine/reader/grid";
 import { readMrrWorkbook, sha256Hex } from "@/modules/billing/engine/reader/read-mrr";
 import { isScenarioSheet } from "@/modules/billing/engine/reader/read-v6";
-import { aliasTable, SCENARIO_ALIASES, type ScenarioAlias, scenarioFor } from "@/modules/billing/engine/scenarios";
+import {
+  aliasTable,
+  SCENARIO_ALIASES,
+  type ScenarioAlias,
+  scenarioFor,
+} from "@/modules/billing/engine/scenarios";
 import type { ContentLine, ContentPs, ContentScenario, MrrContent } from "./engine/model";
 import { normalizeFrequency, vatString } from "./engine/schema";
 
@@ -118,7 +123,9 @@ export async function parseMrrWorkbook(
     if (row.sourceBlock === "Professional Services") {
       const amount = new D(row.amount);
       if (amount.eq(0)) continue;
-      const key = [scenarioKey, idKey(row.endCustomer, row.projectCode, row.revenueSubcategory), month].join("|");
+      const key = [scenarioKey, idKey(row.endCustomer, row.projectCode, row.revenueSubcategory), month].join(
+        "|",
+      );
       const existing = ps.get(key);
       if (existing) {
         existing.amount = new D(existing.amount).plus(amount).toFixed(2);

@@ -221,6 +221,7 @@ describe("contrôles et consolidation d'une version", () => {
       mrrId: "m",
       number: 1,
       status: "DRAFT",
+      label: null,
       revision: 1,
       parentVersionId: null,
       origin: "manual",

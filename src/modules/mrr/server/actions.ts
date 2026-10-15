@@ -204,7 +204,9 @@ export async function createMrrVersion(input: CreateInput) {
     horizon.end < closingMonth ||
     Number(horizon.end.slice(0, 4)) - Number(horizon.start.slice(0, 4)) > 10
   ) {
-    throw new Error("L'horizon doit inclure la clôture (après le mois d'ouverture) et ne pas dépasser dix ans.");
+    throw new Error(
+      "L'horizon doit inclure la clôture (après le mois d'ouverture) et ne pas dépasser dix ans.",
+    );
   }
   let content: MrrContent;
   let origin: string;

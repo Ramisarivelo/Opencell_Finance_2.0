@@ -1,7 +1,7 @@
+import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, ZERO } from "@/lib/core/money";
-import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
-import { type AlignReport, alignActuals, deriveActuals, defaultHorizon, reframeContent } from "./actuals";
+import { type AlignReport, alignActuals, defaultHorizon, deriveActuals, reframeContent } from "./actuals";
 import { versionToContent } from "./content";
 import { identityKey } from "./edit";
 import type { Horizon, MrrContent, VersionData } from "./model";
@@ -54,7 +54,8 @@ export function planClosingChange(
   newClosing: IsoMonth,
   facts: FactRevenueLine[] | null,
 ): ClosingChangePlan {
-  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(newClosing)) throw new ClosingChangeError("Mois de clôture invalide.");
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(newClosing))
+    throw new ClosingChangeError("Mois de clôture invalide.");
   const from = data.closingMonth;
   if (newClosing <= data.horizon.start) {
     throw new ClosingChangeError(
@@ -104,7 +105,7 @@ export function planClosingChange(
     for (const month of range) {
       const was = new D(before.values[month] ?? "0");
       const now = new D(line.values[month] ?? "0");
-      if (was.eq(now) || was.eq(ZERO) && now.eq(ZERO)) continue;
+      if (was.eq(now) || (was.eq(ZERO) && now.eq(ZERO))) continue;
       plan.overwrittenCount++;
       if (plan.overwritten.length < 200) {
         plan.overwritten.push({
