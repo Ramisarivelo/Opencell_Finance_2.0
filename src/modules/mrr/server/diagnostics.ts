@@ -1,5 +1,5 @@
 import type { FactRevenueLine, FactRevenueStats } from "@/lib/contracts/fact-revenue";
-import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
+import { addMonths, type IsoMonth, monthRange, todayParis } from "@/lib/core/dates";
 import { D, type Dec, toDecimal, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import type { Db } from "@/lib/db";
@@ -7,11 +7,12 @@ import type { DiscoveryRow } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactForecast } from "@/lib/integrations/powerbi/fact-forecast";
 import type { FactForecastLine } from "@/lib/integrations/powerbi/fact-forecast-parse";
 import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
-import { defaultHorizon, deriveActuals } from "../engine/actuals";
+import { classifyInvoice, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { buildCodeSeries, type DaxClass } from "../engine/codes";
 import { contentFromFacts, deriveForecast, type ForecastReport } from "../engine/forecast-facts";
 import { DEFAULT_SCENARIOS } from "../engine/model";
 import { toMrrLines } from "../engine/reconcile";
+import { psYearTotals, psYearWarnings } from "../engine/sanity";
 import { getForecastSources } from "./settings";
 
 /**
@@ -25,10 +26,13 @@ export type MonthlyCell = {
   transType: string;
   scenario: string;
   code: string;
+  category: string;
   subCategory: string;
   month: string;
   rows: number;
   mrr: string;
+  /** Σ de la colonne Revenue MTD (source des Professional Services). */
+  revenueMtd: string;
 };
 
 const dash = (value: string | null | undefined) => (value?.trim() ? value.trim() : "—");
@@ -39,9 +43,11 @@ type Row = {
   transType: string | null;
   scenario: string | null;
   code: string | null;
+  category: string | null;
   subCategory: string | null;
   month: string | null;
   mrr: string | null;
+  revenueMtd: string | null;
 };
 
 function asRows(real: FactRevenueLine[], forecast: FactForecastLine[]): Row[] {
@@ -53,9 +59,11 @@ function asRows(real: FactRevenueLine[], forecast: FactForecastLine[]): Row[] {
       transType: l.transType ?? null,
       scenario: l.scenario,
       code: l.longCode ?? l.shortCode,
+      category: l.revenueCategory,
       subCategory: l.revenueSubCategory,
       month: l.periodMonth ?? null,
       mrr: l.mrr ?? null,
+      revenueMtd: l.revenueMtd ?? null,
     });
   }
   for (const l of forecast) {
@@ -65,9 +73,11 @@ function asRows(real: FactRevenueLine[], forecast: FactForecastLine[]): Row[] {
       transType: l.transType,
       scenario: l.scenario,
       code: l.longCode ?? l.shortCode,
+      category: l.revenueCategory,
       subCategory: l.revenueSubCategory,
       month: l.periodMonth,
       mrr: l.mrr,
+      revenueMtd: l.revenueMtd ?? null,
     });
   }
   return out;
@@ -75,9 +85,18 @@ function asRows(real: FactRevenueLine[], forecast: FactForecastLine[]): Row[] {
 
 /** Long code × Period × Scenario × sous-catégorie → Σ MRR (export CSV d'appui). */
 export function buildMonthlyCells(real: FactRevenueLine[], forecast: FactForecastLine[]): MonthlyCell[] {
-  const cells = new Map<string, MonthlyCell & { sum: Dec }>();
+  const cells = new Map<string, MonthlyCell & { sum: Dec; sumPs: Dec }>();
   for (const r of asRows(real, forecast)) {
-    const key = [r.origin, r.source, r.transType, r.scenario, r.code, r.subCategory, r.month].join("\u0000");
+    const key = [
+      r.origin,
+      r.source,
+      r.transType,
+      r.scenario,
+      r.code,
+      r.category,
+      r.subCategory,
+      r.month,
+    ].join("\u0000");
     let cell = cells.get(key);
     if (!cell) {
       cell = {
@@ -86,19 +105,23 @@ export function buildMonthlyCells(real: FactRevenueLine[], forecast: FactForecas
         transType: dash(r.transType),
         scenario: dash(r.scenario),
         code: dash(r.code),
+        category: dash(r.category),
         subCategory: dash(r.subCategory),
         month: r.month ?? "—",
         rows: 0,
         mrr: "0.00",
+        revenueMtd: "0.00",
         sum: ZERO,
+        sumPs: ZERO,
       };
       cells.set(key, cell);
     }
     cell.rows++;
     cell.sum = cell.sum.plus(toDecimal(r.mrr) ?? ZERO);
+    cell.sumPs = cell.sumPs.plus(toDecimal(r.revenueMtd) ?? ZERO);
   }
   return [...cells.values()]
-    .map(({ sum, ...cell }) => ({ ...cell, mrr: sum.toFixed(2) }))
+    .map(({ sum, sumPs, ...cell }) => ({ ...cell, mrr: sum.toFixed(2), revenueMtd: sumPs.toFixed(2) }))
     .sort((a, b) =>
       `${a.code}|${a.month}|${a.origin}|${a.scenario}`.localeCompare(
         `${b.code}|${b.month}|${b.origin}|${b.scenario}`,
@@ -121,13 +144,27 @@ export function monthlyCsv(cells: MonthlyCell[]): string {
     "TransType",
     "Scenario",
     "Long code",
+    "Categorie",
     "Sous-categorie",
     "Period",
     "Lignes",
     "MRR",
+    "Revenue MTD",
   ];
   const lines = cells.map((c) =>
-    [c.origin, c.source, c.transType, c.scenario, c.code, c.subCategory, c.month, c.rows, c.mrr]
+    [
+      c.origin,
+      c.source,
+      c.transType,
+      c.scenario,
+      c.code,
+      c.category,
+      c.subCategory,
+      c.month,
+      c.rows,
+      c.mrr,
+      c.revenueMtd,
+    ]
       .map(csvCell)
       .join(";"),
   );
@@ -369,6 +406,87 @@ export function lookupCodes(
   return { matches, lookups, forecastReport: derivation?.report ?? null };
 }
 
+export type PsDiagnostics = {
+  closing: IsoMonth;
+  years: string[];
+  /** PS tels que l'application les calcule (Revenue MTD, toutes sources), par scénario et par année. */
+  scenarios: { key: string; label: string; totals: string[] }[];
+  rawYears: string[];
+  /** Σ brute de Revenue MTD par origine × Source × Revenue category × année (comparable à la requête DAX). */
+  byCategory: {
+    origin: "Réel" | "Prévision";
+    source: string;
+    category: string;
+    ps: boolean;
+    totals: string[];
+  }[];
+  warnings: string[];
+  /** Aucune valeur Revenue MTD : instantanés à actualiser. */
+  missing: boolean;
+};
+
+/**
+ * Totaux de Professional Services par année et par scénario, calculés comme à la création du MRR
+ * (réel ≤ clôture, réel déjà présent + prévision au-delà), et Σ brute de Revenue MTD par catégorie pour
+ * les comparer avec Power BI.
+ */
+export function psDiagnostics(
+  real: FactRevenueLine[],
+  forecast: FactForecastLine[],
+  closingMonth: IsoMonth,
+  sources: string[] | null,
+): PsDiagnostics {
+  const horizon = defaultHorizon(closingMonth);
+  const missing = ![...real, ...forecast].some((l) => l.revenueMtd !== null && l.revenueMtd !== undefined);
+  const years = [...new Set(monthRange(horizon.start, horizon.end).map((m) => m.slice(0, 4)))];
+  let scenarios: PsDiagnostics["scenarios"] = [];
+  let warnings: string[] = [];
+  if (!missing) {
+    const actuals = deriveActuals(real, { closingMonth, fromMonth: horizon.start });
+    const realFuture = deriveActuals(real, {
+      closingMonth: horizon.end,
+      fromMonth: addMonths(closingMonth, 1),
+    });
+    const derivation = forecast.length ? deriveForecast(forecast, { closingMonth, horizon, sources }) : null;
+    const { content } = contentFromFacts(actuals, derivation, DEFAULT_SCENARIOS, horizon, realFuture);
+    const totals = psYearTotals(content);
+    scenarios = content.scenarios.map((s) => ({
+      key: s.key,
+      label: s.label,
+      totals: years.map((y) => (totals.get(s.key)?.get(y) ?? ZERO).toFixed(2)),
+    }));
+    warnings = psYearWarnings(content).map((w) => w.message);
+  }
+  const rawYears = [
+    ...new Set([...real, ...forecast].map((l) => l.periodMonth?.slice(0, 4)).filter((y): y is string => !!y)),
+  ].sort();
+  const groups = new Map<string, PsDiagnostics["byCategory"][number] & { sums: Dec[] }>();
+  for (const r of asRows(real, forecast)) {
+    const revenue = toDecimal(r.revenueMtd);
+    const year = r.month?.slice(0, 4);
+    if (!revenue || !year) continue;
+    const index = rawYears.indexOf(year);
+    if (index < 0) continue;
+    const key = `${r.origin}\u0000${dash(r.source)}\u0000${dash(r.category)}`;
+    const group = groups.get(key) ?? {
+      origin: r.origin,
+      source: dash(r.source),
+      category: dash(r.category),
+      ps: classifyInvoice({ revenueCategory: r.category, revenueSubCategory: r.subCategory }) === "ps",
+      totals: [],
+      sums: rawYears.map(() => ZERO),
+    };
+    group.sums[index] = group.sums[index].plus(revenue);
+    groups.set(key, group);
+  }
+  const byCategory = [...groups.values()]
+    .map(({ sums, ...g }) => ({ ...g, totals: sums.map((s) => s.toFixed(2)) }))
+    .sort((a, b) =>
+      `${a.origin}${a.category}${a.source}`.localeCompare(`${b.origin}${b.category}${b.source}`, "fr"),
+    );
+  return { closing: closingMonth, years, scenarios, rawYears, byCategory, warnings, missing };
+}
+
 export type FactDiagnostics = {
   real: {
     snapshot: {
@@ -399,13 +517,17 @@ export type FactDiagnostics = {
     selectedSources: string[] | null;
   };
   table: OriginRow[];
+  ps: PsDiagnostics;
   quality: Quality;
   real_: FactRevenueLine[];
   forecast_: FactForecastLine[];
 };
 
 /** Charge les deux instantanés et prépare le panneau « Contrôle Fact_Revenue ». */
-export async function loadDiagnostics(db: Db): Promise<FactDiagnostics> {
+export async function loadDiagnostics(
+  db: Db,
+  closingMonth: IsoMonth = addMonths(todayParis().slice(0, 7), -1),
+): Promise<FactDiagnostics> {
   const [realData, forecastData, selectedSources] = await Promise.all([
     loadFactRevenueRows(db),
     loadFactForecast(db),
@@ -460,6 +582,7 @@ export async function loadDiagnostics(db: Db): Promise<FactDiagnostics> {
       selectedSources,
     },
     table: originTable(realData.lines, forecastData.lines, stats),
+    ps: psDiagnostics(realData.lines, forecastData.lines, closingMonth, selectedSources),
     quality: computeQuality(realData.lines, forecastData.lines, stats),
     real_: realData.lines,
     forecast_: forecastData.lines,

@@ -3,14 +3,7 @@ import { addMonths, monthRange } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import type { FactForecastLine } from "@/lib/integrations/powerbi/fact-forecast-parse";
-import {
-  type Actuals,
-  allocateInvoice,
-  classifyInvoice,
-  contentFromActuals,
-  frequencyFromCoverage,
-  identityKeyOf,
-} from "./actuals";
+import { type Actuals, classifyInvoice, contentFromActuals, identityKeyOf } from "./actuals";
 import type { ContentLine, ContentPs, ContentScenario, Horizon, MrrContent } from "./model";
 import { resolveScenarioLabels } from "./scenario-codes";
 import { type Frequency, q } from "./schema";
@@ -27,8 +20,9 @@ import { type Frequency, q } from "./schema";
  *    exclusivement du réel (Pennylane / Legacy).
  * 3. Toutes les sources non réelles sont additionnées ; si plusieurs Source / TransType alimentent la même
  *    cellule (scénario × code × mois), le recouvrement est signalé (risque de double compte).
- * 4. Professional Services (hors MRR) : montant HT de la ligne, étalé sur sa période de service si elle
- *    existe, sinon au mois de `Period`.
+ * 4. Professional Services : colonne `Revenue MTD` sommée par (scénario × client × code projet × sous-catégorie
+ *    × `Period`) pour les lignes classées PS (catégorie « Services »). Jamais `Base Amount Ex VAT`, répété
+ *    sur chaque `Period` d'un contrat.
  * 5. `Scenario` → scénario du module par la table d'alias (« Base case » → BC…) ; une valeur inconnue
  *    devient un scénario libre (code dérivé, libellé d'origine conservé).
  */
@@ -62,10 +56,8 @@ export type ForecastReport = {
   rows: number;
   /** Lignes dont le MRR (colonne MRR) est repris. */
   usedMrrColumn: number;
-  /** Lignes PS étalées sur leur période de service. */
-  usedServicePeriod: number;
-  /** Lignes PS prises au mois de Period. */
-  usedPeriodMonth: number;
+  /** Lignes PS dont le Revenue MTD est repris au mois de Period. */
+  usedRevenueMtd: number;
   ignoredOther: number;
   ignoredWithoutCode: number;
   /** Lignes sans montant exploitable (MRR vide ou nul, hors PS). */
@@ -113,8 +105,7 @@ export function deriveForecast(
   const report: ForecastReport = {
     rows: lines.length,
     usedMrrColumn: 0,
-    usedServicePeriod: 0,
-    usedPeriodMonth: 0,
+    usedRevenueMtd: 0,
     ignoredOther: 0,
     ignoredWithoutCode: 0,
     ignoredWithoutAmount: 0,
@@ -150,7 +141,10 @@ export function deriveForecast(
     });
     const mrr = line.mrr === null ? null : new D(line.mrr);
     const hasMrr = mrr !== null && !mrr.eq(0);
-    if (!hasMrr && kind !== "ps") {
+    // PS : colonne Revenue MTD (revenu mensuel de la Period), jamais Base Amount Ex VAT.
+    const revenue = line.revenueMtd === null || line.revenueMtd === undefined ? null : new D(line.revenueMtd);
+    const hasPs = kind === "ps" && revenue !== null && !revenue.eq(0);
+    if (!hasMrr && !hasPs) {
       if (kind === "other") report.ignoredOther++;
       else report.ignoredWithoutAmount++;
       continue;
@@ -160,46 +154,15 @@ export function deriveForecast(
       report.ignoredWithoutCode++;
       continue;
     }
-    let allocations: { month: IsoMonth; amount: Dec }[] = [];
-    let coverage: Dec | null = null;
-    const target: "lic" | "ps" = hasMrr ? "lic" : "ps";
-    if (hasMrr && mrr) {
-      if (!line.periodMonth) {
-        report.ignoredWithoutPeriod++;
-        continue;
-      }
-      if (!inRange(line.periodMonth)) {
-        report.outOfRange++;
-        continue;
-      }
-      allocations = [{ month: line.periodMonth, amount: mrr }];
-      report.usedMrrColumn++;
-    } else {
-      // PS : montant HT, hors MRR.
-      const base = line.baseAmountExVat === null ? null : new D(line.baseAmountExVat);
-      if (!base || base.eq(0)) {
-        report.ignoredWithoutAmount++;
-        continue;
-      }
-      if (line.periodStartDate && line.periodEndDate && line.periodEndDate >= line.periodStartDate) {
-        const spread = allocateInvoice({
-          baseAmountExVat: base.toFixed(2),
-          periodStartDate: line.periodStartDate,
-          periodEndDate: line.periodEndDate,
-          accrualDate: null,
-          invoiceDate: null,
-        });
-        allocations = spread.allocations;
-        coverage = spread.coveredMonths;
-        report.usedServicePeriod++;
-      } else if (line.periodMonth) {
-        allocations = [{ month: line.periodMonth, amount: base }];
-        report.usedPeriodMonth++;
-      } else {
-        report.ignoredWithoutAmount++;
-        continue;
-      }
+    if (!line.periodMonth) {
+      report.ignoredWithoutPeriod++;
+      continue;
     }
+    if (!inRange(line.periodMonth)) {
+      report.outOfRange++;
+      continue;
+    }
+    const month = line.periodMonth;
     const code = labels.get(line.scenario) as { code: string; label: string };
     let scenario = byScenario.get(code.code);
     if (!scenario) {
@@ -213,38 +176,37 @@ export function deriveForecast(
       (kind === "ps" ? "Professional Services" : "Licensing");
     const client = line.endCustomer?.trim() || line.billableCustomer?.trim() || "Client inconnu";
     const key = identityKeyOf(projectCode, product, client);
-    const map = target === "ps" ? scenario.ps : scenario.lic;
-    let builder = map.get(key);
-    if (!builder) {
-      builder = {
-        key,
-        client,
-        projectCode,
-        projectName: line.project?.trim() || null,
-        product,
-        frequency: frequencyFromCoverage(coverage) ?? "Monthly",
-        vatPercent: null,
-        values: new Map(),
-      };
-      map.set(key, builder);
-    }
-    const origin = `${line.source ?? "—"} / ${line.transType ?? "—"}`;
-    for (const { month, amount } of allocations) {
-      if (!inRange(month)) continue;
-      builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(amount));
-      if (target === "lic") {
-        const cellKey = `${code.code}\u0000${norm(projectCode)}\u0000${month}`;
-        const cell = cells.get(cellKey) ?? {
-          scenario: code.code,
-          code: projectCode,
-          month,
-          origins: new Map<string, Dec>(),
+    const builderOf = (map: Map<string, Builder>) => {
+      let builder = map.get(key);
+      if (!builder) {
+        builder = {
+          key,
+          client,
+          projectCode,
+          projectName: line.project?.trim() || null,
+          product,
+          frequency: "Monthly",
+          vatPercent: null,
+          values: new Map(),
         };
-        cell.origins.set(origin, (cell.origins.get(origin) ?? ZERO).plus(amount));
-        cells.set(cellKey, cell);
+        map.set(key, builder);
       }
-    }
-    if (target === "lic") {
+      return builder;
+    };
+    const origin = `${line.source ?? "—"} / ${line.transType ?? "—"}`;
+    if (hasMrr && mrr) {
+      const builder = builderOf(scenario.lic);
+      builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(mrr));
+      const cellKey = `${code.code}\u0000${norm(projectCode)}\u0000${month}`;
+      const cell = cells.get(cellKey) ?? {
+        scenario: code.code,
+        code: projectCode,
+        month,
+        origins: new Map<string, Dec>(),
+      };
+      cell.origins.set(origin, (cell.origins.get(origin) ?? ZERO).plus(mrr));
+      cells.set(cellKey, cell);
+      report.usedMrrColumn++;
       const entry = origins.get(origin) ?? {
         source: line.source ?? "—",
         transType: line.transType ?? "—",
@@ -252,8 +214,13 @@ export function deriveForecast(
         mrr: ZERO,
       };
       entry.lines++;
-      entry.mrr = entry.mrr.plus(allocations.reduce((acc, a) => acc.plus(a.amount), ZERO));
+      entry.mrr = entry.mrr.plus(mrr);
       origins.set(origin, entry);
+    }
+    if (hasPs && revenue) {
+      const builder = builderOf(scenario.ps);
+      builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(revenue));
+      report.usedRevenueMtd++;
     }
   }
   for (const cell of cells.values()) {
@@ -314,12 +281,15 @@ export function deriveForecast(
 }
 
 /** Additionne par identité et par mois les valeurs d'un MRR réel futur à celles de la prévision. */
-function mergeIdentities(forecast: ForecastIdentity[], realFuture: Actuals | null): ForecastIdentity[] {
-  if (!realFuture || realFuture.licensing.length === 0) return forecast;
+function mergeIdentities(
+  forecast: ForecastIdentity[],
+  realFutureIdentities: Actuals["licensing"] | null,
+): ForecastIdentity[] {
+  if (!realFutureIdentities || realFutureIdentities.length === 0) return forecast;
   const merged = new Map<string, ForecastIdentity>();
   for (const identity of forecast)
     merged.set(identity.key, { ...identity, values: new Map(identity.values) });
-  for (const real of realFuture.licensing) {
+  for (const real of realFutureIdentities) {
     const target = merged.get(real.key);
     if (target) {
       for (const [month, amount] of real.values) {
@@ -362,7 +332,28 @@ export function contentFromFacts(
   realFuture: Actuals | null = null,
 ): { content: MrrContent; usedForecast: boolean } {
   if (!forecast || forecast.scenarios.length === 0) {
-    return { content: contentFromActuals(actuals, defaults, horizon), usedForecast: false };
+    const content = contentFromActuals(actuals, defaults, horizon);
+    // PS déjà réels pour des mois après la clôture (Revenue MTD), dans chaque scénario par défaut.
+    for (const scenario of defaults) {
+      for (const identity of realFuture?.ps ?? []) {
+        for (const [month, amount] of identity.values) {
+          content.ps.push({
+            scenarioKey: scenario.key,
+            client: identity.client,
+            projectCode: identity.projectCode,
+            projectName: identity.projectName,
+            product: identity.product,
+            month,
+            amount: amount.toFixed(2),
+            vatPercent: identity.vatPercent,
+            source: "fact_revenue",
+            sourceSheet: "Fact_Revenue",
+            sourceCell: null,
+          });
+        }
+      }
+    }
+    return { content, usedForecast: false };
   }
   const closing = actuals.closingMonth;
   const scenarios = forecast.scenarios.map((s) => s.scenario);
@@ -373,7 +364,12 @@ export function contentFromFacts(
   for (const scenarioEntry of forecast.scenarios) {
     // MRR d'un mois futur = MRR RÉEL déjà présent pour ce mois (factures Pennylane / Legacy, accruals)
     // + lignes de prévision générées, comme la somme de la colonne MRR de Fact_Revenue dans Power BI.
-    const entry = { ...scenarioEntry, licensing: mergeIdentities(scenarioEntry.licensing, realFuture) };
+    const entry = {
+      ...scenarioEntry,
+      licensing: mergeIdentities(scenarioEntry.licensing, realFuture?.licensing ?? null),
+      // Même règle « toutes sources » pour les PS : Revenue MTD réel déjà présent + prévision.
+      ps: mergeIdentities(scenarioEntry.ps, realFuture?.ps ?? null),
+    };
     const key = entry.scenario.key;
     const own = base.lines.filter((l) => l.scenarioKey === key);
     const byKey = new Map(own.map((l) => [identityKeyOf(l.projectCode, l.product, l.client), l] as const));
@@ -428,7 +424,7 @@ export function contentFromFacts(
       }
       lines.push({ ...line, values });
     }
-    // PS prévisionnels du modèle : ils remplacent les PS des mois futurs (aucun PS futur côté réel).
+    // PS des mois futurs : Revenue MTD réel déjà présent + prévision (les PS ≤ clôture viennent du réel).
     for (const identity of entry.ps) {
       for (const [month, amount] of identity.values) {
         ps.push({

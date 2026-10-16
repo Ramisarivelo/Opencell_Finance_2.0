@@ -29,7 +29,7 @@ export default async function DataSourcesPage({
     ? (params.closing as string)
     : addMonths(todayParis().slice(0, 7), -1);
   const db = await getDb();
-  const diagnostics = await loadDiagnostics(db);
+  const diagnostics = await loadDiagnostics(db, closing);
   const lookup = query
     ? lookupCodes(
         diagnostics.real_,

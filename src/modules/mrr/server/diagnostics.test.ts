@@ -133,9 +133,13 @@ describe("contrôle Fact_Revenue", () => {
     ]);
     const csv = monthlyCsv(cells);
     expect(
-      csv.startsWith("﻿Origine;Source;TransType;Scenario;Long code;Sous-categorie;Period;Lignes;MRR"),
+      csv.startsWith(
+        "﻿Origine;Source;TransType;Scenario;Long code;Categorie;Sous-categorie;Period;Lignes;MRR;Revenue MTD",
+      ),
     ).toBe(true);
-    expect(csv).toContain("Réel;Pennylane;Invoice;Base case;OVH-FR-X;Hosting;2026-06;1;28500.00");
+    expect(csv).toContain(
+      "Réel;Pennylane;Invoice;Base case;OVH-FR-X;Licensing;Hosting;2026-06;1;28500.00;0.00",
+    );
   });
 
   it("détecte les doublons (facture, ligne, Period) qui restent après extraction", async () => {

@@ -8,17 +8,25 @@ import { allocateInvoice, classifyInvoice } from "./actuals";
  * de service ; les lignes PS / autres portent un MRR nul. Ne sert JAMAIS au calcul de l'application.
  */
 export function periodRows(invoice: FactRevenueLine): FactRevenueLine[] {
-  if (classifyInvoice(invoice) !== "licensing") {
+  const kind = classifyInvoice(invoice);
+  if (kind === "other") {
     const month = invoice.periodStartDate?.slice(0, 7) ?? invoice.invoiceDate?.slice(0, 7) ?? null;
-    return [{ ...invoice, period: month, periodMonth: month, mrr: "0.00" }];
+    // Catégories hors MRR / PS (ex. Facilities recharge) : elles portent un Revenue MTD, jamais repris.
+    return [
+      { ...invoice, period: month, periodMonth: month, mrr: "0.00", revenueMtd: invoice.baseAmountExVat },
+    ];
   }
   const { allocations } = allocateInvoice(invoice);
-  if (allocations.length === 0) return [{ ...invoice, period: null, periodMonth: null, mrr: "0.00" }];
+  if (allocations.length === 0) {
+    return [{ ...invoice, period: null, periodMonth: null, mrr: "0.00", revenueMtd: "0.00" }];
+  }
+  // Licensing : MRR = Revenue MTD = part mensuelle. PS : Revenue MTD mensuel, MRR nul.
   return allocations.map(({ month, amount }) => ({
     ...invoice,
     period: `${month}-01`,
     periodMonth: month,
-    mrr: amount.toFixed(2),
+    mrr: kind === "licensing" ? amount.toFixed(2) : "0.00",
+    revenueMtd: amount.toFixed(2),
   }));
 }
 

@@ -49,6 +49,7 @@ const COLUMNS = {
   Period: "period",
   TransType: "transType",
   MRR: "mrr",
+  "Revenue MTD": "revenueMtd",
 } as const satisfies Record<string, keyof FactRevenueLine>;
 
 /** Colonnes sans lesquelles l'extraction n'a pas de sens. */
@@ -150,6 +151,7 @@ export type RealExtraction = {
   datasetId: string;
   lines: FactRevenueLine[];
   hasMrrColumn: boolean;
+  hasRevenueMtdColumn: boolean;
   warnings: string[];
   stats: FactRevenueStats;
 };
@@ -182,7 +184,7 @@ function toLine(row: DaxRow): FactRevenueLine & { periodError?: string; mrrError
   const line = {} as Record<keyof FactRevenueLine, string | null>;
   for (const [column, field] of Object.entries(COLUMNS)) {
     const raw = row[column];
-    if (field === "period" || field === "mrr") continue;
+    if (field === "period" || field === "mrr" || field === "revenueMtd") continue;
     if (DATE_FIELDS.has(field)) {
       line[field] = toIsoDate(raw);
     } else if (MONEY_FIELDS.has(field)) {
@@ -201,6 +203,8 @@ function toLine(row: DaxRow): FactRevenueLine & { periodError?: string; mrrError
   line.periodMonth = period.month;
   const mrr = parseLooseNumber(row.MRR);
   line.mrr = mrr === null ? null : mrr.toFixed(2);
+  const revenueMtd = parseLooseNumber(row["Revenue MTD"]);
+  line.revenueMtd = revenueMtd === null ? null : revenueMtd.toFixed(2);
   const mrrError = row.MRR !== null && row.MRR !== undefined && String(row.MRR).trim() !== "" && mrr === null;
   // Une ligne sans identifiant de facture (ex. Legacy) reste exploitable : le MRR ne dépend pas de l'ID.
   line.invoiceId ??= "";
@@ -223,6 +227,7 @@ export function realRowKey(line: FactRevenueLine): string {
     line.revenueSubCategory ?? "",
     line.endCustomer ?? "",
     line.mrr ?? "",
+    line.revenueMtd ?? "",
     line.baseAmountExVat ?? "",
   ].join("\u0000");
 }
@@ -262,6 +267,7 @@ export async function extractRealFactRevenue(
       datasetId,
       lines: [],
       hasMrrColumn: false,
+      hasRevenueMtdColumn: false,
       warnings: ["Fact_Revenue est vide."],
       stats: { rawCells: [], emptyMrr: 0, unreadableMrr: 0, unreadablePeriod: 0, collapsed: 0 },
     };
@@ -277,12 +283,20 @@ export async function extractRealFactRevenue(
       "La colonne MRR est absente de Fact_Revenue : aucun MRR réel ne peut être calculé (le MRR n'est jamais déduit des montants).",
     );
   }
+  const hasRevenueMtdColumn = has("Revenue MTD");
+  if (!hasRevenueMtdColumn) {
+    warnings.push(
+      "La colonne Revenue MTD est absente de Fact_Revenue : les Professional Services ne peuvent pas être calculés (jamais déduits de Base Amount Ex VAT).",
+    );
+  }
   if (!has("Period")) {
     warnings.push(
       "La colonne Period est absente de Fact_Revenue : le MRR ne peut pas être rattaché à un mois.",
     );
   }
-  const absent = missing.filter((c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Period");
+  const absent = missing.filter(
+    (c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Revenue MTD" && c !== "Period",
+  );
   if (absent.length) warnings.push(`Colonnes facultatives absentes de Fact_Revenue : ${absent.join(", ")}.`);
 
   const actualPeriod = columns.find((c) => c.alias === "Period")?.actual;
@@ -359,6 +373,7 @@ export async function extractRealFactRevenue(
     datasetId,
     lines,
     hasMrrColumn,
+    hasRevenueMtdColumn,
     warnings,
     stats: { rawCells, emptyMrr: withoutMrr, unreadableMrr, unreadablePeriod: unreadablePeriods, collapsed },
   };
@@ -381,6 +396,7 @@ export async function storeFactRevenueSnapshot(
     lines: FactRevenueLine[];
     actor: string;
     hasMrrColumn?: boolean;
+    hasRevenueMtdColumn?: boolean;
     warnings?: string[];
     stats?: FactRevenueStats;
   },
@@ -391,6 +407,9 @@ export async function storeFactRevenueSnapshot(
   );
   const hasMrrColumn =
     input.hasMrrColumn ?? input.lines.some((line) => line.mrr !== null && line.mrr !== undefined);
+  const hasRevenueMtdColumn =
+    input.hasRevenueMtdColumn ??
+    input.lines.some((line) => line.revenueMtd !== null && line.revenueMtd !== undefined);
   return db.transaction(async (tx) => {
     const [snapshot] = await tx
       .insert(factRevenueSnapshot)
@@ -400,6 +419,7 @@ export async function storeFactRevenueSnapshot(
         rowCount: input.lines.length,
         latestInvoiceDate: latest,
         hasMrrColumn,
+        hasRevenueMtdColumn,
         warnings: input.warnings ?? [],
         stats: input.stats ?? null,
       })
@@ -411,8 +431,9 @@ export async function storeFactRevenueSnapshot(
       seq.set(key, n + 1);
       return { ...line, snapshotId: snapshot.id, seq: n };
     });
-    for (let i = 0; i < values.length; i += 1000) {
-      await tx.insert(factRevenueLine).values(values.slice(i, i + 1000));
+    // 500 lignes × 33 colonnes : sous la limite de 32 767 paramètres d'une requête (PGlite local).
+    for (let i = 0; i < values.length; i += 500) {
+      await tx.insert(factRevenueLine).values(values.slice(i, i + 500));
     }
     await tx.delete(factRevenueSnapshot).where(ne(factRevenueSnapshot.id, snapshot.id));
     return snapshot;
@@ -437,6 +458,7 @@ async function loadAllRows(db: Db): Promise<FactRevenueData> {
       rowCount: snapshot.rowCount,
       latestInvoiceDate: snapshot.latestInvoiceDate,
       hasMrrColumn: snapshot.hasMrrColumn,
+      hasRevenueMtdColumn: snapshot.hasRevenueMtdColumn,
       warnings: (snapshot.warnings ?? []) as string[],
       stats: (snapshot.stats ?? undefined) as FactRevenueStats | undefined,
     },

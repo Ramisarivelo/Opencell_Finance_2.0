@@ -150,14 +150,14 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
         },
         { ...base, longCode: "P-3", baseAmountExVat: "70", periodMonth: "2026-06" },
         { ...base, longCode: "P-4" },
-        // PS : montant HT étalé sur la période de service, ou au mois de Period.
+        // PS : Revenue MTD du mois de Period (le montant HT du contrat n'est jamais étalé).
         {
           ...base,
           longCode: "PS-1",
           revenueCategory: "Professional Services",
           baseAmountExVat: "600",
-          periodStartDate: "2026-04-01",
-          periodEndDate: "2026-06-30",
+          revenueMtd: "200",
+          periodMonth: "2026-05",
         },
         { ...base, longCode: null, mrr: "10", periodMonth: "2026-05" },
         // Catégorie inconnue mais MRR non nul : repris (somme DAX de la colonne MRR).
@@ -182,7 +182,7 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
     expect(report.ignoredWithoutPeriod).toBe(1);
     expect(report.ignoredWithoutAmount).toBe(3);
     expect(report.ignoredWithoutCode).toBe(1);
-    expect(report.usedServicePeriod).toBe(1);
+    expect(report.usedRevenueMtd).toBe(1);
     const lines = result.scenarios[0].licensing;
     const byCode = (code: string) => lines.find((l) => l.projectCode === code);
     expect(byCode("P-1")?.values.get("2026-05")?.toFixed(2)).toBe("100.00");

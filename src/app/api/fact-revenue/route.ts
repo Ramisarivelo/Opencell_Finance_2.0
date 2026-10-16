@@ -36,6 +36,7 @@ export async function POST() {
           lines: extraction.lines,
           actor: user.email,
           hasMrrColumn: extraction.hasMrrColumn,
+          hasRevenueMtdColumn: extraction.hasRevenueMtdColumn,
           warnings: extraction.warnings,
           stats: extraction.stats,
         });
@@ -46,6 +47,7 @@ export async function POST() {
           fetchedAt: snapshot.fetchedAt,
           latestInvoiceDate: snapshot.latestInvoiceDate,
           hasMrrColumn: extraction.hasMrrColumn,
+          hasRevenueMtdColumn: extraction.hasRevenueMtdColumn,
           warnings: extraction.warnings,
           sanity,
         });

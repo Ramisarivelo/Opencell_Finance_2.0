@@ -55,6 +55,8 @@ export const factRevenueSnapshot = pgTable("fact_revenue_snapshot", {
   latestInvoiceDate: date(),
   /** La colonne `MRR` existe-t-elle dans Fact_Revenue ? (sinon aucun MRR réel n'est calculable) */
   hasMrrColumn: boolean().notNull().default(false),
+  /** La colonne `Revenue MTD` a-t-elle été extraite ? (sinon les Professional Services ne sont pas calculables) */
+  hasRevenueMtdColumn: boolean().notNull().default(false),
   /** Avertissements d'extraction (doublons écartés, périodes illisibles, MRR absent…). */
   warnings: jsonb(),
   /**
@@ -104,6 +106,8 @@ export const factRevenueLine = pgTable(
     periodMonth: text(),
     /** Colonne `MRR` de Fact_Revenue (MRR mensuel de la ligne pour `periodMonth`, converti comme DAX VALUE). */
     mrr: numeric({ precision: 18, scale: 2 }),
+    /** Colonne `Revenue MTD` (revenu mensuel de la ligne pour `periodMonth`) : source des Professional Services. */
+    revenueMtd: numeric({ precision: 18, scale: 2 }),
   },
   (t) => [
     primaryKey({ columns: [t.snapshotId, t.invoiceId, t.invoiceLineId, t.seq] }),

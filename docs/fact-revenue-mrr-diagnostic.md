@@ -101,12 +101,50 @@ La requête b) peut légitimement renvoyer des lignes (une ligne répétée par 
 indicateurs « Doublons (ligne, Period) » (conflits restants après extraction) et « Doublons écartés » (copies
 identiques repliées, par exemple par scénario) du panneau.
 
+## 4. Professional Services : Σ Revenue MTD par catégorie × Source (année)
+
+Les PS de l'application sont la somme de `Revenue MTD` des lignes `Revenue category` = `Services` (toutes
+sources). Cette requête donne, pour une année, la somme par catégorie et par `Source` (à comparer au tableau
+« Professional Services par année » du panneau) ; la dernière variante donne les PS par scénario et par mois.
+
+```dax
+// Σ Revenue MTD par Revenue category × Source pour l'année 2027 (adapter l'année)
+EVALUATE
+SUMMARIZECOLUMNS(
+  'Fact_Revenue'[Scenario],
+  'Fact_Revenue'[Revenue category],
+  'Fact_Revenue'[Source],
+  FILTER(ALL('Fact_Revenue'[Period]), YEAR('Fact_Revenue'[Period]) = 2027),
+  "Revenue MTD", SUMX('Fact_Revenue', IFERROR(VALUE('Fact_Revenue'[Revenue MTD]), 0)),
+  "Base Amount", SUMX('Fact_Revenue', IFERROR(VALUE('Fact_Revenue'[Base Amount Ex VAT]), 0))
+)
+ORDER BY 'Fact_Revenue'[Scenario], 'Fact_Revenue'[Revenue category], 'Fact_Revenue'[Source]
+```
+
+```dax
+// PS (catégorie Services) par Scénario × Period : à comparer au contenu créé
+EVALUATE
+CALCULATETABLE(
+  SUMMARIZECOLUMNS(
+    'Fact_Revenue'[Scenario], 'Fact_Revenue'[Period],
+    "PS", SUMX('Fact_Revenue', IFERROR(VALUE('Fact_Revenue'[Revenue MTD]), 0))
+  ),
+  'Fact_Revenue'[Revenue category] = "Services"
+)
+```
+
+Si `Period` est du texte dans le modèle, remplacer le filtre d'année par un filtre sur le texte (par exemple
+`LEFT('Fact_Revenue'[Period], 4) = "2027"`). La colonne « Base Amount » sert à constater l'écart avec le montant
+de contrat répété (jamais utilisé pour les PS). `Facilities recharge` et `Other` portent un `Revenue MTD` mais ne
+sont pas des PS.
+
 ## Hypothèses du module (à confirmer avec ces requêtes)
 
 1. Une ligne de `Fact_Revenue` par ligne de facture **et par `Period`** ; `MRR` est le MRR **mensuel** de la
    ligne pour cette `Period`.
-2. Le réel (`Source` = Pennylane ou Legacy) donne les mois ≤ clôture ; la prévision (autres `Source`) donne les
-   mois > clôture, par `Scenario`. Les lignes réelles des mois > clôture ne sont jamais utilisées.
+2. Le réel (`Source` = Pennylane ou Legacy) donne les mois ≤ clôture ; au-delà, MRR et PS = lignes réelles déjà
+   présentes pour ce mois + lignes de prévision (autres `Source`), par `Scenario`.
+5. Les PS = Σ `Revenue MTD` des lignes `Services`, toutes sources (section 4), jamais `Base Amount Ex VAT`.
 3. Toutes les `Source` de prévision sont des lignes de MRR et sont additionnées, sauf restriction choisie dans
    le panneau. Un recouvrement entre sources est signalé à la création.
 4. La prévision Power BI porte **tout** le MRR attendu de chaque scénario : un code absent d'un mois de

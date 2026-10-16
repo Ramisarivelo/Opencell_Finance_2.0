@@ -40,6 +40,7 @@ function invoice(month: string, amount: string, overrides: Partial<FactRevenueLi
     period: `${month}-01`,
     periodMonth: month,
     mrr: amount,
+    revenueMtd: amount,
     ...overrides,
   };
 }
@@ -61,6 +62,7 @@ function forecast(overrides: Partial<FactForecastLine>): FactForecastLine {
     dealStatus: null,
     salesStatus: null,
     mrr: "150.00",
+    revenueMtd: "150.00",
     baseAmountExVat: null,
     invoiceDate: null,
     periodStartDate: null,

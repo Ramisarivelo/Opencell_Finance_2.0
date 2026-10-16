@@ -19,6 +19,12 @@ hypothèses et contrôles dans [mrr-fact-revenue-forecast.md](mrr-fact-revenue-f
 comparaison dans [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md). Conséquence : un code qui
 s'arrête en juillet (MRR de juillet = 0) churne en juillet, au mois exact où la colonne `MRR` s'arrête.
 
+Les **Professional Services** (hors MRR, aucun mouvement) suivent la même logique avec la colonne
+**`Revenue MTD`** : revenu mensuel de la `Period`, sommé par scénario × client × code projet × sous-catégorie ×
+`Period` pour les lignes de catégorie `Services` / `Professional Services`, toutes sources confondues. Jamais
+`Base Amount Ex VAT` (montant du contrat, répété sur chaque `Period`). Voir
+[mrr-fact-revenue-forecast.md](mrr-fact-revenue-forecast.md#professional-services--la-colonne-revenue-mtd).
+
 ## Règle
 
 Pour chaque ligne (code, mois, scénario), `MRR` = MRR du code, `PrevMRR` = MRR du même code et scénario le mois

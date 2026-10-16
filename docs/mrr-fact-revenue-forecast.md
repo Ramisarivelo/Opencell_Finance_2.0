@@ -47,8 +47,35 @@ Hypothèses documentées (à confirmer avec [fact-revenue-mrr-diagnostic.md](fac
    prévision dans le scénario est prolongé à plat depuis le mois précédent, et signalé (`flatMonths`). Sans
    aucune prévision extraite : repli sur BC et SF prolongés à plat.
 4. Le classement Licensing / PS ne filtre pas le MRR : toute ligne à `MRR` non nul compte, comme la somme DAX.
-   Les **PS** (hors MRR) restent calculés depuis le montant HT, étalé sur la période de service, une fois par
-   facture (vue « une ligne par facture »).
+   Les **PS** (hors MRR) viennent de la colonne `Revenue MTD` (section suivante), plus jamais du montant HT.
+
+## Professional Services : la colonne `Revenue MTD`
+
+Comme `MRR` pour le Licensing, `Revenue MTD` est le revenu **mensuel** de la ligne pour sa `Period` (texte
+converti comme DAX `VALUE`, repli sur 0 ; `1 234,50` et `(10,00)` acceptés). Un contrat de 100 000 répété sur
+12 `Period` avec `Revenue MTD` = 1 000 donne 1 000 de PS par mois, pas 100 000.
+
+```
+PS(scénario, client, Long code, sous-catégorie, Period) = Σ Revenue MTD des lignes classées PS
+```
+
+* **Lignes classées PS** : `Revenue category` = `Services` ou `Professional Services` (ou « non récurrent »). Les
+  catégories `Facilities recharge`, `Other` (loyer…), `T&E recharge`, etc. sont exclues ; `License` garde la
+  colonne `MRR` (inchangé).
+* **Toutes sources ensemble** : Pennylane, Legacy, accruals, prévision. Mois ≤ clôture : lignes réelles seules
+  (comme le MRR). Mois > clôture : `Revenue MTD` des lignes réelles déjà présentes pour ce mois + lignes de
+  prévision, par scénario (les lignes réelles sont des copies indépendantes du scénario).
+* Un avoir (`Revenue MTD` négatif) est conservé tel quel ; une ligne à `Revenue MTD` nul ne produit rien.
+* Les lignes PS gardent le format du modèle MRR (mois, montant HT, client, code projet, produit = sous-catégorie,
+  scénario).
+* **Instantané ancien** (sans `Revenue MTD`, indicateur `hasRevenueMtdColumn`) : la création depuis Power BI est
+  refusée (« actualisez Fact_Revenue » / « actualisez les prévisions Power BI ») ; l'import d'un classeur garde
+  ses PS réels et avertit. Aucun repli sur `Base Amount Ex VAT`.
+* Contrôle : le panneau « Contrôle Fact_Revenue » affiche les PS par année et par scénario tels que l'application
+  les calcule, et la Σ brute de `Revenue MTD` par origine × Source × `Revenue category` ; un avis est émis si les
+  PS d'une année pleine dépassent 3 fois ceux de l'année précédente. Exemple mesuré (BC, 2027) : Σ `Revenue MTD`
+  de `Services` = 368 437 (sous-catégorie `Fixed Fee Integration Services`, Source Forecast) contre
+  4 421 244 de `Base Amount Ex VAT` pour les mêmes lignes.
 
 ## Colonnes de `Fact_Revenue` utilisées
 
@@ -66,7 +93,8 @@ Noms comparés sans casse ni ponctuation (`Long code`, `long_code`, `LONG CODE` 
 | `Revenue category`, `Revenue sub-category` | classement ; sous-catégorie = produit |
 | `Period` | mois de la ligne ; texte, nombre ou date |
 | `MRR` | MRR mensuel du mois de `Period` |
-| `Base Amount Ex VAT`, `Period start date`, `Period end date` | PS (montant) et périodicité informative |
+| `Revenue MTD` | revenu mensuel du mois de `Period` : **source des PS** (catégorie Services) |
+| `Base Amount Ex VAT`, `Period start date`, `Period end date` | facturation, FAE ; périodicité informative (jamais les PS) |
 | `Invoice ID`, `Invoice Line ID` et les autres colonnes de facture | facturation, FAE, retards, dédoublonnage |
 
 Formats de `Period` acceptés : date ISO (avec ou sans heure), `AAAA-MM`, `AAAAMM`, `AAAAMMJJ`, jour sériel Excel,
@@ -96,6 +124,7 @@ distinctes de `Source` / `TransType` / `Scenario` avec effectifs, une requête p
 préfixe de `Long code` au besoin. En cas d'erreur ou d'absence d'accès, la création continue avec les mois
 réels seuls et un message explicite.
 
+Un instantané (réel ou prévision) **antérieur à l'ajout de `Revenue MTD`** refuse la création (voir PS ci-dessus).
 Un instantané réel **antérieur à ce changement** n'a pas de `MRR` : la création et l'alignement refusent de
 dériver quoi que ce soit des montants et demandent d'actualiser Fact_Revenue.
 

@@ -192,6 +192,8 @@ export const factForecastSnapshot = pgTable("fact_forecast_snapshot", {
   rowCount: integer().notNull(),
   /** La colonne `MRR` existe-t-elle dans Fact_Revenue ? */
   hasMrrColumn: boolean().notNull().default(false),
+  /** La colonne `Revenue MTD` a-t-elle été extraite ? (sinon les Professional Services ne sont pas calculables) */
+  hasRevenueMtdColumn: boolean().notNull().default(false),
   /** Découverte : valeurs distinctes Source / TransType / Scenario avec effectifs (toute la table). */
   discovery: jsonb(),
   /** Avertissements d'extraction (périodes illisibles, colonnes absentes…). */
@@ -223,6 +225,8 @@ export const factForecastLine = pgTable(
     salesStatus: text(),
     /** Colonne MRR (texte dans le modèle, converti comme DAX VALUE) ; nul si absente ou illisible. */
     mrr: numeric({ precision: 18, scale: 2 }),
+    /** Colonne `Revenue MTD` (texte dans le modèle, converti comme DAX VALUE) : source des Professional Services. */
+    revenueMtd: numeric({ precision: 18, scale: 2 }),
     baseAmountExVat: money(),
     invoiceDate: date(),
     periodStartDate: date(),

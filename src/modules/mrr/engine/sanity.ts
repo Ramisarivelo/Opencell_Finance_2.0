@@ -12,12 +12,13 @@ import { toMrrLines } from "./reconcile";
  *  - variation du MRR total d'un mois au suivant au-delà de ±20 % ;
  *  - mouvement d'un code (Upsell / New avec MRR précédent positif) supérieur à 3 fois son MRR précédent ;
  *  - nouveau code (depuis 0) représentant plus de 25 % du MRR total du mois précédent ;
- *  - MRR total supérieur à 3 fois le maximum de référence (classeur importé, version précédente, réel).
+ *  - MRR total supérieur à 3 fois le maximum de référence (classeur importé, version précédente, réel) ;
+ *  - Professional Services d'une année pleine supérieurs à 3 fois ceux de l'année précédente.
  */
 
 export type SanityWarning = {
   level: "warning" | "critical";
-  code: "total_jump" | "code_jump" | "new_code_large" | "total_vs_reference" | "no_mrr_data";
+  code: "total_jump" | "code_jump" | "new_code_large" | "total_vs_reference" | "no_mrr_data" | "ps_jump";
   message: string;
   scenario?: string;
   month?: IsoMonth;
@@ -28,6 +29,45 @@ export const TOTAL_JUMP_RATIO = 0.2;
 export const CODE_JUMP_RATIO = 3;
 export const NEW_CODE_SHARE = 0.25;
 export const REFERENCE_RATIO = 3;
+export const PS_YEAR_RATIO = 3;
+
+/** Σ des PS par scénario et par année civile (montants HT du contenu). */
+export function psYearTotals(content: MrrContent): Map<string, Map<string, Dec>> {
+  const out = new Map<string, Map<string, Dec>>();
+  for (const row of content.ps) {
+    const years = out.get(row.scenarioKey) ?? new Map<string, Dec>();
+    const year = row.month.slice(0, 4);
+    years.set(year, (years.get(year) ?? ZERO).plus(row.amount));
+    out.set(row.scenarioKey, years);
+  }
+  return out;
+}
+
+/**
+ * PS d'une année pleine supérieurs à 3 fois ceux de l'année précédente (pleine aussi : l'année de
+ * l'ouverture de l'horizon, réduite à décembre, n'est jamais une référence). Signe d'un montant de contrat
+ * répété à chaque période plutôt que d'un revenu mensuel.
+ */
+export function psYearWarnings(content: MrrContent): SanityWarning[] {
+  const out: SanityWarning[] = [];
+  const firstFullYear = Number(content.horizon.start.slice(0, 4)) + 1;
+  for (const [scenarioKey, years] of psYearTotals(content)) {
+    const label = content.scenarios.find((sc) => sc.key === scenarioKey)?.code ?? scenarioKey;
+    for (const [year, total] of years) {
+      const previous = years.get(String(Number(year) - 1));
+      if (Number(year) - 1 < firstFullYear || !previous || previous.lte(0)) continue;
+      if (total.gt(previous.times(PS_YEAR_RATIO))) {
+        out.push({
+          level: "warning",
+          code: "ps_jump",
+          scenario: label,
+          message: `${label} · PS ${year} : ${fmtNumber(total)} contre ${fmtNumber(previous)} en ${Number(year) - 1} (plus de 3 fois). Comparer avec la somme de Revenue MTD dans Power BI (Contrôle Fact_Revenue).`,
+        });
+      }
+    }
+  }
+  return out;
+}
 
 const MAX_PER_KIND = 8;
 const fmtNumber = (value: Dec) =>
@@ -153,6 +193,7 @@ export function sanityWarnings(
       }
     }
   }
+  out.push(...psYearWarnings(content));
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "critical" ? -1 : 1));
 }
 

@@ -1,4 +1,4 @@
-import { type FactRevenueLine, invoiceLevelLines } from "@/lib/contracts/fact-revenue";
+import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import {
   addMonths,
   daysInMonth,
@@ -27,8 +27,10 @@ import { type Frequency, q } from "./schema";
  * 3. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels : une ligne réelle dont `Period`
  *    dépasse la clôture n'est jamais utilisée (la prévision vient des lignes de prévision).
  * 4. Un MRR mensuel négatif (avoir) est conservé tel quel, comme la somme DAX, et compté dans le rapport.
- * 5. Professional Services (hors MRR) : montant HT de la facture (une par facture × ligne), réparti sur sa
- *    période de service au prorata des jours ; catégorie « Services » / « Professional Services » / non récurrent.
+ * 5. Professional Services : colonne `Revenue MTD` (revenu mensuel de la ligne pour sa `Period`), sommée par
+ *    (client × code projet × sous-catégorie × `Period`) sur toutes les lignes classées PS (catégorie
+ *    « Services » / « Professional Services » / non récurrent). Jamais `Base Amount Ex VAT` (répété sur
+ *    chaque `Period` d'un contrat). Un avoir (Revenue MTD négatif) est conservé tel quel.
  * 6. Périodicité déduite de la période de service de la ligne (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
  */
 export type InvoiceClass = "licensing" | "ps" | "other";
@@ -159,6 +161,14 @@ export type ActualsReport = {
   negativeMonths: number;
   /** Aucune ligne n'a de MRR : la colonne MRR manque ou l'instantané est ancien (actualiser). */
   noMrrData: boolean;
+  /** Aucune ligne n'a de Revenue MTD : colonne absente ou instantané ancien (actualiser) ; pas de PS. */
+  noRevenueMtdData: boolean;
+  /** Lignes PS à Revenue MTD non nul retenues sur un mois de la fenêtre. */
+  psRows: number;
+  /** Lignes PS à Revenue MTD non nul sans Long code ni Short code, écartées. */
+  psIgnoredWithoutCode: number;
+  /** Lignes PS à Revenue MTD non nul sans Period lisible, écartées. */
+  psIgnoredWithoutPeriod: number;
   licensingLines: number;
   psLines: number;
   /** Lignes PS (factures) ignorées car ni MRR ni catégorie reconnue. */
@@ -208,8 +218,7 @@ function coverageMonths(start: IsoDate | null, end: IsoDate | null): Dec | null 
  * MRR Licensing : somme de la colonne `MRR` par (client × code projet × produit) et par `Period`. Aucune
  * répartition de montant : une ligne de facture couvrant plusieurs mois est répétée dans Fact_Revenue pour
  * chaque `Period` avec son MRR mensuel. Les lignes dont `Period` est postérieur à la clôture ne sont
- * jamais des mois réels. PS : factures (une par facture × ligne, `invoiceLevelLines`), montant HT réparti
- * sur la période de service.
+ * jamais des mois réels. PS : colonne `Revenue MTD` par `Period`, sommée sur toutes les lignes classées PS.
  */
 export function deriveActuals(
   rows: FactRevenueLine[],
@@ -226,6 +235,10 @@ export function deriveActuals(
     ignoredWithoutCodeAmount: "0.00",
     negativeMonths: 0,
     noMrrData: false,
+    noRevenueMtdData: false,
+    psRows: 0,
+    psIgnoredWithoutCode: 0,
+    psIgnoredWithoutPeriod: 0,
     licensingLines: 0,
     psLines: 0,
     ignoredOther: 0,
@@ -316,30 +329,38 @@ export function deriveActuals(
   report.noMrrData = rows.length > 0 && !anyMrr;
   report.ignoredWithoutCodeAmount = ignoredCodeAmount.toFixed(2);
 
-  // 2. Professional Services : factures (une par facture × ligne), montant réparti sur la période.
-  for (const invoice of invoiceLevelLines(rows)) {
-    const mrr = toDecimal(invoice.mrr);
-    if (mrr && !mrr.eq(0)) continue;
-    const kind = classifyInvoice(invoice);
+  // 2. Professional Services : colonne Revenue MTD par Period, toutes les lignes classées PS.
+  let anyRevenueMtd = false;
+  for (const row of rows) {
+    const revenue = toDecimal(row.revenueMtd);
+    if (revenue === null) continue;
+    anyRevenueMtd = true;
+    if (revenue.eq(0)) continue;
+    const kind = classifyInvoice(row);
     if (kind !== "ps") {
       if (kind === "other") report.ignoredOther++;
       continue;
     }
-    const projectCode = invoice.longCode?.trim() || invoice.shortCode?.trim() || "";
-    if (!projectCode) continue;
-    const product =
-      invoice.revenueSubCategory?.trim() || invoice.revenueCategory?.trim() || "Professional Services";
-    const client = invoice.endCustomer?.trim() || invoice.billableCustomer?.trim() || "Client inconnu";
-    const { allocations, coveredMonths } = allocateInvoice(invoice);
-    const builder = builderFor("ps", identityKeyOf(projectCode, product, client), projectCode);
-    describe(builder, invoice, client, projectCode, product);
-    builder.frequencies.add(frequencyFromCoverage(coveredMonths));
-    report.psLines++;
-    for (const { month, amount } of allocations) {
-      if (month > closingMonth || month < fromMonth) continue;
-      builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(amount));
+    const month = row.periodMonth ?? null;
+    if (!month) {
+      report.psIgnoredWithoutPeriod++;
+      continue;
     }
+    if (month > closingMonth || month < fromMonth) continue;
+    const projectCode = row.longCode?.trim() || row.shortCode?.trim() || "";
+    if (!projectCode) {
+      report.psIgnoredWithoutCode++;
+      continue;
+    }
+    const product = row.revenueSubCategory?.trim() || row.revenueCategory?.trim() || "Professional Services";
+    const client = row.endCustomer?.trim() || row.billableCustomer?.trim() || "Client inconnu";
+    const builder = builderFor("ps", identityKeyOf(projectCode, product, client), projectCode);
+    describe(builder, row, client, projectCode, product);
+    builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(revenue));
+    report.psRows++;
+    report.psLines++;
   }
+  report.noRevenueMtdData = rows.length > 0 && !anyRevenueMtd;
   const finish = (map: Map<string, Builder>, countNegative: boolean): ActualIdentity[] =>
     [...map.values()]
       .map((builder) => {
@@ -490,6 +511,8 @@ export type AlignReport = {
   changedValues: number;
   psReplaced: number;
   psAdded: number;
+  /** Instantané sans Revenue MTD : les PS réels du classeur ont été conservés tels quels. */
+  psKept?: boolean;
   /** Lignes du classeur sans équivalent dans les mois réels de Fact_Revenue (au plus 100 détaillées). */
   unmatched?: UnmatchedLine[];
   /** Σ des MRR du classeur à la clôture remplacés par 0 faute de correspondance. */
@@ -696,14 +719,20 @@ export function alignActuals(
     actual: (monthActual.get(month) ?? ZERO).toFixed(2),
   }));
   const ps: ContentPs[] = [];
+  // Sans Revenue MTD dans l'instantané (ancien), les PS réels du classeur sont conservés tels quels :
+  // jamais de remplacement par des montants dérivés d'autre chose.
+  const keepFilePs = actuals.report.noRevenueMtdData;
+  report.psKept = keepFilePs;
   for (const row of content.ps) {
-    if (row.month <= closing) report.psReplaced++;
+    if (row.month <= closing && !keepFilePs) report.psReplaced++;
     else ps.push(row);
   }
-  for (const scenario of content.scenarios) {
-    const rows = psRows(actuals, scenario.key, content.horizon);
-    report.psAdded += rows.length;
-    ps.push(...rows);
+  if (!keepFilePs) {
+    for (const scenario of content.scenarios) {
+      const rows = psRows(actuals, scenario.key, content.horizon);
+      report.psAdded += rows.length;
+      ps.push(...rows);
+    }
   }
   return { content: { ...content, lines, ps }, report };
 }
