@@ -46,10 +46,7 @@ function invoice(overrides: Partial<FactRevenueLine>): FactRevenueLine {
 }
 
 /** Fixtures « factures » → lignes Fact_Revenue par période avec leur MRR mensuel (modèle réel). */
-function derive(
-  invoices: FactRevenueLine[],
-  options: { closingMonth: string; fromMonth: string },
-) {
+function derive(invoices: FactRevenueLine[], options: { closingMonth: string; fromMonth: string }) {
   return deriveActuals(periodRowsOf(invoices), options);
 }
 
@@ -102,10 +99,10 @@ describe("étalement d'une facture sur sa période", () => {
 
 describe("dérivation des mois réels", () => {
   it("sépare deux clients partageant le même projet et le même produit", () => {
-    const actuals = derive(
-      [invoice({ endCustomer: "Client A" }), invoice({ endCustomer: "Client B" })],
-      { closingMonth: "2026-01", fromMonth: "2026-01" },
-    );
+    const actuals = derive([invoice({ endCustomer: "Client A" }), invoice({ endCustomer: "Client B" })], {
+      closingMonth: "2026-01",
+      fromMonth: "2026-01",
+    });
     expect(actuals.licensing).toHaveLength(2);
     expect(actuals.licensing.map((line) => line.values.get("2026-01")?.toFixed(2))).toEqual([
       "1000.00",

@@ -7,8 +7,8 @@ import { addMonths, monthRange, todayParis } from "@/lib/core/dates";
 import { frMonth, frNumber, plural } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
 import type { DaxClass } from "../engine/codes";
-import { saveForecastSources } from "../server/diagnostics-actions";
 import type { CodeLookup, FactDiagnostics, OriginRow } from "../server/diagnostics";
+import { saveForecastSources } from "../server/diagnostics-actions";
 
 const TYPE_VARIANT: Record<string, "success" | "warning" | "info" | "danger" | "brand" | "ink"> = {
   New: "success",
@@ -90,7 +90,9 @@ function OriginTable({ rows, months }: { rows: OriginRow[]; months: string[] }) 
             </tr>
           ))}
           <tr className="bg-ink/[0.03] font-medium">
-            <td className="sticky left-0 z-10 bg-card px-3 py-1.5">Σ réel (tous scénarios, avant dédoublonnage)</td>
+            <td className="sticky left-0 z-10 bg-card px-3 py-1.5">
+              Σ réel (tous scénarios, avant dédoublonnage)
+            </td>
             {months.map((m) => (
               <td key={m} className="figure whitespace-nowrap px-2 py-1.5 text-right">
                 {totals.has(m) ? frNumber(totals.get(m)?.mrr ?? 0, 0) : "—"}
@@ -225,15 +227,11 @@ export function FactDiagnosticsPanel({
           </SectionTitle>
           <p className="mt-1 max-w-3xl text-[13px] text-muted-foreground">
             Le MRR de l'application est la somme de la colonne <code className="figure">MRR</code> par{" "}
-            <code className="figure">Period</code> : aucune répartition de montant. Comparez ces totaux avec la
-            requête DAX de <code className="figure">docs/fact-revenue-mrr-diagnostic.md</code>.
+            <code className="figure">Period</code> : aucune répartition de montant. Comparez ces totaux avec
+            la requête DAX de <code className="figure">docs/fact-revenue-mrr-diagnostic.md</code>.
           </p>
         </div>
-        <a
-          href="/api/mrr/diagnostic"
-          download
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
+        <a href="/api/mrr/diagnostic" download className={cn(buttonVariants({ variant: "outline" }))}>
           <Download />
           Exporter le tableau mensuel (CSV)
         </a>
@@ -259,7 +257,11 @@ export function FactDiagnosticsPanel({
               }
               tone={data.real.snapshot && !data.real.snapshot.hasMrrColumn ? "negative" : "neutral"}
             />
-            <KpiCard label="Lignes prévision" value={frNumber(q.forecastRows, 0)} context="Source ≠ Pennylane / Legacy" />
+            <KpiCard
+              label="Lignes prévision"
+              value={frNumber(q.forecastRows, 0)}
+              context="Source ≠ Pennylane / Legacy"
+            />
             <KpiCard
               label="MRR vide ou illisible"
               value={`${frNumber(q.realEmptyMrr, 0)} · ${frNumber(q.forecastEmptyMrr, 0)}`}
@@ -295,13 +297,16 @@ export function FactDiagnosticsPanel({
             />
           </div>
 
-          {[...(data.real.snapshot?.warnings ?? []), ...(data.forecast.snapshot?.warnings ?? [])].length > 0 && (
+          {[...(data.real.snapshot?.warnings ?? []), ...(data.forecast.snapshot?.warnings ?? [])].length >
+            0 && (
             <div className="glass border-l-4 border-warning px-[22px] py-3 text-[13px]">
               <div className="mb-1 font-medium text-ink">Avertissements d'extraction</div>
               <ul className="list-disc space-y-0.5 pl-5">
-                {[...(data.real.snapshot?.warnings ?? []), ...(data.forecast.snapshot?.warnings ?? [])].map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
+                {[...(data.real.snapshot?.warnings ?? []), ...(data.forecast.snapshot?.warnings ?? [])].map(
+                  (w) => (
+                    <li key={w}>{w}</li>
+                  ),
+                )}
               </ul>
             </div>
           )}
@@ -401,9 +406,9 @@ export function FactDiagnosticsPanel({
               <div className="border-t border-line">
                 <p className="px-[22px] pt-3 text-[13px] text-muted-foreground">
                   {plural(lookup.matches.length, "code")} trouvé(s)
-                  {lookup.matches.length > 5 ? " (5 premiers détaillés)" : ""} : {lookup.matches.slice(0, 12).join(", ")}.
-                  Lecture de l'application avec clôture {frMonth(closing, true)} : réel jusqu'à la clôture,
-                  prévision Power BI au-delà.
+                  {lookup.matches.length > 5 ? " (5 premiers détaillés)" : ""} :{" "}
+                  {lookup.matches.slice(0, 12).join(", ")}. Lecture de l'application avec clôture{" "}
+                  {frMonth(closing, true)} : réel jusqu'à la clôture, prévision Power BI au-delà.
                 </p>
                 <div className="divide-y divide-line">
                   {lookup.lookups.map((l) => (

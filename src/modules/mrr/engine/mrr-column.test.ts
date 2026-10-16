@@ -82,7 +82,12 @@ function movements(content: MrrContent, scenario: string, code: string) {
   const lines = toMrrLines(content).filter((l) => l.scenarioId === scenario);
   const series = buildCodeSeries(lines, months).find((s) => s.code === code);
   return months
-    .map((month, i) => ({ month, type: series?.types[i], delta: series?.delta[i].toFixed(2), mrr: series?.mrr[i].toFixed(2) }))
+    .map((month, i) => ({
+      month,
+      type: series?.types[i],
+      delta: series?.delta[i].toFixed(2),
+      mrr: series?.mrr[i].toFixed(2),
+    }))
     .filter((m) => m.type && m.type !== "Carry-over" && m.type !== "No MRR");
 }
 
@@ -90,7 +95,13 @@ describe("MRR réel = colonne MRR par Period (aucune répartition)", () => {
   it("ligne annuelle répétée sur 12 Period : MRR = montant / 12, jamais le montant HT", () => {
     const months = monthRange("2026-01", "2026-12");
     const rows = months.map((month) =>
-      real({ month, mrr: "1000.00", baseAmountExVat: "12000.00", periodStartDate: "2026-01-01", periodEndDate: "2026-12-31" }),
+      real({
+        month,
+        mrr: "1000.00",
+        baseAmountExVat: "12000.00",
+        periodStartDate: "2026-01-01",
+        periodEndDate: "2026-12-31",
+      }),
     );
     const actuals = deriveActuals(rows, { closingMonth: "2026-09", fromMonth: "2025-12" });
     expect(actuals.licensing).toHaveLength(1);
@@ -139,9 +150,17 @@ describe("MRR réel = colonne MRR par Period (aucune répartition)", () => {
   it("arrêt d'un code en juillet (type OVH) : Churn en juillet, pas en août", () => {
     // Facture annuelle couvrant jusqu'en août, mais MRR de Power BI arrêté après juin.
     const rows = monthRange("2026-01", "2026-06").map((month) =>
-      real({ month, mrr: "28500.00", longCode: "OVH-X", periodEndDate: "2026-08-31", baseAmountExVat: "342000.00" }),
+      real({
+        month,
+        mrr: "28500.00",
+        longCode: "OVH-X",
+        periodEndDate: "2026-08-31",
+        baseAmountExVat: "342000.00",
+      }),
     );
-    rows.push(...monthRange("2026-01", "2026-09").map((month) => real({ month, mrr: "1000.00", longCode: "AUTRE" })));
+    rows.push(
+      ...monthRange("2026-01", "2026-09").map((month) => real({ month, mrr: "1000.00", longCode: "AUTRE" })),
+    );
     const horizon = defaultHorizon("2026-09");
     const actuals = deriveActuals(rows, { closingMonth: "2026-09", fromMonth: horizon.start });
     const content = contentFromActuals(actuals, DEFAULT_SCENARIOS, horizon);
@@ -186,19 +205,28 @@ describe("prévision : colonne MRR par Period et par scénario", () => {
     const both = deriveForecast(rows, { closingMonth: closing, horizon });
     expect(both.report.overlapCells).toBe(1);
     expect(both.report.origins.map((o) => o.source).sort()).toEqual(["Budget", "Forecast"]);
-    expect(both.scenarios[0].licensing.find((i) => i.projectCode === "P-1")?.values.get("2026-10")?.toFixed(2)).toBe(
-      "2000.00",
-    );
+    expect(
+      both.scenarios[0].licensing
+        .find((i) => i.projectCode === "P-1")
+        ?.values.get("2026-10")
+        ?.toFixed(2),
+    ).toBe("2000.00");
     const only = deriveForecast(rows, { closingMonth: closing, horizon, sources: ["forecast"] });
     expect(only.report.overlapCells).toBe(0);
     expect(only.report.excludedBySource).toBe(1);
-    expect(only.scenarios[0].licensing.find((i) => i.projectCode === "P-1")?.values.get("2026-10")?.toFixed(2)).toBe(
-      "1000.00",
-    );
+    expect(
+      only.scenarios[0].licensing
+        .find((i) => i.projectCode === "P-1")
+        ?.values.get("2026-10")
+        ?.toFixed(2),
+    ).toBe("1000.00");
   });
 
   it("mois sans aucune ligne de prévision : prolongé à plat et listé", () => {
-    const rows = [fc({ month: "2026-10", mrr: "1000.00" }), fc({ month: "2026-10", mrr: "300.00", longCode: "P-2" })];
+    const rows = [
+      fc({ month: "2026-10", mrr: "1000.00" }),
+      fc({ month: "2026-10", mrr: "300.00", longCode: "P-2" }),
+    ];
     const derivation = deriveForecast(rows, { closingMonth: closing, horizon });
     expect(derivation.report.scenarios[0].flatMonths).toContain("2026-11");
     const { content } = contentFromFacts(baseActuals(), derivation, DEFAULT_SCENARIOS, horizon);
@@ -208,7 +236,13 @@ describe("prévision : colonne MRR par Period et par scénario", () => {
 
   it("n'étale jamais un montant : Licensing sans MRR ignoré, lignes ≤ clôture ignorées", () => {
     const rows = [
-      fc({ month: "2026-10", mrr: null, baseAmountExVat: "12000.00", periodStartDate: "2026-10-01", periodEndDate: "2027-09-30" }),
+      fc({
+        month: "2026-10",
+        mrr: null,
+        baseAmountExVat: "12000.00",
+        periodStartDate: "2026-10-01",
+        periodEndDate: "2027-09-30",
+      }),
       fc({ month: "2026-08", mrr: "500.00", longCode: "P-9" }),
     ];
     const derivation = deriveForecast(rows, { closingMonth: closing, horizon });
@@ -250,7 +284,13 @@ describe("alignement d'un classeur sur Fact_Revenue", () => {
 
   it("rapproche code, client et produit sans tenir compte casse, espaces ni accents", () => {
     const rows = monthRange("2026-07", "2026-09").map((month) =>
-      real({ month, mrr: "1000.00", longCode: "SU-ACME-01", endCustomer: "Acmé", revenueSubCategory: "License Enterprise" }),
+      real({
+        month,
+        mrr: "1000.00",
+        longCode: "SU-ACME-01",
+        endCustomer: "Acmé",
+        revenueSubCategory: "License Enterprise",
+      }),
     );
     const actuals = deriveActuals(rows, { closingMonth: "2026-09", fromMonth: horizon.start });
     const { content, report } = alignActuals(file, actuals);
@@ -262,7 +302,13 @@ describe("alignement d'un classeur sur Fact_Revenue", () => {
 
   it("liste les lignes du classeur absentes de Fact_Revenue avec leurs montants, et les écarts de clôture", () => {
     const rows = monthRange("2026-07", "2026-09").map((month) =>
-      real({ month, mrr: "1000.00", longCode: "SU-ACME-01", endCustomer: "Acmé", revenueSubCategory: "License Enterprise" }),
+      real({
+        month,
+        mrr: "1000.00",
+        longCode: "SU-ACME-01",
+        endCustomer: "Acmé",
+        revenueSubCategory: "License Enterprise",
+      }),
     );
     const actuals = deriveActuals(rows, { closingMonth: "2026-09", fromMonth: horizon.start });
     const { content, report } = alignActuals(file, actuals);
@@ -300,15 +346,35 @@ describe("contrôles de vraisemblance", () => {
     horizon,
     scenarios: [{ key: "BC", code: "BC", label: "Board" }],
     lines: [
-      { scenarioKey: "BC", client: "A", projectCode: "P-1", product: "L", frequency: "Monthly", vatPercent: null, origin: "import", values },
-      { scenarioKey: "BC", client: "B", projectCode: "P-2", product: "L", frequency: "Monthly", vatPercent: null, origin: "import", values: extra },
+      {
+        scenarioKey: "BC",
+        client: "A",
+        projectCode: "P-1",
+        product: "L",
+        frequency: "Monthly",
+        vatPercent: null,
+        origin: "import",
+        values,
+      },
+      {
+        scenarioKey: "BC",
+        client: "B",
+        projectCode: "P-2",
+        product: "L",
+        frequency: "Monthly",
+        vatPercent: null,
+        origin: "import",
+        values: extra,
+      },
     ],
     ps: [],
   });
 
   it("signale une variation du total au-delà de ±20 % et un Upsell supérieur à 3 fois le MRR précédent", () => {
     const base = Object.fromEntries(monthRange("2026-01", "2026-06").map((m) => [m, "100.00"]));
-    const warnings = sanityWarnings(content({ ...base, "2026-04": "500.00", "2026-05": "500.00", "2026-06": "500.00" }));
+    const warnings = sanityWarnings(
+      content({ ...base, "2026-04": "500.00", "2026-05": "500.00", "2026-06": "500.00" }),
+    );
     expect(warnings.some((w) => w.code === "total_jump" && w.month === "2026-04")).toBe(true);
     expect(warnings.some((w) => w.code === "code_jump" && w.projectCode === "P-1")).toBe(true);
   });

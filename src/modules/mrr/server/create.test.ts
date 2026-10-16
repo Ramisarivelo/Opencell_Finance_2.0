@@ -176,7 +176,7 @@ describe("création à partir de Power BI : réels + prévisions du modèle", ()
           mrr: null,
           periodMonth: "2026-07",
           baseAmountExVat: "1200.00",
-        }),        // Ligne hors Licensing sans MRR : ignorée (une ligne à MRR non nul compterait, comme la somme DAX).
+        }), // Ligne hors Licensing sans MRR : ignorée (une ligne à MRR non nul compterait, comme la somme DAX).
         forecast({ longCode: "P-OTHER", revenueCategory: "Hardware", revenueSubCategory: "Box", mrr: null }),
       ],
     });

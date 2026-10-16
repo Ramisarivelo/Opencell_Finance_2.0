@@ -115,7 +115,17 @@ const csvCell = (value: string | number) => {
 
 /** CSV (séparateur « ; », décimale « . ») du tableau mensuel. */
 export function monthlyCsv(cells: MonthlyCell[]): string {
-  const header = ["Origine", "Source", "TransType", "Scenario", "Long code", "Sous-categorie", "Period", "Lignes", "MRR"];
+  const header = [
+    "Origine",
+    "Source",
+    "TransType",
+    "Scenario",
+    "Long code",
+    "Sous-categorie",
+    "Period",
+    "Lignes",
+    "MRR",
+  ];
   const lines = cells.map((c) =>
     [c.origin, c.source, c.transType, c.scenario, c.code, c.subCategory, c.month, c.rows, c.mrr]
       .map(csvCell)
@@ -160,11 +170,14 @@ export function originTable(
     out.set(key, row);
   };
   if (stats && stats.rawCells.length > 0) {
-    for (const c of stats.rawCells) add("Réel", c.source, c.scenario, c.month, c.rows, toDecimal(c.mrr) ?? ZERO);
+    for (const c of stats.rawCells)
+      add("Réel", c.source, c.scenario, c.month, c.rows, toDecimal(c.mrr) ?? ZERO);
   } else {
-    for (const l of real) add("Réel", l.source, l.scenario, l.periodMonth ?? null, 1, toDecimal(l.mrr) ?? ZERO);
+    for (const l of real)
+      add("Réel", l.source, l.scenario, l.periodMonth ?? null, 1, toDecimal(l.mrr) ?? ZERO);
   }
-  for (const l of forecast) add("Prévision", l.source, l.scenario, l.periodMonth, 1, toDecimal(l.mrr) ?? ZERO);
+  for (const l of forecast)
+    add("Prévision", l.source, l.scenario, l.periodMonth, 1, toDecimal(l.mrr) ?? ZERO);
   return [...out.values()].sort((a, b) =>
     `${a.origin}${a.source}${a.scenario}`.localeCompare(`${b.origin}${b.source}${b.scenario}`),
   );
@@ -198,7 +211,10 @@ export function computeQuality(
   forecast: FactForecastLine[],
   stats?: FactRevenueStats,
 ): Quality {
-  const groups = new Map<string, { invoiceId: string; invoiceLineId: string; month: string; rows: number; sum: Dec }>();
+  const groups = new Map<
+    string,
+    { invoiceId: string; invoiceLineId: string; month: string; rows: number; sum: Dec }
+  >();
   for (const l of real) {
     const key = `${l.invoiceId}\u0000${l.invoiceLineId}\u0000${l.periodMonth ?? l.period ?? ""}`;
     const g = groups.get(key) ?? {
@@ -215,9 +231,16 @@ export function computeQuality(
   const dupes = [...groups.values()].filter((g) => g.rows > 1);
   const fKeys = new Map<string, number>();
   for (const l of forecast) {
-    const key = [l.source, l.transType, l.scenario, l.longCode, l.endCustomer, l.revenueSubCategory, l.periodMonth, l.mrr].join(
-      "\u0000",
-    );
+    const key = [
+      l.source,
+      l.transType,
+      l.scenario,
+      l.longCode,
+      l.endCustomer,
+      l.revenueSubCategory,
+      l.periodMonth,
+      l.mrr,
+    ].join("\u0000");
     fKeys.set(key, (fKeys.get(key) ?? 0) + 1);
   }
   return {
@@ -233,7 +256,13 @@ export function computeQuality(
     duplicateExamples: dupes
       .sort((a, b) => b.rows - a.rows)
       .slice(0, 8)
-      .map((g) => ({ invoiceId: g.invoiceId, invoiceLineId: g.invoiceLineId, month: g.month, rows: g.rows, mrr: g.sum.toFixed(2) })),
+      .map((g) => ({
+        invoiceId: g.invoiceId,
+        invoiceLineId: g.invoiceLineId,
+        month: g.month,
+        rows: g.rows,
+        mrr: g.sum.toFixed(2),
+      })),
     forecastDuplicateGroups: [...fKeys.values()].filter((n) => n > 1).length,
   };
 }
@@ -278,11 +307,15 @@ export function lookupCodes(
   const matches = [...codes.values()].sort();
   const shown = [...codes.keys()].slice(0, 5);
   const horizonDefault = defaultHorizon(closingMonth);
-  const horizon = { start: addMonths(closingMonth, -13) > horizonDefault.start ? horizonDefault.start : addMonths(closingMonth, -13), end: addMonths(closingMonth, 6) };
+  const horizon = {
+    start:
+      addMonths(closingMonth, -13) > horizonDefault.start
+        ? horizonDefault.start
+        : addMonths(closingMonth, -13),
+    end: addMonths(closingMonth, 6),
+  };
   const actuals = deriveActuals(real, { closingMonth, fromMonth: horizon.start });
-  const derivation = forecast.length
-    ? deriveForecast(forecast, { closingMonth, horizon, sources })
-    : null;
+  const derivation = forecast.length ? deriveForecast(forecast, { closingMonth, horizon, sources }) : null;
   const { content } = contentFromFacts(actuals, derivation, DEFAULT_SCENARIOS, horizon);
   const months = monthRange(horizon.start, horizon.end);
   const lines = toMrrLines(content);
@@ -346,7 +379,13 @@ export type FactDiagnostics = {
     scenarios: { value: string; rows: number }[];
   };
   forecast: {
-    snapshot: { fetchedAt: string; fetchedBy: string; rowCount: number; hasMrrColumn: boolean; warnings: string[] } | null;
+    snapshot: {
+      fetchedAt: string;
+      fetchedBy: string;
+      rowCount: number;
+      hasMrrColumn: boolean;
+      warnings: string[];
+    } | null;
     sources: { value: string; rows: number }[];
     transTypes: { value: string; rows: number }[];
     scenarios: { value: string; rows: number }[];
@@ -371,7 +410,12 @@ export async function loadDiagnostics(db: Db): Promise<FactDiagnostics> {
   const origins = new Map<string, { source: string; transType: string; rows: number; mrr: Dec }>();
   for (const l of forecastData.lines) {
     const key = `${dash(l.source)}\u0000${dash(l.transType)}`;
-    const o = origins.get(key) ?? { source: dash(l.source), transType: dash(l.transType), rows: 0, mrr: ZERO };
+    const o = origins.get(key) ?? {
+      source: dash(l.source),
+      transType: dash(l.transType),
+      rows: 0,
+      mrr: ZERO,
+    };
     o.rows++;
     o.mrr = o.mrr.plus(toDecimal(l.mrr) ?? ZERO);
     origins.set(key, o);

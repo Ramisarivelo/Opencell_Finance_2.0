@@ -13,7 +13,7 @@ import { versionToContent } from "../engine/content";
 import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
-import { maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
+import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
 import type { MovementType } from "../engine/schema";
 import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
 import {
@@ -533,7 +533,10 @@ export async function refreshMrrActuals(versionId: string, revision: number) {
     summary: "Actualisation des mois réels",
     detail: { ...aligned.report, sanity },
   });
-  return { ...(await mrrState(result.versionId)), notices: [...alignmentNotices(aligned.report), ...sanityNotices(sanity)] };
+  return {
+    ...(await mrrState(result.versionId)),
+    notices: [...alignmentNotices(aligned.report), ...capNotices(sanityNotices(sanity))],
+  };
 }
 
 /** Aperçu d'un changement de clôture : mois concernés et valeurs prévisionnelles qui seraient remplacées. */

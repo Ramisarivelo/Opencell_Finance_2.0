@@ -30,7 +30,12 @@ async function readExtraction(
   let result: (Done & { error?: string }) | null = null;
   const handle = (line: string) => {
     if (!line.trim()) return;
-    const message = JSON.parse(line) as { type: string; done?: number; total?: number; label?: string } & Done & {
+    const message = JSON.parse(line) as {
+      type: string;
+      done?: number;
+      total?: number;
+      label?: string;
+    } & Done & {
         error?: string;
       };
     if (message.type === "progress") {
@@ -47,7 +52,9 @@ async function readExtraction(
     for (const line of lines) handle(line);
   }
   handle(buffer);
-  return result ?? { error: "Extraction interrompue avant la fin (délai dépassé ?). Relancer l'actualisation." };
+  return (
+    result ?? { error: "Extraction interrompue avant la fin (délai dépassé ?). Relancer l'actualisation." }
+  );
 }
 
 /** Actualise l'instantané Fact_Revenue puis recharge les données serveur de la page. */

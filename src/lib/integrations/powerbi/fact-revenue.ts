@@ -105,7 +105,9 @@ function addMonthIso(year: number, month: number): [number, number] {
 export function periodFilter(kind: PeriodKind, values: unknown[]): string {
   const col = `'${TABLE}'[Period]`;
   const parts: string[] = [];
-  const concrete = values.filter((v) => v !== null && v !== undefined && !(typeof v === "string" && v === ""));
+  const concrete = values.filter(
+    (v) => v !== null && v !== undefined && !(typeof v === "string" && v === ""),
+  );
   const hasBlank = concrete.length !== values.length;
   if (concrete.length) {
     if (kind === "date") {
@@ -154,7 +156,10 @@ export type RealExtraction = {
 
 /** Lignes et Σ MRR par Source × TransType × Scenario × mois (avant dédoublonnage). */
 export function rawCellStats(lines: FactRevenueLine[]): FactRevenueStats["rawCells"] {
-  const cells = new Map<string, FactRevenueStats["rawCells"][number] & { sum: ReturnType<typeof toDecimal> }>();
+  const cells = new Map<
+    string,
+    FactRevenueStats["rawCells"][number] & { sum: ReturnType<typeof toDecimal> }
+  >();
   for (const line of lines) {
     const key = [line.source, line.transType, line.scenario, line.periodMonth].join("\u0000");
     const cell = cells.get(key) ?? {
@@ -196,8 +201,7 @@ function toLine(row: DaxRow): FactRevenueLine & { periodError?: string; mrrError
   line.periodMonth = period.month;
   const mrr = parseLooseNumber(row.MRR);
   line.mrr = mrr === null ? null : mrr.toFixed(2);
-  const mrrError =
-    row.MRR !== null && row.MRR !== undefined && String(row.MRR).trim() !== "" && mrr === null;
+  const mrrError = row.MRR !== null && row.MRR !== undefined && String(row.MRR).trim() !== "" && mrr === null;
   // Une ligne sans identifiant de facture (ex. Legacy) reste exploitable : le MRR ne dépend pas de l'ID.
   line.invoiceId ??= "";
   line.invoiceLineId ??= "";
@@ -274,7 +278,9 @@ export async function extractRealFactRevenue(
     );
   }
   if (!has("Period")) {
-    warnings.push("La colonne Period est absente de Fact_Revenue : le MRR ne peut pas être rattaché à un mois.");
+    warnings.push(
+      "La colonne Period est absente de Fact_Revenue : le MRR ne peut pas être rattaché à un mois.",
+    );
   }
   const absent = missing.filter((c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Period");
   if (absent.length) warnings.push(`Colonnes facultatives absentes de Fact_Revenue : ${absent.join(", ")}.`);
@@ -383,7 +389,8 @@ export async function storeFactRevenueSnapshot(
     (max, line) => (line.invoiceDate && (!max || line.invoiceDate > max) ? line.invoiceDate : max),
     null,
   );
-  const hasMrrColumn = input.hasMrrColumn ?? input.lines.some((line) => line.mrr !== null && line.mrr !== undefined);
+  const hasMrrColumn =
+    input.hasMrrColumn ?? input.lines.some((line) => line.mrr !== null && line.mrr !== undefined);
   return db.transaction(async (tx) => {
     const [snapshot] = await tx
       .insert(factRevenueSnapshot)

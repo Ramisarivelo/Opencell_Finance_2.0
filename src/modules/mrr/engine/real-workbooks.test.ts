@@ -34,7 +34,8 @@ function movementList(content: MrrContent, scenarioKey: string) {
   for (const s of buildCodeSeries(lines, months)) {
     months.forEach((month, i) => {
       const type = s.types[i];
-      if (type !== "Carry-over" && type !== "No MRR") out.push(`${s.key}|${month}|${type}|${s.delta[i].toFixed(2)}`);
+      if (type !== "Carry-over" && type !== "No MRR")
+        out.push(`${s.key}|${month}|${type}|${s.delta[i].toFixed(2)}`);
     });
   }
   return out.sort();
@@ -46,11 +47,7 @@ function monthTotals(content: MrrContent, scenarioKey: string) {
   return months.map((m) => lines.reduce((acc, l) => acc + Number(l.values[m] ?? 0), 0).toFixed(2));
 }
 
-const realRow = (
-  line: MrrContent["lines"][number],
-  month: string,
-  mrr: string,
-): FactRevenueLine => ({
+const realRow = (line: MrrContent["lines"][number], month: string, mrr: string): FactRevenueLine => ({
   invoiceId: `${line.projectCode}|${line.client}|${line.product}`,
   invoiceLineId: "1",
   endCustomer: line.client,
@@ -99,10 +96,14 @@ describe.skipIf(files.length === 0)("classeurs réels : Fact_Revenue synthétiqu
       const real: FactRevenueLine[] = [];
       for (const line of fileLines) {
         for (const [month, value] of Object.entries(line.values)) {
-          if (month <= (closing as string) && month >= content.horizon.start) real.push(realRow(line, month, value));
+          if (month <= (closing as string) && month >= content.horizon.start)
+            real.push(realRow(line, month, value));
         }
       }
-      const actuals = deriveActuals(real, { closingMonth: closing as string, fromMonth: content.horizon.start });
+      const actuals = deriveActuals(real, {
+        closingMonth: closing as string,
+        fromMonth: content.horizon.start,
+      });
       const { content: aligned, report } = alignActuals(content, actuals);
       // 1. Aucun écart de clôture ni de total mensuel réel pour le scénario de référence.
       const before = monthTotals(content, first);

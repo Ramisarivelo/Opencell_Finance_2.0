@@ -190,9 +190,12 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
     expect(byCode("P-2")).toBeUndefined();
     expect(byCode("P-3")).toBeUndefined();
     expect(byCode("P-7")).toBeUndefined();
-    expect(result.scenarios[0].ps.find((l) => l.projectCode === "PS-1")?.values.get("2026-05")?.toFixed(2)).toBe(
-      "200.00",
-    );
+    expect(
+      result.scenarios[0].ps
+        .find((l) => l.projectCode === "PS-1")
+        ?.values.get("2026-05")
+        ?.toFixed(2),
+    ).toBe("200.00");
   });
   it("scénarios : alias connus, inconnus en scénario libre avec le libellé d'origine", () => {
     const result = deriveForecast(

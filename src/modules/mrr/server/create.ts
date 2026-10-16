@@ -1,12 +1,12 @@
+import { D } from "@/lib/core/money";
 import type { Db } from "@/lib/db";
 import { loadFactForecast } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
 import { type AlignReport, alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { contentFromFacts, deriveForecast, type ForecastReport } from "../engine/forecast-facts";
-import { D } from "@/lib/core/money";
 import { DEFAULT_SCENARIOS, type MrrContent } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
-import { maxTotalMrr, type SanityWarning, sanityNotices, sanityWarnings } from "../engine/sanity";
+import { capNotices, maxTotalMrr, type SanityWarning, sanityNotices, sanityWarnings } from "../engine/sanity";
 import { createMrr } from "./repository";
 import { getForecastSources } from "./settings";
 
@@ -83,7 +83,7 @@ export async function createMrrFromImport(
     referenceMax: maxTotalMrr(input.content),
     referenceLabel: "classeur importé",
   });
-  warnings.push(...sanityNotices(sanity));
+  warnings.push(...capNotices(sanityNotices(sanity)));
   const created = await createMrr(db, {
     closingMonth: input.closingMonth,
     content,
@@ -176,8 +176,11 @@ export async function createMrrFromFacts(
     const total = actuals.licensing.reduce((acc, i) => acc.plus(i.values.get(month) ?? 0), new D(0));
     if (total.gt(actualPeak)) actualPeak = total;
   }
-  const sanity = sanityWarnings(content, { referenceMax: actualPeak, referenceLabel: "maximum des mois réels" });
-  warnings.push(...sanityNotices(sanity));
+  const sanity = sanityWarnings(content, {
+    referenceMax: actualPeak,
+    referenceLabel: "maximum des mois réels",
+  });
+  warnings.push(...capNotices(sanityNotices(sanity)));
   const report: FactsCreationReport = {
     actuals: actuals.report,
     forecast: usedForecast ? (derivation?.report ?? null) : null,
@@ -208,7 +211,7 @@ export function alignmentNotices(report: AlignReport): string[] {
   if (report.unmatchedLines > 0) {
     const top = (report.unmatched ?? [])
       .slice(0, 3)
-      .map((u) => `${u.projectCode} (${u.fileActualSum})`)
+      .map((u) => `${u.scenario} ${u.projectCode} (${u.fileActualSum})`)
       .join(", ");
     out.push(
       `Alignement : ${report.unmatchedLines} ligne(s) du classeur sans MRR réel dans Fact_Revenue, mises à 0 sur les mois réels (MRR de clôture retiré : ${report.unmatchedClosingAmount ?? "0.00"})${top ? ` ; plus gros : ${top}` : ""}.`,
@@ -217,7 +220,9 @@ export function alignmentNotices(report: AlignReport): string[] {
   if ((report.boundaryCount ?? 0) > 0) {
     const top = (report.boundary ?? [])
       .slice(0, 3)
-      .map((b) => `${b.projectCode} (classeur ${b.fileClosing} / Fact_Revenue ${b.actualClosing})`)
+      .map(
+        (b) => `${b.scenario} ${b.projectCode} (classeur ${b.fileClosing} / Fact_Revenue ${b.actualClosing})`,
+      )
       .join(", ");
     out.push(
       `Alignement : ${report.boundaryCount} code(s) dont le MRR de clôture diffère entre le classeur et Fact_Revenue ; la prévision du classeur est conservée, un mouvement apparaît donc le mois suivant la clôture. Plus gros écarts : ${top}.`,

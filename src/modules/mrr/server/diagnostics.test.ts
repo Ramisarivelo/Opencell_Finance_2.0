@@ -73,10 +73,17 @@ describe("contrôle Fact_Revenue", () => {
   // OVH-FR-X : 28 500 jusqu'en juin 2026 puis plus rien ; un second code stable.
   const realRows = [
     ...monthRange("2026-01", "2026-06").map((m) => real(m, "28500.00")),
-    ...monthRange("2026-01", "2026-09").map((m) => real(m, "1000.00", { longCode: "AUTRE-1", invoiceId: "F2" })),
+    ...monthRange("2026-01", "2026-09").map((m) =>
+      real(m, "1000.00", { longCode: "AUTRE-1", invoiceId: "F2" }),
+    ),
     // Une ligne sans MRR et une période illisible.
     real("2026-02", null, { invoiceId: "F3", longCode: "VIDE" }),
-    real("2026-02", "5.00", { invoiceId: "F4", longCode: "SANSP", periodMonth: null, period: "n'importe quoi" }),
+    real("2026-02", "5.00", {
+      invoiceId: "F4",
+      longCode: "SANSP",
+      periodMonth: null,
+      period: "n'importe quoi",
+    }),
   ];
   const forecastRows = monthRange("2026-10", "2026-12").map((m) => fc(m, "1000.00", { longCode: "AUTRE-1" }));
 
@@ -87,7 +94,13 @@ describe("contrôle Fact_Revenue", () => {
       actor: "t@example.test",
       lines: realRows,
       hasMrrColumn: true,
-      stats: { rawCells: rawCellStats(realRows), emptyMrr: 1, unreadableMrr: 0, unreadablePeriod: 1, collapsed: 3 },
+      stats: {
+        rawCells: rawCellStats(realRows),
+        emptyMrr: 1,
+        unreadableMrr: 0,
+        unreadablePeriod: 1,
+        collapsed: 3,
+      },
     });
     await storeFactForecastSnapshot(db, {
       datasetId: "ds",
@@ -115,9 +128,13 @@ describe("contrôle Fact_Revenue", () => {
 
     const cells = buildMonthlyCells(data.real_, data.forecast_);
     const ovh = cells.filter((c) => c.code === "OVH-FR-X" && c.month === "2026-06");
-    expect(ovh).toEqual([expect.objectContaining({ origin: "Réel", subCategory: "Hosting", mrr: "28500.00", rows: 1 })]);
+    expect(ovh).toEqual([
+      expect.objectContaining({ origin: "Réel", subCategory: "Hosting", mrr: "28500.00", rows: 1 }),
+    ]);
     const csv = monthlyCsv(cells);
-    expect(csv.startsWith("﻿Origine;Source;TransType;Scenario;Long code;Sous-categorie;Period;Lignes;MRR")).toBe(true);
+    expect(
+      csv.startsWith("﻿Origine;Source;TransType;Scenario;Long code;Sous-categorie;Period;Lignes;MRR"),
+    ).toBe(true);
     expect(csv).toContain("Réel;Pennylane;Invoice;Base case;OVH-FR-X;Hosting;2026-06;1;28500.00");
   });
 

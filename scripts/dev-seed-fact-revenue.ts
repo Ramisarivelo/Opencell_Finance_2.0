@@ -10,7 +10,11 @@
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { addMonths, lastDay, monthRange } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
-import { dedupeRealRows, rawCellStats, storeFactRevenueSnapshot } from "@/lib/integrations/powerbi/fact-revenue";
+import {
+  dedupeRealRows,
+  rawCellStats,
+  storeFactRevenueSnapshot,
+} from "@/lib/integrations/powerbi/fact-revenue";
 import { periodRowsOf } from "@/modules/mrr/engine/fact-fixtures";
 
 if (process.env.DATABASE_URL) {
@@ -250,7 +254,13 @@ async function main() {
     { ...row, scenario: "Base case" },
     { ...row, scenario: "Sales case" },
   ]);
-  const stats = { rawCells: rawCellStats(rows), emptyMrr: 0, unreadableMrr: 0, unreadablePeriod: 0, collapsed: 0 };
+  const stats = {
+    rawCells: rawCellStats(rows),
+    emptyMrr: 0,
+    unreadableMrr: 0,
+    unreadablePeriod: 0,
+    collapsed: 0,
+  };
   const deduped = dedupeRealRows(rows);
   stats.collapsed = deduped.collapsed;
   const snapshot = await storeFactRevenueSnapshot(db, {

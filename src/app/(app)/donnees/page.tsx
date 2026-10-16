@@ -3,14 +3,14 @@ import { FactRevenueRefreshButton } from "@/components/shared/fact-revenue-refre
 import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import { addMonths, todayParis } from "@/lib/core/dates";
 import { frDate, frNumber } from "@/lib/core/format";
 import { getDb } from "@/lib/db";
 import { factRevenueSnapshot } from "@/lib/db/schema";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
 import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
-import { addMonths, todayParis } from "@/lib/core/dates";
-import { FactDiagnosticsPanel } from "@/modules/mrr/ui/fact-diagnostics";
 import { loadDiagnostics, lookupCodes } from "@/modules/mrr/server/diagnostics";
+import { FactDiagnosticsPanel } from "@/modules/mrr/ui/fact-diagnostics";
 
 export const metadata = { title: "Sources de données" };
 
@@ -31,7 +31,13 @@ export default async function DataSourcesPage({
   const db = await getDb();
   const diagnostics = await loadDiagnostics(db);
   const lookup = query
-    ? lookupCodes(diagnostics.real_, diagnostics.forecast_, query, closing, diagnostics.forecast.selectedSources)
+    ? lookupCodes(
+        diagnostics.real_,
+        diagnostics.forecast_,
+        query,
+        closing,
+        diagnostics.forecast.selectedSources,
+      )
     : null;
   const [snapshot] = await db
     .select()

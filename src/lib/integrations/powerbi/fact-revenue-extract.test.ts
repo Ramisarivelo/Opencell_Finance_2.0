@@ -59,7 +59,11 @@ function fakePowerBi(rows: DaxRow[], options: { maxRows?: number } = {}) {
   const run = async (query: string): Promise<DaxRow[]> => {
     queries.push(query);
     if (query.includes("TOPN(1")) return [rows[0]];
-    if (query.includes("DISTINCT(SELECTCOLUMNS(FILTER") && query.includes('"p"') && !query.includes("LEFT(")) {
+    if (
+      query.includes("DISTINCT(SELECTCOLUMNS(FILTER") &&
+      query.includes('"p"') &&
+      !query.includes("LEFT(")
+    ) {
       return [...new Set(rows.map((r) => r.Period))].map((p) => ({ p }));
     }
     if (query.includes("LEFT(")) throw new Error("découpage par code non attendu dans ce test");
@@ -91,7 +95,7 @@ describe("filtre de Period", () => {
     const date = periodFilter("date", ["2026-07-01T00:00:00", "2026-12-01T00:00:00"]);
     expect(date).toContain("DATE(2026, 7, 1)");
     expect(date).toContain("DATE(2027, 1, 1)");
-    expect(periodFilter("text", ["2026-07", null])).toContain('ISBLANK');
+    expect(periodFilter("text", ["2026-07", null])).toContain("ISBLANK");
     expect(periodFilter("date", [null])).toContain("ISBLANK");
   });
 
@@ -227,7 +231,13 @@ describe("instantané réel : lignes par période, vue par facture à la lecture
       datasetId: "ds",
       actor: "t@example.test",
       lines: rows,
-      stats: { rawCells: rawCellStats(rows), emptyMrr: 0, unreadableMrr: 0, unreadablePeriod: 0, collapsed: 0 },
+      stats: {
+        rawCells: rawCellStats(rows),
+        emptyMrr: 0,
+        unreadableMrr: 0,
+        unreadablePeriod: 0,
+        collapsed: 0,
+      },
     });
     const all = await loadFactRevenueRows(db);
     expect(all.lines).toHaveLength(3);

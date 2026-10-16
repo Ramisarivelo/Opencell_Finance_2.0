@@ -160,3 +160,11 @@ export function sanityWarnings(
 export const sanityNotices = (warnings: SanityWarning[]): string[] =>
   warnings.map((w) => `${w.level === "critical" ? "ATTENTION" : "Contrôle"} : ${w.message}`);
 
+/** Limite le nombre d'avis affichés (le détail complet reste dans le journal de la version). */
+export function capNotices(notices: string[], max = 8): string[] {
+  if (notices.length <= max) return notices;
+  return [
+    ...notices.slice(0, max),
+    `Contrôle : ${notices.length - max} autre(s) avis de vraisemblance, détaillés dans le journal de la version.`,
+  ];
+}

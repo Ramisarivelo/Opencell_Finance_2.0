@@ -104,7 +104,11 @@ export function deriveForecast(
     closingMonth,
     horizon,
     sources,
-  }: { closingMonth: IsoMonth; horizon: Horizon; /** Sources retenues (nul = toutes les non réelles). */ sources?: string[] | null },
+  }: {
+    closingMonth: IsoMonth;
+    horizon: Horizon /** Sources retenues (nul = toutes les non réelles). */;
+    sources?: string[] | null;
+  },
 ): ForecastDerivation {
   const report: ForecastReport = {
     rows: lines.length,
@@ -129,7 +133,10 @@ export function deriveForecast(
     { code: string; label: string; sources: Set<string>; lic: Map<string, Builder>; ps: Map<string, Builder> }
   >();
   const inRange = (month: IsoMonth) => month > closingMonth && month <= horizon.end && month >= horizon.start;
-  const cells = new Map<string, { scenario: string; code: string; month: IsoMonth; origins: Map<string, Dec> }>();
+  const cells = new Map<
+    string,
+    { scenario: string; code: string; month: IsoMonth; origins: Map<string, Dec> }
+  >();
   const origins = new Map<string, { source: string; transType: string; lines: number; mrr: Dec }>();
 
   for (const line of lines) {

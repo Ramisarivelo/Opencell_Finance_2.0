@@ -16,25 +16,21 @@ import type { ContentLine, ContentPs, ContentScenario, Horizon, MrrContent } fro
 import { type Frequency, q } from "./schema";
 
 /**
- * Mois réels du MRR depuis les factures Fact_Revenue (Source = Pennylane ou Legacy).
+ * Mois réels du MRR depuis Fact_Revenue (Source = Pennylane ou Legacy).
  *
- * Règles (documentées pour l'utilisateur dans l'interface) :
- * 1. Classement : catégorie « Licensing » / récurrente → MRR ; catégorie
- *    « Services » / « Professional Services » / non récurrente → PS ; le reste est ignoré.
+ * Règles (documentées dans docs/mrr-fact-revenue-forecast.md) :
+ * 1. MRR = somme de la colonne `MRR` de Fact_Revenue par `Period` (une ligne par ligne de facture ET par
+ *    période, MRR mensuel). Aucune répartition de montant, aucune dérivation depuis `Base Amount Ex VAT`.
  * 2. Identité : Projet (code) = « Long code » (à défaut « Short code ») ;
  *    Produit = sous-catégorie ; Client = End customer (à défaut Billable customer).
  *    Le rapprochement se fait sur client + code + produit normalisés.
- * 3. Montant : Base Amount Ex VAT (HT). Une facture dont la période (Period start →
- *    Period end) couvre plusieurs mois est étalée au prorata des mois couverts : un
- *    mois entier compte pour 1, un mois partiel pour jours couverts / jours du mois.
- *    Les centimes d'arrondi vont au dernier mois. Sans période exploitable, la
- *    facture tombe sur le mois de début de période, sinon d'accrual, sinon de facture.
- * 4. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels ; la part
- *    d'une facture qui couvre des mois postérieurs relève de la prévision.
- * 5. Un MRR réel mensuel négatif (avoir supérieur à la facture) est ramené à 0 et signalé.
- * 6. Périodicité déduite de la durée couverte (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
+ * 3. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels : une ligne réelle dont `Period`
+ *    dépasse la clôture n'est jamais utilisée (la prévision vient des lignes de prévision).
+ * 4. Un MRR mensuel négatif (avoir) est conservé tel quel, comme la somme DAX, et compté dans le rapport.
+ * 5. Professional Services (hors MRR) : montant HT de la facture (une par facture × ligne), réparti sur sa
+ *    période de service au prorata des jours ; catégorie « Services » / « Professional Services » / non récurrent.
+ * 6. Périodicité déduite de la période de service de la ligne (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
  */
-
 export type InvoiceClass = "licensing" | "ps" | "other";
 
 const RECURRING_SUBCATEGORY = /licen|saas|hosting|support|maintenance|subscription|abonnement|cloud|run/;
@@ -258,7 +254,13 @@ export function deriveActuals(
     }
     return builder;
   };
-  const describe = (builder: Builder, row: FactRevenueLine, client: string, code: string, product: string) => {
+  const describe = (
+    builder: Builder,
+    row: FactRevenueLine,
+    client: string,
+    code: string,
+    product: string,
+  ) => {
     builder.clients.add(client);
     builder.codes.add(code);
     builder.projects.add(row.project?.trim() || null);
@@ -605,7 +607,10 @@ export function alignActuals(
         if (next) values[month] = next;
         else delete values[month];
       }
-      fileByCode.set(code, { code: line.projectCode.trim(), value: (fileByCode.get(code)?.value ?? ZERO).plus(fileClosing) });
+      fileByCode.set(code, {
+        code: line.projectCode.trim(),
+        value: (fileByCode.get(code)?.value ?? ZERO).plus(fileClosing),
+      });
       addClosing(outByCode, code, new D(values[lastActual] ?? "0"));
       if (!identity && (!fileSum.eq(0) || !fileClosing.eq(0))) {
         unmatchedClosing = unmatchedClosing.plus(fileClosing);

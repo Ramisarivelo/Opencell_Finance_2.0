@@ -34,7 +34,8 @@ export async function refreshSanityWarnings(db: Db): Promise<string[]> {
   const today = todayParis().slice(0, 7);
   const months = [...totals.keys()].filter((m) => m <= today).sort();
   const recent = months.slice(-24);
-  const fmt = (value: Dec) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value.toNumber());
+  const fmt = (value: Dec) =>
+    new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value.toNumber());
   let flagged = 0;
   for (let i = 1; i < recent.length; i++) {
     const prev = totals.get(recent[i - 1]) ?? ZERO;

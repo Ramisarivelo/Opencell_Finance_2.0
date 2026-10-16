@@ -59,7 +59,13 @@ async function main() {
     const key = [l.endCustomer, l.longCode, l.revenueSubCategory].join("|");
     const prev = base.get(key);
     base.set(key, {
-      ...(prev ?? row({ endCustomer: l.endCustomer, longCode: l.longCode, project: l.project, revenueSubCategory: l.revenueSubCategory })),
+      ...(prev ??
+        row({
+          endCustomer: l.endCustomer,
+          longCode: l.longCode,
+          project: l.project,
+          revenueSubCategory: l.revenueSubCategory,
+        })),
       amount: (prev?.amount ?? 0) + Number(l.mrr),
     });
   }
@@ -119,7 +125,13 @@ async function main() {
     lines,
     hasMrrColumn: true,
     discovery: [
-      { source: "Pennylane", transType: "Invoice", scenario: "Base case", rows: facts.lines.length, real: true },
+      {
+        source: "Pennylane",
+        transType: "Invoice",
+        scenario: "Base case",
+        rows: facts.lines.length,
+        real: true,
+      },
       { source: "Forecast", transType: "Forecast", scenario: "Base case", rows: lines.length, real: false },
       { source: "Accrual", transType: "Accrual", scenario: "Base case", rows: 1, real: false },
     ],
