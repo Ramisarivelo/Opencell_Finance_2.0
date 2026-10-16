@@ -37,7 +37,9 @@ function invoice(month: string, amount: string, overrides: Partial<FactRevenueLi
     salesStatus: null,
     scenario: "Base case",
     source: "Pennylane",
-    period: null,
+    period: `${month}-01`,
+    periodMonth: month,
+    mrr: amount,
     ...overrides,
   };
 }
@@ -123,7 +125,8 @@ describe("création d'un brouillon depuis un classeur importé", () => {
       actor: "t@example.test",
     });
     expect(created.aligned).toBe(true);
-    expect(created.warnings).toEqual([]);
+    // Le classeur dit 50 à la clôture, Fact_Revenue 120 : l'écart est signalé, jamais silencieux.
+    expect(created.warnings.join(" ")).toContain("diffère entre le classeur et Fact_Revenue");
     const data = await loadVersion(db, created.versionId);
     expect(data?.version.actualsSource).toBe("fact_revenue");
     const values = data?.lines.find((l) => l.projectCode === "P-1")?.values ?? {};
@@ -163,18 +166,18 @@ describe("création à partir de Power BI : réels + prévisions du modèle", ()
         forecast({ periodMonth: "2026-06", mrr: "150.00" }),
         forecast({ periodMonth: "2026-07", mrr: "150.00" }),
         forecast({ periodMonth: "2026-06", mrr: "90.00", scenario: "Sales case" }),
-        // Nouveau code présent seulement dans le modèle, montant étalé sur la période de service.
+        // Nouveau code présent seulement dans le modèle : MRR mensuel par Period (jamais un montant étalé).
+        ...["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m) =>
+          forecast({ longCode: "P-NEW", mrr: "200.00", periodMonth: m, revenueSubCategory: "Hosting" }),
+        ),
+        // Licensing sans MRR : jamais dérivé du montant HT.
         forecast({
-          longCode: "P-NEW",
+          longCode: "P-AMOUNT",
           mrr: null,
-          periodMonth: null,
+          periodMonth: "2026-07",
           baseAmountExVat: "1200.00",
-          periodStartDate: "2026-07-01",
-          periodEndDate: "2026-12-31",
-          revenueSubCategory: "Hosting",
-        }),
-        // Ligne hors Licensing : ignorée.
-        forecast({ longCode: "P-OTHER", revenueCategory: "Hardware", revenueSubCategory: "Box" }),
+        }),        // Ligne hors Licensing sans MRR : ignorée (une ligne à MRR non nul compterait, comme la somme DAX).
+        forecast({ longCode: "P-OTHER", revenueCategory: "Hardware", revenueSubCategory: "Box", mrr: null }),
       ],
     });
     const created = await createMrrFromFacts(db, { closingMonth: "2026-03", actor: "t@example.test" });
@@ -195,6 +198,9 @@ describe("création à partir de Power BI : réels + prévisions du modèle", ()
     expect(hosting?.values["2026-12"]).toBe("200.00");
     expect(hosting?.values["2026-03"]).toBeUndefined();
     expect(bcLines.some((l) => l.projectCode === "P-OTHER")).toBe(false);
+    expect(bcLines.some((l) => l.projectCode === "P-AMOUNT")).toBe(false);
+    // Mois où Power BI ne porte plus P-1 mais porte P-NEW : P-1 vaut 0 (arrêt au mois exact).
+    expect(p1?.values["2026-08"]).toBeUndefined();
     const mcLine = data?.lines.find((l) => l.scenarioId === mc?.id && l.projectCode === "P-1");
     expect(mcLine?.values["2026-06"]).toBe("90.00");
     expect(data?.version.actualsSource).toBe("fact_revenue");

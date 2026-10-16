@@ -9,6 +9,7 @@ import {
   deriveActuals,
   reframeContent,
 } from "./actuals";
+import { periodRowsOf } from "./fact-fixtures";
 import { DEFAULT_SCENARIOS, type MrrContent } from "./model";
 
 function invoice(overrides: Partial<FactRevenueLine>): FactRevenueLine {
@@ -42,6 +43,14 @@ function invoice(overrides: Partial<FactRevenueLine>): FactRevenueLine {
     period: null,
     ...overrides,
   };
+}
+
+/** Fixtures « factures » → lignes Fact_Revenue par période avec leur MRR mensuel (modèle réel). */
+function derive(
+  invoices: FactRevenueLine[],
+  options: { closingMonth: string; fromMonth: string },
+) {
+  return deriveActuals(periodRowsOf(invoices), options);
 }
 
 describe("classement des factures", () => {
@@ -93,7 +102,7 @@ describe("étalement d'une facture sur sa période", () => {
 
 describe("dérivation des mois réels", () => {
   it("sépare deux clients partageant le même projet et le même produit", () => {
-    const actuals = deriveActuals(
+    const actuals = derive(
       [invoice({ endCustomer: "Client A" }), invoice({ endCustomer: "Client B" })],
       { closingMonth: "2026-01", fromMonth: "2026-01" },
     );
@@ -134,7 +143,7 @@ describe("dérivation des mois réels", () => {
   ];
 
   it("agrège par code + produit normalisés et coupe à la clôture", () => {
-    const actuals = deriveActuals(invoices, { closingMonth: "2026-03", fromMonth: "2025-12" });
+    const actuals = derive(invoices, { closingMonth: "2026-03", fromMonth: "2025-12" });
     expect(actuals.licensing).toHaveLength(2);
     const annual = actuals.licensing.find((l) => l.projectCode === "SU-ACME-01");
     expect([...(annual?.values.keys() ?? [])]).toEqual(["2026-01", "2026-02", "2026-03"]);
@@ -149,19 +158,19 @@ describe("dérivation des mois réels", () => {
     expect(actuals.report.ignoredWithoutCode).toBe(1);
   });
 
-  it("ramène à zéro un MRR réel négatif et le signale", () => {
-    const actuals = deriveActuals([invoice({ baseAmountExVat: "-50.00" })], {
+  it("garde un MRR négatif (avoir) tel quel, comme la somme DAX, et le signale", () => {
+    const actuals = derive([invoice({ baseAmountExVat: "-50.00" })], {
       closingMonth: "2026-03",
       fromMonth: "2025-12",
     });
-    expect(actuals.licensing[0].values.size).toBe(0);
-    expect(actuals.report.flooredMonths).toBe(1);
+    expect(actuals.licensing[0].values.get("2026-01")?.toFixed(2)).toBe("-50.00");
+    expect(actuals.report.negativeMonths).toBe(1);
   });
 
   it("initialise BC et SF avec une prévision à plat", () => {
     const horizon = defaultHorizon("2026-03");
     expect(horizon).toEqual({ start: "2025-12", end: "2027-12" });
-    const actuals = deriveActuals(invoices, { closingMonth: "2026-03", fromMonth: horizon.start });
+    const actuals = derive(invoices, { closingMonth: "2026-03", fromMonth: horizon.start });
     const content = contentFromActuals(actuals, DEFAULT_SCENARIOS, horizon);
     expect(content.lines.filter((l) => l.scenarioKey === "BC")).toHaveLength(2);
     const annual = content.lines.find((l) => l.scenarioKey === "SF" && l.projectCode === "SU-ACME-01");
@@ -215,7 +224,7 @@ describe("dérivation des mois réels", () => {
         },
       ],
     };
-    const actuals = deriveActuals(invoices, { closingMonth: "2026-03", fromMonth: horizon.start });
+    const actuals = derive(invoices, { closingMonth: "2026-03", fromMonth: horizon.start });
     const { content: aligned, report } = alignActuals(content, actuals);
     const acme = aligned.lines.find((l) => l.projectCode === "SU-ACME-01");
     expect(acme?.values["2026-02"]).toBe("1000.00");

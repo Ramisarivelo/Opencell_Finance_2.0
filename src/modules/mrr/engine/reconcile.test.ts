@@ -135,10 +135,12 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
   };
   const ctx = { closingMonth: "2026-03", horizon: { start: "2025-12", end: "2026-12" } };
 
-  it("priorité A (MRR + Period), B (période de service), C (Period), D (ignoré)", () => {
+  it("le MRR vient de la colonne MRR seule ; les montants ne servent qu'aux PS", () => {
     const result = deriveForecast(
       [
+        // MRR repris au mois de Period, même si un montant existe.
         { ...base, mrr: "100", periodMonth: "2026-05", baseAmountExVat: "9999" },
+        // Licensing sans MRR : jamais dérivé du montant ni de la période de service.
         {
           ...base,
           longCode: "P-2",
@@ -148,7 +150,17 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
         },
         { ...base, longCode: "P-3", baseAmountExVat: "70", periodMonth: "2026-06" },
         { ...base, longCode: "P-4" },
-        { ...base, longCode: null },
+        // PS : montant HT étalé sur la période de service, ou au mois de Period.
+        {
+          ...base,
+          longCode: "PS-1",
+          revenueCategory: "Professional Services",
+          baseAmountExVat: "600",
+          periodStartDate: "2026-04-01",
+          periodEndDate: "2026-06-30",
+        },
+        { ...base, longCode: null, mrr: "10", periodMonth: "2026-05" },
+        // Catégorie inconnue mais MRR non nul : repris (somme DAX de la colonne MRR).
         {
           ...base,
           longCode: "P-6",
@@ -157,27 +169,31 @@ describe("prévisions du modèle (Fact_Revenue hors Pennylane / Legacy)", () => 
           mrr: "5",
           periodMonth: "2026-05",
         },
-        // Mois ≤ clôture ou hors horizon : non repris.
+        // Mois ≤ clôture : jamais de prévision.
         { ...base, longCode: "P-7", mrr: "5", periodMonth: "2026-02" },
+        // MRR sans période lisible.
+        { ...base, longCode: "P-8", mrr: "5", periodMonth: null },
       ],
       ctx,
     );
     const report = result.report;
     expect(report.usedMrrColumn).toBe(2);
-    expect(report.usedServicePeriod).toBe(1);
-    expect(report.usedPeriodMonth).toBe(1);
-    expect(report.ignoredWithoutAmount).toBe(1);
+    expect(report.outOfRange).toBe(1);
+    expect(report.ignoredWithoutPeriod).toBe(1);
+    expect(report.ignoredWithoutAmount).toBe(3);
     expect(report.ignoredWithoutCode).toBe(1);
-    expect(report.ignoredOther).toBe(1);
+    expect(report.usedServicePeriod).toBe(1);
     const lines = result.scenarios[0].licensing;
     const byCode = (code: string) => lines.find((l) => l.projectCode === code);
     expect(byCode("P-1")?.values.get("2026-05")?.toFixed(2)).toBe("100.00");
-    expect(byCode("P-2")?.values.get("2026-04")?.toFixed(2)).toBe("200.00");
-    expect(byCode("P-2")?.values.get("2026-09")?.toFixed(2)).toBe("200.00");
-    expect(byCode("P-3")?.values.get("2026-06")?.toFixed(2)).toBe("70.00");
+    expect(byCode("P-6")?.values.get("2026-05")?.toFixed(2)).toBe("5.00");
+    expect(byCode("P-2")).toBeUndefined();
+    expect(byCode("P-3")).toBeUndefined();
     expect(byCode("P-7")).toBeUndefined();
+    expect(result.scenarios[0].ps.find((l) => l.projectCode === "PS-1")?.values.get("2026-05")?.toFixed(2)).toBe(
+      "200.00",
+    );
   });
-
   it("scénarios : alias connus, inconnus en scénario libre avec le libellé d'origine", () => {
     const result = deriveForecast(
       [
