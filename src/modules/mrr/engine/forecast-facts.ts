@@ -126,7 +126,7 @@ export function deriveForecast(
     origins: [],
     scenarios: [],
   };
-  const allowed = sources && sources.length ? new Set(sources.map((s) => norm(s))) : null;
+  const allowed = sources?.length ? new Set(sources.map((s) => norm(s))) : null;
   const labels = resolveScenarioLabels([...new Set(lines.map((l) => l.scenario))]);
   const byScenario = new Map<
     string,

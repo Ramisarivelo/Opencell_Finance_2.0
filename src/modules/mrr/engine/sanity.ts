@@ -141,7 +141,7 @@ export function sanityWarnings(
       });
     }
     const reference = options.referenceMax;
-    if (reference && reference.gt(0)) {
+    if (reference?.gt(0)) {
       const peak = totals.reduce((a, b) => (b.gt(a) ? b : a), ZERO);
       if (peak.gt(reference.times(REFERENCE_RATIO))) {
         out.push({

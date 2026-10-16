@@ -31,7 +31,7 @@ export type MonthlyCell = {
   mrr: string;
 };
 
-const dash = (value: string | null | undefined) => (value && value.trim() ? value.trim() : "—");
+const dash = (value: string | null | undefined) => (value?.trim() ? value.trim() : "—");
 
 type Row = {
   origin: "Réel" | "Prévision";
