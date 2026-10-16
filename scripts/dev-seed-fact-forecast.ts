@@ -124,6 +124,7 @@ async function main() {
     actor: "dev@example.test",
     lines,
     hasMrrColumn: true,
+    hasRevenueMtdColumn: true,
     discovery: [
       {
         source: "Pennylane",

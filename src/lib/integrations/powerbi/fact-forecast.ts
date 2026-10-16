@@ -39,6 +39,7 @@ export type ForecastExtraction = {
   datasetId: string;
   lines: FactForecastLine[];
   hasMrrColumn: boolean;
+  hasRevenueMtdColumn: boolean;
   discovery: DiscoveryRow[];
   warnings: string[];
 };
@@ -150,17 +151,18 @@ export async function extractFactForecast(run: Execute, datasetId: string): Prom
   const warnings: string[] = [];
   const [sample] = await run(`EVALUATE TOPN(1, '${TABLE}')`);
   if (!sample) {
-    return { datasetId, lines: [], hasMrrColumn: false, discovery: [], warnings: ["Fact_Revenue est vide."] };
+    return { datasetId, lines: [], hasMrrColumn: false, hasRevenueMtdColumn: false, discovery: [], warnings: ["Fact_Revenue est vide."] };
   }
   const columns = resolveColumns(sample);
   const has = (key: string) => columns.some((c) => columnKey(c.actual) === key);
   for (const required of ["source", "scenario", "longcode"]) {
     if (!has(required)) throw new Error(`Colonne « ${required} » introuvable dans Fact_Revenue.`);
   }
-  for (const optional of ["mrr", "endcustomer", "revenuesubcategory", "revenuecategory", "period"]) {
+  for (const optional of ["mrr", "revenuemtd", "endcustomer", "revenuesubcategory", "revenuecategory", "period"]) {
     if (!has(optional)) warnings.push(`Colonne facultative absente de Fact_Revenue : ${optional}.`);
   }
   const hasMrrColumn = has("mrr");
+  const hasRevenueMtdColumn = has("revenuemtd");
 
   const raw = await run(discoveryQuery(has("transtype")));
   const discovery: DiscoveryRow[] = raw
@@ -200,7 +202,7 @@ export async function extractFactForecast(run: Execute, datasetId: string): Prom
     );
   }
   if (unreadableMrr) warnings.push(`${unreadableMrr} valeur(s) MRR illisible(s), traitées comme absentes.`);
-  return { datasetId, lines, hasMrrColumn, discovery, warnings };
+  return { datasetId, lines, hasMrrColumn, hasRevenueMtdColumn, discovery, warnings };
 }
 
 /** Extraction réelle depuis Power BI. */
@@ -216,6 +218,7 @@ export type FactForecastData = {
     fetchedBy: string;
     rowCount: number;
     hasMrrColumn: boolean;
+    hasRevenueMtdColumn: boolean;
     discovery: DiscoveryRow[];
     warnings: string[];
   } | null;
@@ -223,7 +226,13 @@ export type FactForecastData = {
 };
 
 /** Enregistre une nouvelle extraction prévisionnelle et supprime la précédente. */
-export async function storeFactForecastSnapshot(db: Db, input: ForecastExtraction & { actor: string }) {
+export async function storeFactForecastSnapshot(
+  db: Db,
+  input: Omit<ForecastExtraction, "hasRevenueMtdColumn"> & { hasRevenueMtdColumn?: boolean; actor: string },
+) {
+  const hasRevenueMtdColumn =
+    input.hasRevenueMtdColumn ??
+    input.lines.some((line) => line.revenueMtd !== null && line.revenueMtd !== undefined);
   return db.transaction(async (tx) => {
     const [snapshot] = await tx
       .insert(factForecastSnapshot)
@@ -232,6 +241,7 @@ export async function storeFactForecastSnapshot(db: Db, input: ForecastExtractio
         datasetId: input.datasetId,
         rowCount: input.lines.length,
         hasMrrColumn: input.hasMrrColumn,
+        hasRevenueMtdColumn,
         discovery: input.discovery,
         warnings: input.warnings,
       })
@@ -267,6 +277,7 @@ export async function loadFactForecast(db: Db): Promise<FactForecastData> {
       fetchedBy: snapshot.fetchedBy,
       rowCount: snapshot.rowCount,
       hasMrrColumn: snapshot.hasMrrColumn,
+      hasRevenueMtdColumn: snapshot.hasRevenueMtdColumn,
       discovery: (snapshot.discovery ?? []) as DiscoveryRow[],
       warnings: (snapshot.warnings ?? []) as string[],
     },

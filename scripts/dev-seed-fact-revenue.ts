@@ -268,6 +268,7 @@ async function main() {
     lines: deduped.lines,
     actor: "dev-seed@example.test",
     hasMrrColumn: true,
+    hasRevenueMtdColumn: true,
     stats,
   });
   console.log(

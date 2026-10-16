@@ -29,6 +29,8 @@ export type FactForecastLine = {
   salesStatus: string | null;
   /** Colonne MRR convertie (nul si la colonne est absente, vide ou illisible). */
   mrr: string | null;
+  /** Colonne Revenue MTD convertie (nul si absente, vide ou illisible) : source des Professional Services. */
+  revenueMtd?: string | null;
   baseAmountExVat: string | null;
   invoiceDate: IsoDate | null;
   periodStartDate: IsoDate | null;
@@ -51,6 +53,7 @@ export const FORECAST_COLUMNS: Record<string, keyof FactForecastLine> = {
   dealstatus: "dealStatus",
   salesstatus: "salesStatus",
   mrr: "mrr",
+  revenuemtd: "revenueMtd",
   baseamountexvat: "baseAmountExVat",
   invoicedate: "invoiceDate",
   periodstartdate: "periodStartDate",
@@ -60,6 +63,7 @@ export const FORECAST_COLUMNS: Record<string, keyof FactForecastLine> = {
 /** Colonnes dont l'absence est signalée (l'extraction continue sans elles). */
 export const OPTIONAL_COLUMNS = [
   "mrr",
+  "revenuemtd",
   "endcustomer",
   "billablecustomer",
   "revenuesubcategory",
@@ -252,6 +256,7 @@ export function toForecastLine(row: Record<string, unknown>): ForecastRowResult 
   const period = parsePeriodMonth(v.period);
   const rawMrr = v.mrr;
   const mrr = parseLooseNumber(rawMrr);
+  const revenueMtd = parseLooseNumber(v.revenueMtd);
   const base = parseLooseNumber(v.baseAmountExVat);
   const text = (x: unknown) => cleanText(x);
   const line: FactForecastLine = {
@@ -270,6 +275,7 @@ export function toForecastLine(row: Record<string, unknown>): ForecastRowResult 
     dealStatus: text(v.dealStatus),
     salesStatus: text(v.salesStatus),
     mrr: mrr === null ? null : mrr.toFixed(2),
+    revenueMtd: revenueMtd === null ? null : revenueMtd.toFixed(2),
     baseAmountExVat: base === null ? null : base.toFixed(2),
     invoiceDate: isoDate(v.invoiceDate),
     periodStartDate: isoDate(v.periodStartDate),

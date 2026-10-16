@@ -42,6 +42,26 @@ function hasMrrData(facts: { lines: { mrr?: string | null }[] }): boolean {
   return facts.lines.some((line) => line.mrr !== null && line.mrr !== undefined);
 }
 
+export const NO_REVENUE_MTD_WARNING =
+  "L'instantané Fact_Revenue ne contient aucune valeur de la colonne Revenue MTD (colonne absente ou instantané antérieur à ce changement) : les Professional Services ne peuvent pas en être déduits. Actualisez Fact_Revenue (Sources de données). Les PS réels du classeur sont conservés en attendant.";
+
+export const NO_REVENUE_MTD_ERROR =
+  "Fact_Revenue ne contient aucune valeur de la colonne Revenue MTD (instantané ancien ou colonne absente) : les Professional Services en dépendent, actualisez Fact_Revenue depuis Sources de données.";
+
+export const NO_FORECAST_REVENUE_MTD_ERROR =
+  "Les prévisions Power BI extraites n'ont pas de colonne Revenue MTD (instantané ancien ou colonne absente) : les Professional Services prévisionnels en dépendent, actualisez les prévisions Power BI depuis Sources de données.";
+
+/** Un instantané n'est exploitable pour les PS que s'il porte des valeurs de la colonne Revenue MTD. */
+function hasRevenueMtdData(facts: {
+  snapshot: { hasRevenueMtdColumn?: boolean } | null;
+  lines: { revenueMtd?: string | null }[];
+}): boolean {
+  return (
+    facts.snapshot?.hasRevenueMtdColumn ??
+    facts.lines.some((line) => line.revenueMtd !== null && line.revenueMtd !== undefined)
+  );
+}
+
 export const NO_SNAPSHOT_WARNING =
   "Aucun instantané Fact_Revenue : les mois réels du classeur sont conservés pour l'instant. Actualisez Fact_Revenue (Sources de données) puis utilisez « Aligner sur Fact_Revenue » sur ce brouillon : les mois réels doivent venir de Fact_Revenue.";
 
@@ -75,6 +95,7 @@ export async function createMrrFromImport(
     alignReport = aligned.report;
     actualsSource = "fact_revenue";
     warnings.push(...alignmentNotices(aligned.report));
+    if (!hasRevenueMtdData(facts)) warnings.push(NO_REVENUE_MTD_WARNING);
     summary = `${summary} ; mois réels alignés sur Fact_Revenue`;
   } else {
     warnings.push(NO_SNAPSHOT_WARNING);
@@ -137,6 +158,7 @@ export async function createMrrFromFacts(
       "Fact_Revenue ne contient aucune valeur de la colonne MRR (instantané ancien ou colonne absente) : actualisez Fact_Revenue depuis Sources de données.",
     );
   }
+  if (!hasRevenueMtdData(facts)) throw new Error(NO_REVENUE_MTD_ERROR);
   const horizon = defaultHorizon(input.closingMonth);
   const actuals = deriveActuals(facts.lines, { closingMonth: input.closingMonth, fromMonth: horizon.start });
   // MRR déjà réel pour les mois après la clôture (factures à période future, accruals) : s'ajoute à la prévision.
@@ -145,6 +167,9 @@ export async function createMrrFromFacts(
     fromMonth: addMonths(input.closingMonth, 1),
   });
   const forecastData = await loadFactForecast(db);
+  if (forecastData.snapshot && !hasRevenueMtdData(forecastData)) {
+    throw new Error(NO_FORECAST_REVENUE_MTD_ERROR);
+  }
   const warnings: string[] = [];
   const derivation = forecastData.snapshot
     ? deriveForecast(forecastData.lines, {

@@ -22,6 +22,7 @@ export async function POST() {
       rowCount: snapshot.rowCount,
       fetchedAt: snapshot.fetchedAt,
       hasMrrColumn: extraction.hasMrrColumn,
+      hasRevenueMtdColumn: extraction.hasRevenueMtdColumn,
       warnings: extraction.warnings,
       discovery: extraction.discovery.slice(0, 60),
     });

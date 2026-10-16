@@ -47,6 +47,11 @@ export type FactRevenueLine = {
    * Source unique du MRR du module MRR : jamais recalculé depuis les montants.
    */
   mrr?: string | null;
+  /**
+   * Colonne `Revenue MTD` : revenu MENSUEL de la ligne pour `periodMonth` (texte converti comme DAX VALUE).
+   * Source unique des Professional Services du module MRR (jamais `Base Amount Ex VAT`).
+   */
+  revenueMtd?: string | null;
 };
 
 export type FactRevenueSnapshotInfo = {
@@ -58,6 +63,8 @@ export type FactRevenueSnapshotInfo = {
   latestInvoiceDate: IsoDate | null;
   /** La colonne MRR existait-elle dans l'extraction ? */
   hasMrrColumn?: boolean;
+  /** La colonne Revenue MTD existait-elle dans l'extraction ? (faux = instantané ancien, à actualiser) */
+  hasRevenueMtdColumn?: boolean;
   warnings?: string[];
   stats?: FactRevenueStats;
 };
