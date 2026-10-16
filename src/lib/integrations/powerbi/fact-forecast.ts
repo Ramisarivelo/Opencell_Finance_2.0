@@ -151,14 +151,28 @@ export async function extractFactForecast(run: Execute, datasetId: string): Prom
   const warnings: string[] = [];
   const [sample] = await run(`EVALUATE TOPN(1, '${TABLE}')`);
   if (!sample) {
-    return { datasetId, lines: [], hasMrrColumn: false, hasRevenueMtdColumn: false, discovery: [], warnings: ["Fact_Revenue est vide."] };
+    return {
+      datasetId,
+      lines: [],
+      hasMrrColumn: false,
+      hasRevenueMtdColumn: false,
+      discovery: [],
+      warnings: ["Fact_Revenue est vide."],
+    };
   }
   const columns = resolveColumns(sample);
   const has = (key: string) => columns.some((c) => columnKey(c.actual) === key);
   for (const required of ["source", "scenario", "longcode"]) {
     if (!has(required)) throw new Error(`Colonne « ${required} » introuvable dans Fact_Revenue.`);
   }
-  for (const optional of ["mrr", "revenuemtd", "endcustomer", "revenuesubcategory", "revenuecategory", "period"]) {
+  for (const optional of [
+    "mrr",
+    "revenuemtd",
+    "endcustomer",
+    "revenuesubcategory",
+    "revenuecategory",
+    "period",
+  ]) {
     if (!has(optional)) warnings.push(`Colonne facultative absente de Fact_Revenue : ${optional}.`);
   }
   const hasMrrColumn = has("mrr");

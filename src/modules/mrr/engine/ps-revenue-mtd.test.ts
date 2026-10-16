@@ -210,7 +210,10 @@ describe("PS prévisionnels = Revenue MTD, toutes sources, par scénario", () =>
     const ps = derivation.scenarios[0].ps[0];
     expect([...ps.values.values()].map((v) => v.toFixed(2))).toEqual(Array(12).fill("1000.00"));
     // Ligne sans Revenue MTD mais avec un contrat : ignorée.
-    const empty = deriveForecast([fc({ month: "2027-01", revenueMtd: null })], { closingMonth: closing, horizon });
+    const empty = deriveForecast([fc({ month: "2027-01", revenueMtd: null })], {
+      closingMonth: closing,
+      horizon,
+    });
     expect(empty.scenarios).toHaveLength(0);
   });
 
@@ -237,7 +240,12 @@ describe("PS prévisionnels = Revenue MTD, toutes sources, par scénario", () =>
     const derivation = deriveForecast(
       [
         fc({ month: "2027-01", revenueMtd: "9792.00", revenueCategory: "Facilities recharge" }),
-        fc({ month: "2027-01", revenueMtd: "10.00", revenueCategory: "Other", revenueSubCategory: "Office lease" }),
+        fc({
+          month: "2027-01",
+          revenueMtd: "10.00",
+          revenueCategory: "Other",
+          revenueSubCategory: "Office lease",
+        }),
         fc({ month: "2027-01", revenueMtd: "300.00" }),
       ],
       { closingMonth: closing, horizon },
@@ -282,7 +290,8 @@ describe("garde-fous", () => {
   });
 
   it("lit Revenue MTD du modèle comme DAX VALUE (texte, virgule décimale, avoir entre parenthèses)", () => {
-    const parse = (raw: unknown) => toForecastLine({ Source: "Forecast", "Revenue MTD": raw }).line.revenueMtd;
+    const parse = (raw: unknown) =>
+      toForecastLine({ Source: "Forecast", "Revenue MTD": raw }).line.revenueMtd;
     expect(parse("1 234,50")).toBe("1234.50");
     expect(parse("(10,00)")).toBe("-10.00");
     expect(parse("")).toBeNull();
@@ -293,9 +302,9 @@ describe("garde-fous", () => {
     const db = await createTestDb();
     const old = real({ month: "2026-03", revenueMtd: null });
     await storeFactRevenueSnapshot(db, { datasetId: "ds", actor: "t@example.test", lines: [old] });
-    await expect(createMrrFromFacts(db, { closingMonth: "2026-09", actor: "t@example.test" })).rejects.toThrow(
-      /Revenue MTD/,
-    );
+    await expect(
+      createMrrFromFacts(db, { closingMonth: "2026-09", actor: "t@example.test" }),
+    ).rejects.toThrow(/Revenue MTD/);
   });
 
   it("refuse aussi des prévisions anciennes sans Revenue MTD", async () => {
@@ -313,9 +322,9 @@ describe("garde-fous", () => {
       warnings: [],
       lines: [fc({ month: "2026-11", revenueMtd: null })],
     });
-    await expect(createMrrFromFacts(db, { closingMonth: "2026-09", actor: "t@example.test" })).rejects.toThrow(
-      /prévisions Power BI/,
-    );
+    await expect(
+      createMrrFromFacts(db, { closingMonth: "2026-09", actor: "t@example.test" }),
+    ).rejects.toThrow(/prévisions Power BI/);
   });
 
   it("crée le MRR avec des PS issus de Revenue MTD (réel et prévision)", async () => {

@@ -12,7 +12,9 @@ export function periodRows(invoice: FactRevenueLine): FactRevenueLine[] {
   if (kind === "other") {
     const month = invoice.periodStartDate?.slice(0, 7) ?? invoice.invoiceDate?.slice(0, 7) ?? null;
     // Catégories hors MRR / PS (ex. Facilities recharge) : elles portent un Revenue MTD, jamais repris.
-    return [{ ...invoice, period: month, periodMonth: month, mrr: "0.00", revenueMtd: invoice.baseAmountExVat }];
+    return [
+      { ...invoice, period: month, periodMonth: month, mrr: "0.00", revenueMtd: invoice.baseAmountExVat },
+    ];
   }
   const { allocations } = allocateInvoice(invoice);
   if (allocations.length === 0) {

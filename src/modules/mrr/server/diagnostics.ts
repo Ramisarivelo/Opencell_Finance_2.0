@@ -458,9 +458,7 @@ export function psDiagnostics(
     warnings = psYearWarnings(content).map((w) => w.message);
   }
   const rawYears = [
-    ...new Set(
-      [...real, ...forecast].map((l) => l.periodMonth?.slice(0, 4)).filter((y): y is string => !!y),
-    ),
+    ...new Set([...real, ...forecast].map((l) => l.periodMonth?.slice(0, 4)).filter((y): y is string => !!y)),
   ].sort();
   const groups = new Map<string, PsDiagnostics["byCategory"][number] & { sums: Dec[] }>();
   for (const r of asRows(real, forecast)) {

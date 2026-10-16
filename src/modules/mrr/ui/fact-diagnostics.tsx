@@ -391,8 +391,7 @@ export function FactDiagnosticsPanel({
                     {data.ps.byCategory.map((g) => (
                       <tr key={`${g.origin}${g.source}${g.category}`} className="border-t border-line">
                         <td className="py-1 pr-3">
-                          {g.origin} · {g.source} · {g.category}{" "}
-                          {g.ps && <Badge variant="brand">PS</Badge>}
+                          {g.origin} · {g.source} · {g.category} {g.ps && <Badge variant="brand">PS</Badge>}
                         </td>
                         {g.totals.map((t, i) => (
                           <td key={data.ps.rawYears[i]} className="figure py-1 pl-3 text-right">

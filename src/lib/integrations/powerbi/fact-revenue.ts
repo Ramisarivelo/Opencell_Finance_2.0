@@ -294,7 +294,9 @@ export async function extractRealFactRevenue(
       "La colonne Period est absente de Fact_Revenue : le MRR ne peut pas être rattaché à un mois.",
     );
   }
-  const absent = missing.filter((c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Revenue MTD" && c !== "Period");
+  const absent = missing.filter(
+    (c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Revenue MTD" && c !== "Period",
+  );
   if (absent.length) warnings.push(`Colonnes facultatives absentes de Fact_Revenue : ${absent.join(", ")}.`);
 
   const actualPeriod = columns.find((c) => c.alias === "Period")?.actual;
@@ -429,8 +431,9 @@ export async function storeFactRevenueSnapshot(
       seq.set(key, n + 1);
       return { ...line, snapshotId: snapshot.id, seq: n };
     });
-    for (let i = 0; i < values.length; i += 1000) {
-      await tx.insert(factRevenueLine).values(values.slice(i, i + 1000));
+    // 500 lignes × 33 colonnes : sous la limite de 32 767 paramètres d'une requête (PGlite local).
+    for (let i = 0; i < values.length; i += 500) {
+      await tx.insert(factRevenueLine).values(values.slice(i, i + 500));
     }
     await tx.delete(factRevenueSnapshot).where(ne(factRevenueSnapshot.id, snapshot.id));
     return snapshot;
