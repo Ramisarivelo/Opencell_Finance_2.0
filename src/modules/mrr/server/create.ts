@@ -1,3 +1,4 @@
+import { addMonths } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
 import type { Db } from "@/lib/db";
 import { loadFactForecast } from "@/lib/integrations/powerbi/fact-forecast";
@@ -138,6 +139,11 @@ export async function createMrrFromFacts(
   }
   const horizon = defaultHorizon(input.closingMonth);
   const actuals = deriveActuals(facts.lines, { closingMonth: input.closingMonth, fromMonth: horizon.start });
+  // MRR déjà réel pour les mois après la clôture (factures à période future, accruals) : s'ajoute à la prévision.
+  const realFuture = deriveActuals(facts.lines, {
+    closingMonth: horizon.end,
+    fromMonth: addMonths(input.closingMonth, 1),
+  });
   const forecastData = await loadFactForecast(db);
   const warnings: string[] = [];
   const derivation = forecastData.snapshot
@@ -170,7 +176,13 @@ export async function createMrrFromFacts(
       );
     }
   }
-  const { content, usedForecast } = contentFromFacts(actuals, derivation, DEFAULT_SCENARIOS, horizon);
+  const { content, usedForecast } = contentFromFacts(
+    actuals,
+    derivation,
+    DEFAULT_SCENARIOS,
+    horizon,
+    realFuture,
+  );
   let actualPeak = new D(0);
   for (const month of new Set(actuals.licensing.flatMap((i) => [...i.values.keys()]))) {
     const total = actuals.licensing.reduce((acc, i) => acc.plus(i.values.get(month) ?? 0), new D(0));

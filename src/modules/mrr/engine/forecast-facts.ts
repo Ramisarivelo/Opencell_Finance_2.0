@@ -313,11 +313,42 @@ export function deriveForecast(
   return { scenarios, report };
 }
 
+/** Additionne par identité et par mois les valeurs d'un MRR réel futur à celles de la prévision. */
+function mergeIdentities(forecast: ForecastIdentity[], realFuture: Actuals | null): ForecastIdentity[] {
+  if (!realFuture || realFuture.licensing.length === 0) return forecast;
+  const merged = new Map<string, ForecastIdentity>();
+  for (const identity of forecast)
+    merged.set(identity.key, { ...identity, values: new Map(identity.values) });
+  for (const real of realFuture.licensing) {
+    const target = merged.get(real.key);
+    if (target) {
+      for (const [month, amount] of real.values) {
+        target.values.set(month, (target.values.get(month) ?? ZERO).plus(amount));
+      }
+      continue;
+    }
+    merged.set(real.key, {
+      key: real.key,
+      client: real.client,
+      projectCode: real.projectCode,
+      projectName: real.projectName,
+      product: real.product,
+      frequency: real.frequency,
+      vatPercent: real.vatPercent,
+      values: new Map(real.values),
+    });
+  }
+  return [...merged.values()];
+}
+
 /**
  * Contenu d'un MRR « à partir de Power BI » : mois réels (≤ clôture) = MRR réel de Fact_Revenue
  * (`actuals`), mois de prévision = MRR des lignes prévisionnelles du modèle, par scénario.
  *
- * Pour un scénario ayant des lignes de prévision : un mois qui porte au moins une ligne de prévision
+ * Mois futurs : MRR réel déjà facturé pour ce mois (`realFuture`) + lignes de prévision, ajoutés par
+ * identité (cf. diagnostic Power BI : Oct. 2026 = Forecast 197 129 + Invoice 242 952 + Accrual 8 500).
+ * Pour un scénario ayant des lignes de prévision : un mois qui porte au moins une ligne (réelle future ou de
+ * prévision)
  * est repris EXCLUSIVEMENT de ces lignes (une identité réelle absente de ce mois vaut 0 : c'est ainsi
  * qu'un arrêt apparaît, au mois exact où Power BI s'arrête) ; un mois sans aucune ligne de prévision
  * prolonge à plat le mois précédent (signalé dans `flatMonths`). Sans ligne de prévision pour un
@@ -328,6 +359,7 @@ export function contentFromFacts(
   forecast: ForecastDerivation | null,
   defaults: ContentScenario[],
   horizon: Horizon,
+  realFuture: Actuals | null = null,
 ): { content: MrrContent; usedForecast: boolean } {
   if (!forecast || forecast.scenarios.length === 0) {
     return { content: contentFromActuals(actuals, defaults, horizon), usedForecast: false };
@@ -338,7 +370,10 @@ export function contentFromFacts(
   const lines: ContentLine[] = [];
   const ps: ContentPs[] = base.ps.filter((row) => row.month <= closing);
   const forecastMonths = monthRange(addMonths(closing, 1), horizon.end);
-  for (const entry of forecast.scenarios) {
+  for (const scenarioEntry of forecast.scenarios) {
+    // MRR d'un mois futur = MRR RÉEL déjà présent pour ce mois (factures Pennylane / Legacy, accruals)
+    // + lignes de prévision générées, comme la somme de la colonne MRR de Fact_Revenue dans Power BI.
+    const entry = { ...scenarioEntry, licensing: mergeIdentities(scenarioEntry.licensing, realFuture) };
     const key = entry.scenario.key;
     const own = base.lines.filter((l) => l.scenarioKey === key);
     const byKey = new Map(own.map((l) => [identityKeyOf(l.projectCode, l.product, l.client), l] as const));
