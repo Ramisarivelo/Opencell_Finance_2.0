@@ -75,9 +75,9 @@ async function main() {
   for (const month of monthRange("2026-10", "2027-12")) {
     for (const scenario of ["Base case", "Sales case"]) {
       for (const identity of base.values()) {
-        const { amount, ...rest } = identity;
+        const { amount, endCustomer, longCode, project, revenueSubCategory } = identity;
         // Arrêt d'un code en décembre 2026 (il n'y a simplement plus de ligne ensuite).
-        if (identity.longCode === "SU-HOO-01" && month > "2026-12") continue;
+        if (longCode === "SU-HOO-01" && month > "2026-12") continue;
         // Hausse d'un produit à partir de mars 2027 (base case seulement).
         const factor =
           identity.longCode === "SU-ACME-01" &&
@@ -86,7 +86,7 @@ async function main() {
           scenario === "Base case"
             ? 1.125
             : 1;
-        push(scenario, month, { ...rest, scenario, mrr: null }, amount * factor);
+        push(scenario, month, { endCustomer, longCode, project, revenueSubCategory }, amount * factor);
       }
     }
     // Nouveau produit sur un code déjà actif, à partir de 2027-01.
