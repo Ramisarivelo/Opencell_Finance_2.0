@@ -511,6 +511,8 @@ export type AlignReport = {
   changedValues: number;
   psReplaced: number;
   psAdded: number;
+  /** Instantané sans Revenue MTD : les PS réels du classeur ont été conservés tels quels. */
+  psKept?: boolean;
   /** Lignes du classeur sans équivalent dans les mois réels de Fact_Revenue (au plus 100 détaillées). */
   unmatched?: UnmatchedLine[];
   /** Σ des MRR du classeur à la clôture remplacés par 0 faute de correspondance. */
@@ -720,6 +722,7 @@ export function alignActuals(
   // Sans Revenue MTD dans l'instantané (ancien), les PS réels du classeur sont conservés tels quels :
   // jamais de remplacement par des montants dérivés d'autre chose.
   const keepFilePs = actuals.report.noRevenueMtdData;
+  report.psKept = keepFilePs;
   for (const row of content.ps) {
     if (row.month <= closing && !keepFilePs) report.psReplaced++;
     else ps.push(row);

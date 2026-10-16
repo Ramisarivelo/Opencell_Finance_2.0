@@ -95,7 +95,6 @@ export async function createMrrFromImport(
     alignReport = aligned.report;
     actualsSource = "fact_revenue";
     warnings.push(...alignmentNotices(aligned.report));
-    if (!hasRevenueMtdData(facts)) warnings.push(NO_REVENUE_MTD_WARNING);
     summary = `${summary} ; mois réels alignés sur Fact_Revenue`;
   } else {
     warnings.push(NO_SNAPSHOT_WARNING);
@@ -245,6 +244,7 @@ export async function createMrrFromFacts(
 /** Avis sur l'alignement : lignes du classeur absentes de Fact_Revenue et écarts de clôture par code. */
 export function alignmentNotices(report: AlignReport): string[] {
   const out: string[] = [];
+  if (report.psKept) out.push(NO_REVENUE_MTD_WARNING);
   if (report.unmatchedLines > 0) {
     const top = (report.unmatched ?? [])
       .slice(0, 3)
