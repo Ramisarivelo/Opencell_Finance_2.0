@@ -48,7 +48,9 @@ function invoice(month: string, amount: string): FactRevenueLine {
     salesStatus: null,
     scenario: null,
     source: null,
-    period: null,
+    period: `${month}-01`,
+    periodMonth: month,
+    mrr: amount,
   };
 }
 

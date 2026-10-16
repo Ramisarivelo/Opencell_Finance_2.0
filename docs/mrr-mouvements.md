@@ -9,6 +9,16 @@ Pour chaque version : **mois × code projet (Long code) × scénario → MRR**, 
 produits) du code. Les lignes (client × code × produit, MRR mensuel) restent la donnée éditable ; la table par code et
 les mouvements en sont **dérivés** (rien d'autre n'est stocké).
 
+## Source du MRR (Fact_Revenue)
+
+Le MRR mensuel par code, mois, scénario (et sous-catégorie pour le détail) est la **somme de la colonne `MRR` de
+`Fact_Revenue`** pour la `Period` du mois (texte converti comme DAX `VALUE`, repli sur 0) : aucune répartition
+de montant sur des périodes de service, aucune dérivation depuis `Base Amount Ex VAT`. Mois ≤ clôture : lignes
+réelles (Pennylane / Legacy) comptées une fois ; mois > clôture : lignes de prévision par scénario. Détail,
+hypothèses et contrôles dans [mrr-fact-revenue-forecast.md](mrr-fact-revenue-forecast.md) ; requêtes de
+comparaison dans [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md). Conséquence : un code qui
+s'arrête en juillet (MRR de juillet = 0) churne en juillet, au mois exact où la colonne `MRR` s'arrête.
+
 ## Règle
 
 Pour chaque ligne (code, mois, scénario), `MRR` = MRR du code, `PrevMRR` = MRR du même code et scénario le mois

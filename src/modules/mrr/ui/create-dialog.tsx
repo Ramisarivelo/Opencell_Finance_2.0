@@ -209,12 +209,12 @@ export function CreateDialog({
             <ul className="list-disc space-y-1 pl-5 text-xs text-ink-2">
               <li>
                 <strong>Mois réels</strong> (jusqu'à la clôture) : lignes de Fact_Revenue dont la Source est
-                Pennylane ou Legacy, montants étalés sur leur période de service.
+                Pennylane ou Legacy ; le MRR est la somme de la colonne MRR par Period (aucun montant étalé).
               </li>
               <li>
                 <strong>Mois de prévision</strong> : lignes de Fact_Revenue dont la Source est autre, par
-                scénario (colonne Scenario : « Base case » → BC…). Sans prévision extraite, la prévision est
-                prolongée à plat.
+                scénario (colonne Scenario : « Base case » → BC…), MRR de la colonne MRR par Period. Sans
+                prévision extraite, la prévision est prolongée à plat.
               </li>
               <li>Mouvements calculés par code projet × scénario (règle DAX, comme Power BI).</li>
             </ul>

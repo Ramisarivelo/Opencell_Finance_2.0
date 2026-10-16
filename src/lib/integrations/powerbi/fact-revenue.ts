@@ -1,13 +1,20 @@
 import "server-only";
 import { desc, eq, ne } from "drizzle-orm";
-import type { FactRevenueData, FactRevenueLine } from "@/lib/contracts/fact-revenue";
+import {
+  type FactRevenueData,
+  type FactRevenueLine,
+  type FactRevenueStats,
+  invoiceLevelLines,
+} from "@/lib/contracts/fact-revenue";
 import { type IsoDate, toIsoDate } from "@/lib/core/dates";
-import { toDecimal } from "@/lib/core/money";
+import { toDecimal, ZERO } from "@/lib/core/money";
 import { cleanText } from "@/lib/core/text";
 import type { Db } from "@/lib/db";
 import { factRevenueLine, factRevenueSnapshot } from "@/lib/db/schema";
 import type { PowerBiConfig } from "@/lib/server/env";
-import { EXECUTE_QUERIES_MAX_VALUES, executeDax, resolveDatasetId } from "./client";
+import { type DaxRow, daxString, executeDax, resolveDatasetId } from "./client";
+import { fetchScope } from "./fact-forecast";
+import { parseLooseNumber, parsePeriodMonth } from "./fact-forecast-parse";
 
 const TABLE = "Fact_Revenue";
 
@@ -40,7 +47,12 @@ const COLUMNS = {
   Scenario: "scenario",
   Source: "source",
   Period: "period",
+  TransType: "transType",
+  MRR: "mrr",
 } as const satisfies Record<string, keyof FactRevenueLine>;
+
+/** Colonnes sans lesquelles l'extraction n'a pas de sens. */
+const REQUIRED = ["Source", "Long code"];
 
 const DATE_FIELDS = new Set<keyof FactRevenueLine>([
   "invoiceDate",
@@ -53,38 +65,124 @@ const DATE_FIELDS = new Set<keyof FactRevenueLine>([
 const MONEY_FIELDS = new Set<keyof FactRevenueLine>(["baseAmountExVat", "amountVat", "amountIncVat"]);
 
 /**
- * Données RÉELLES = lignes dont la source est Pennylane ou Legacy (pas de filtre sur TransType :
- * les autres sources de Fact_Revenue sont du prévisionnel ou des accruals).
+ * Données RÉELLES = lignes dont la source est Pennylane ou Legacy (pas de filtre sur TransType ni sur
+ * Scenario : les autres sources de Fact_Revenue sont du prévisionnel ou des accruals).
  */
-const REAL_SOURCE = `LOWER(TRIM('${TABLE}'[Source])) IN { "pennylane", "legacy" }`;
+export const REAL_SOURCE = `LOWER(TRIM('${TABLE}'[Source])) IN { "pennylane", "legacy" }`;
 
-function selectColumns(): string {
-  return Object.keys(COLUMNS)
-    .map((column) => `"${column}", '${TABLE}'[${column}]`)
-    .join(",\n    ");
+const columnKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+type ResolvedColumn = { alias: string; actual: string };
+
+/** Colonnes de COLUMNS réellement présentes dans le modèle (noms comparés sans casse ni ponctuation). */
+export function resolveRealColumns(sample: DaxRow): { columns: ResolvedColumn[]; missing: string[] } {
+  const present = new Map<string, string>();
+  for (const name of Object.keys(sample)) present.set(columnKey(name), name);
+  const columns: ResolvedColumn[] = [];
+  const missing: string[] = [];
+  for (const canonical of Object.keys(COLUMNS)) {
+    const actual = present.get(columnKey(canonical));
+    if (actual) columns.push({ alias: canonical, actual });
+    else missing.push(canonical);
+  }
+  return { columns, missing };
 }
 
-function rangeQuery(from: IsoDate, to: IsoDate): string {
-  const [fy, fm, fd] = from.split("-").map(Number);
-  const [ty, tm, td] = to.split("-").map(Number);
-  return `EVALUATE
-SELECTCOLUMNS(
-  FILTER('${TABLE}',
-    ${REAL_SOURCE} &&
-    '${TABLE}'[Invoice date] >= DATE(${fy}, ${fm}, ${fd}) &&
-    '${TABLE}'[Invoice date] < DATE(${ty}, ${tm}, ${td})),
-    ${selectColumns()}
-)`;
+export type PeriodKind = "date" | "number" | "text";
+
+/** Type de la colonne Period, d'après une valeur renvoyée par Power BI (les dates arrivent en ISO). */
+export function periodKindOf(sample: unknown): PeriodKind {
+  if (typeof sample === "number") return "number";
+  if (typeof sample === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(sample)) return "date";
+  return "text";
 }
 
-const BOUNDS_QUERY = `EVALUATE ROW(
-  "first", CALCULATE(MIN('${TABLE}'[Invoice date]), FILTER('${TABLE}', ${REAL_SOURCE})),
-  "last", CALCULATE(MAX('${TABLE}'[Invoice date]), FILTER('${TABLE}', ${REAL_SOURCE})))`;
+function addMonthIso(year: number, month: number): [number, number] {
+  return month === 12 ? [year + 1, 1] : [year, month + 1];
+}
 
-function toLine(row: Record<string, unknown>): FactRevenueLine {
+/** Filtre DAX sur un groupe de valeurs brutes de Period (`null` = Period vide). */
+export function periodFilter(kind: PeriodKind, values: unknown[]): string {
+  const col = `'${TABLE}'[Period]`;
+  const parts: string[] = [];
+  const concrete = values.filter(
+    (v) => v !== null && v !== undefined && !(typeof v === "string" && v === ""),
+  );
+  const hasBlank = concrete.length !== values.length;
+  if (concrete.length) {
+    if (kind === "date") {
+      const months = new Set<string>();
+      for (const v of concrete) {
+        const m = parsePeriodMonth(v).month;
+        if (m) months.add(m);
+      }
+      for (const m of [...months].sort()) {
+        const [y, mo] = m.split("-").map(Number);
+        const [ny, nm] = addMonthIso(y, mo);
+        parts.push(`(${col} >= DATE(${y}, ${mo}, 1) && ${col} < DATE(${ny}, ${nm}, 1))`);
+      }
+    } else if (kind === "number") {
+      parts.push(`${col} IN { ${concrete.map((v) => Number(v)).join(", ")} }`);
+    } else {
+      parts.push(`${col} IN { ${concrete.map((v) => daxString(String(v))).join(", ")} }`);
+    }
+  }
+  if (hasBlank) parts.push(kind === "text" ? `(ISBLANK(${col}) || ${col} = "")` : `ISBLANK(${col})`);
+  return parts.length ? `(${parts.join(" || ")})` : "FALSE()";
+}
+
+/** Regroupe les valeurs distinctes de Period par année (illisibles et vides : groupes à part). */
+export function groupPeriods(distinct: unknown[]): { label: string; values: unknown[] }[] {
+  const groups = new Map<string, unknown[]>();
+  for (const v of distinct) {
+    const blank = v === null || v === undefined || v === "";
+    const label = blank ? "sans période" : (parsePeriodMonth(v).month?.slice(0, 4) ?? "période illisible");
+    groups.set(label, [...(groups.get(label) ?? []), v]);
+  }
+  return [...groups.entries()]
+    .map(([label, values]) => ({ label, values }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+export type ExtractionProgress = { done: number; total: number; label: string; rows: number };
+
+export type RealExtraction = {
+  datasetId: string;
+  lines: FactRevenueLine[];
+  hasMrrColumn: boolean;
+  warnings: string[];
+  stats: FactRevenueStats;
+};
+
+/** Lignes et Σ MRR par Source × TransType × Scenario × mois (avant dédoublonnage). */
+export function rawCellStats(lines: FactRevenueLine[]): FactRevenueStats["rawCells"] {
+  const cells = new Map<
+    string,
+    FactRevenueStats["rawCells"][number] & { sum: ReturnType<typeof toDecimal> }
+  >();
+  for (const line of lines) {
+    const key = [line.source, line.transType, line.scenario, line.periodMonth].join("\u0000");
+    const cell = cells.get(key) ?? {
+      source: line.source,
+      transType: line.transType ?? null,
+      scenario: line.scenario,
+      month: line.periodMonth ?? null,
+      rows: 0,
+      mrr: "0.00",
+      sum: ZERO,
+    };
+    cell.rows++;
+    cell.sum = (cell.sum ?? ZERO).plus(toDecimal(line.mrr) ?? ZERO);
+    cells.set(key, cell);
+  }
+  return [...cells.values()].map(({ sum, ...cell }) => ({ ...cell, mrr: (sum ?? ZERO).toFixed(2) }));
+}
+
+function toLine(row: DaxRow): FactRevenueLine & { periodError?: string; mrrError?: boolean } {
   const line = {} as Record<keyof FactRevenueLine, string | null>;
   for (const [column, field] of Object.entries(COLUMNS)) {
     const raw = row[column];
+    if (field === "period" || field === "mrr") continue;
     if (DATE_FIELDS.has(field)) {
       line[field] = toIsoDate(raw);
     } else if (MONEY_FIELDS.has(field)) {
@@ -97,86 +195,202 @@ function toLine(row: Record<string, unknown>): FactRevenueLine {
       line[field] = cleanText(raw);
     }
   }
-  if (!line.invoiceId) throw new Error("Ligne Fact_Revenue sans Invoice ID.");
+  const rawPeriod = row.Period;
+  const period = parsePeriodMonth(rawPeriod);
+  line.period = rawPeriod === null || rawPeriod === undefined ? null : String(rawPeriod);
+  line.periodMonth = period.month;
+  const mrr = parseLooseNumber(row.MRR);
+  line.mrr = mrr === null ? null : mrr.toFixed(2);
+  const mrrError = row.MRR !== null && row.MRR !== undefined && String(row.MRR).trim() !== "" && mrr === null;
+  // Une ligne sans identifiant de facture (ex. Legacy) reste exploitable : le MRR ne dépend pas de l'ID.
+  line.invoiceId ??= "";
   line.invoiceLineId ??= "";
-  return line as FactRevenueLine;
-}
-
-function addMonthsIso(date: IsoDate, months: number): IsoDate {
-  const [y, m] = date.split("-").map(Number);
-  const index = y * 12 + (m - 1) + months;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}-01`;
-}
-
-/** Extrait une plage, en la découpant si Power BI refuse ou approche la limite de valeurs. */
-async function fetchRange(
-  config: PowerBiConfig,
-  datasetId: string,
-  from: IsoDate,
-  to: IsoDate,
-  months: number,
-): Promise<Record<string, unknown>[]> {
-  const columns = Object.keys(COLUMNS).length;
-  try {
-    const rows = await executeDax(config, rangeQuery(from, to), datasetId);
-    if (rows.length * columns < EXECUTE_QUERIES_MAX_VALUES * 0.95 || months <= 1) return rows;
-  } catch (error) {
-    if (months <= 1) throw error;
-  }
-  const half = Math.max(1, Math.floor(months / 2));
-  const middle = addMonthsIso(from, half);
-  return [
-    ...(await fetchRange(config, datasetId, from, middle, half)),
-    ...(await fetchRange(config, datasetId, middle, to, months - half)),
-  ];
+  return { ...(line as unknown as FactRevenueLine), periodError: period.error, mrrError };
 }
 
 /**
- * Lignes de factures réelles de Fact_Revenue.
- *
- * Comme l'ancien pipeline d'analyse : si le modèle porte plusieurs scénarios,
- * seul « Base case » est conservé (les factures y sont dupliquées par scénario),
- * et une ligne répétée à l'identique (facture, ligne, montant) n'est gardée qu'une fois.
+ * Clé de doublon d'une ligne RÉELLE : la même ligne de facture, pour le même mois, avec le même MRR et
+ * le même montant, n'est comptée qu'une fois quel que soit son `Scenario` (le modèle peut dupliquer les
+ * lignes réelles par scénario). Deux périodes différentes d'une même ligne de facture ne sont JAMAIS des
+ * doublons : une ligne annuelle est répétée sur douze `Period`, chacune avec son MRR mensuel.
  */
-export async function fetchFactRevenueInvoices(
-  config: PowerBiConfig,
-): Promise<{ datasetId: string; lines: FactRevenueLine[] }> {
-  const datasetId = await resolveDatasetId(config);
-  const [bounds] = await executeDax(config, BOUNDS_QUERY, datasetId);
-  const first = toIsoDate(bounds?.first);
-  const last = toIsoDate(bounds?.last);
-  if (!first || !last) return { datasetId, lines: [] };
+export function realRowKey(line: FactRevenueLine): string {
+  return [
+    line.invoiceId,
+    line.invoiceLineId,
+    line.periodMonth ?? line.period ?? "",
+    line.longCode ?? "",
+    line.revenueSubCategory ?? "",
+    line.endCustomer ?? "",
+    line.mrr ?? "",
+    line.baseAmountExVat ?? "",
+  ].join("\u0000");
+}
 
-  const rows: Record<string, unknown>[] = [];
-  const firstYear = Number(first.slice(0, 4));
-  const lastYear = Number(last.slice(0, 4));
-  for (let year = firstYear; year <= lastYear; year++) {
-    rows.push(...(await fetchRange(config, datasetId, `${year}-01-01`, `${year + 1}-01-01`, 12)));
+export function dedupeRealRows(lines: FactRevenueLine[]): { lines: FactRevenueLine[]; collapsed: number } {
+  const seen = new Set<string>();
+  const out: FactRevenueLine[] = [];
+  for (const line of lines) {
+    const key = realRowKey(line);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(line);
+  }
+  return { lines: out, collapsed: lines.length - out.length };
+}
+
+type Execute = (query: string) => Promise<DaxRow[]>;
+
+/**
+ * Extrait TOUTES les lignes réelles de Fact_Revenue, une par facture × ligne × `Period`.
+ *
+ * Le filtre porte sur `Period` (pas sur la date de facture) : une facture datée de l'année N dont les
+ * périodes tombent en N+1 doit être complète, et des lignes sans date de facture ne doivent pas
+ * disparaître. Les valeurs distinctes de Period sont regroupées par année ; chaque groupe est une requête,
+ * redécoupée par préfixe de Long code si Power BI approche ses limites (100 000 lignes / 1 000 000 de
+ * valeurs). Les groupes sont lus 3 par 3 ; `onProgress` est appelé à chaque groupe terminé.
+ */
+export async function extractRealFactRevenue(
+  run: Execute,
+  datasetId: string,
+  onProgress?: (progress: ExtractionProgress) => void,
+): Promise<RealExtraction> {
+  const warnings: string[] = [];
+  const [sample] = await run(`EVALUATE TOPN(1, '${TABLE}')`);
+  if (!sample) {
+    return {
+      datasetId,
+      lines: [],
+      hasMrrColumn: false,
+      warnings: ["Fact_Revenue est vide."],
+      stats: { rawCells: [], emptyMrr: 0, unreadableMrr: 0, unreadablePeriod: 0, collapsed: 0 },
+    };
+  }
+  const { columns, missing } = resolveRealColumns(sample);
+  const has = (name: string) => columns.some((c) => c.alias === name);
+  for (const required of REQUIRED) {
+    if (!has(required)) throw new Error(`Colonne « ${required} » introuvable dans Fact_Revenue.`);
+  }
+  const hasMrrColumn = has("MRR");
+  if (!hasMrrColumn) {
+    warnings.push(
+      "La colonne MRR est absente de Fact_Revenue : aucun MRR réel ne peut être calculé (le MRR n'est jamais déduit des montants).",
+    );
+  }
+  if (!has("Period")) {
+    warnings.push(
+      "La colonne Period est absente de Fact_Revenue : le MRR ne peut pas être rattaché à un mois.",
+    );
+  }
+  const absent = missing.filter((c) => !REQUIRED.includes(c) && c !== "MRR" && c !== "Period");
+  if (absent.length) warnings.push(`Colonnes facultatives absentes de Fact_Revenue : ${absent.join(", ")}.`);
+
+  const actualPeriod = columns.find((c) => c.alias === "Period")?.actual;
+  const base = `(${REAL_SOURCE})`;
+  type Chunk = { label: string; filter: string };
+  let chunks: Chunk[];
+  if (actualPeriod) {
+    const distinct = await run(
+      `EVALUATE DISTINCT(SELECTCOLUMNS(FILTER('${TABLE}', ${REAL_SOURCE}), "p", '${TABLE}'[${actualPeriod}]))`,
+    );
+    const kind = periodKindOf(
+      distinct.map((row) => row.p).find((v) => v !== null && v !== undefined && v !== ""),
+    );
+    const groups = groupPeriods(distinct.map((row) => row.p));
+    chunks = groups.map((g) => ({ label: g.label, filter: `${base} && ${periodFilter(kind, g.values)}` }));
+    // Garde-fou : lignes dont Period n'est pas dans la liste (apparues entre-temps).
+    if (distinct.length === 0) chunks = [{ label: "toutes", filter: base }];
+  } else {
+    chunks = [{ label: "toutes", filter: base }];
   }
 
-  let lines = rows.map(toLine);
-  const scenarios = new Set(lines.map((line) => line.scenario).filter(Boolean));
-  if (scenarios.has("Base case")) lines = lines.filter((line) => line.scenario === "Base case");
+  const raw: DaxRow[][] = [];
+  let done = 0;
+  let rowsSoFar = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < chunks.length) {
+      const chunk = chunks[next++];
+      const rows = await fetchScope(
+        run,
+        { base: chunk.filter, scenario: null, code: { kind: "all" } },
+        columns,
+      );
+      raw.push(rows);
+      done++;
+      rowsSoFar += rows.length;
+      onProgress?.({ done, total: chunks.length, label: chunk.label, rows: rowsSoFar });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, chunks.length) }, worker));
 
-  const seen = new Set<string>();
-  lines = lines.filter((line) => {
-    const key = `${line.invoiceId}\u0000${line.invoiceLineId}\u0000${line.baseAmountExVat}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return { datasetId, lines };
+  let unreadablePeriods = 0;
+  let unreadableMrr = 0;
+  let withoutMrr = 0;
+  const examples = new Set<string>();
+  const parsed: FactRevenueLine[] = [];
+  for (const row of raw.flat()) {
+    const { periodError, mrrError, ...line } = toLine(row);
+    if (periodError) {
+      unreadablePeriods++;
+      if (examples.size < 3) examples.add(periodError);
+    }
+    if (mrrError) unreadableMrr++;
+    if (line.mrr === null) withoutMrr++;
+    parsed.push(line);
+  }
+  const rawCells = rawCellStats(parsed);
+  const { lines, collapsed } = dedupeRealRows(parsed);
+  if (collapsed) {
+    warnings.push(
+      `${collapsed} ligne(s) réelle(s) en double écartée(s) (même facture, ligne, période, code, MRR et montant, par exemple répétées par scénario).`,
+    );
+  }
+  if (unreadablePeriods) {
+    warnings.push(
+      `${unreadablePeriods} ligne(s) avec une période illisible (ex. ${[...examples].join(" ; ")}) : elles n'entrent dans aucun mois de MRR.`,
+    );
+  }
+  if (unreadableMrr) warnings.push(`${unreadableMrr} valeur(s) MRR illisible(s), traitées comme absentes.`);
+  if (hasMrrColumn && withoutMrr > 0) {
+    warnings.push(`${withoutMrr} ligne(s) sans valeur MRR (vide ou illisible) : comptées pour 0.`);
+  }
+  return {
+    datasetId,
+    lines,
+    hasMrrColumn,
+    warnings,
+    stats: { rawCells, emptyMrr: withoutMrr, unreadableMrr, unreadablePeriod: unreadablePeriods, collapsed },
+  };
+}
+
+/** Extraction réelle depuis Power BI. */
+export async function fetchFactRevenueInvoices(
+  config: PowerBiConfig,
+  onProgress?: (progress: ExtractionProgress) => void,
+): Promise<RealExtraction> {
+  const datasetId = await resolveDatasetId(config);
+  return extractRealFactRevenue((query) => executeDax(config, query, datasetId), datasetId, onProgress);
 }
 
 /** Enregistre une nouvelle extraction et supprime les précédentes. */
 export async function storeFactRevenueSnapshot(
   db: Db,
-  input: { datasetId: string; lines: FactRevenueLine[]; actor: string },
+  input: {
+    datasetId: string;
+    lines: FactRevenueLine[];
+    actor: string;
+    hasMrrColumn?: boolean;
+    warnings?: string[];
+    stats?: FactRevenueStats;
+  },
 ) {
   const latest = input.lines.reduce<IsoDate | null>(
     (max, line) => (line.invoiceDate && (!max || line.invoiceDate > max) ? line.invoiceDate : max),
     null,
   );
+  const hasMrrColumn =
+    input.hasMrrColumn ?? input.lines.some((line) => line.mrr !== null && line.mrr !== undefined);
   return db.transaction(async (tx) => {
     const [snapshot] = await tx
       .insert(factRevenueSnapshot)
@@ -185,6 +399,9 @@ export async function storeFactRevenueSnapshot(
         datasetId: input.datasetId,
         rowCount: input.lines.length,
         latestInvoiceDate: latest,
+        hasMrrColumn,
+        warnings: input.warnings ?? [],
+        stats: input.stats ?? null,
       })
       .returning();
     const seq = new Map<string, number>();
@@ -202,8 +419,7 @@ export async function storeFactRevenueSnapshot(
   });
 }
 
-/** Dernière extraction stockée (vide si aucune). */
-export async function loadFactRevenue(db: Db): Promise<FactRevenueData> {
+async function loadAllRows(db: Db): Promise<FactRevenueData> {
   const [snapshot] = await db
     .select()
     .from(factRevenueSnapshot)
@@ -220,7 +436,27 @@ export async function loadFactRevenue(db: Db): Promise<FactRevenueData> {
       datasetId: snapshot.datasetId,
       rowCount: snapshot.rowCount,
       latestInvoiceDate: snapshot.latestInvoiceDate,
+      hasMrrColumn: snapshot.hasMrrColumn,
+      warnings: (snapshot.warnings ?? []) as string[],
+      stats: (snapshot.stats ?? undefined) as FactRevenueStats | undefined,
     },
     lines,
   };
+}
+
+/**
+ * Dernière extraction stockée, une ligne par FACTURE (facturation, FAE, retards) : les répétitions par
+ * période sont repliées à la lecture (`invoiceLevelLines`). Vide si aucune extraction.
+ */
+export async function loadFactRevenue(db: Db): Promise<FactRevenueData> {
+  const data = await loadAllRows(db);
+  return { snapshot: data.snapshot, lines: invoiceLevelLines(data.lines) };
+}
+
+/**
+ * Dernière extraction stockée, TOUTES les lignes (une par facture × ligne × période) : source du MRR
+ * réel du module MRR (colonne `MRR` par `Period`).
+ */
+export async function loadFactRevenueRows(db: Db): Promise<FactRevenueData> {
+  return loadAllRows(db);
 }

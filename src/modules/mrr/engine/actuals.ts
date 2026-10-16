@@ -1,4 +1,4 @@
-import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
+import { type FactRevenueLine, invoiceLevelLines } from "@/lib/contracts/fact-revenue";
 import {
   addMonths,
   daysInMonth,
@@ -16,25 +16,21 @@ import type { ContentLine, ContentPs, ContentScenario, Horizon, MrrContent } fro
 import { type Frequency, q } from "./schema";
 
 /**
- * Mois réels du MRR depuis les factures Fact_Revenue (Source = Pennylane ou Legacy).
+ * Mois réels du MRR depuis Fact_Revenue (Source = Pennylane ou Legacy).
  *
- * Règles (documentées pour l'utilisateur dans l'interface) :
- * 1. Classement : catégorie « Licensing » / récurrente → MRR ; catégorie
- *    « Services » / « Professional Services » / non récurrente → PS ; le reste est ignoré.
+ * Règles (documentées dans docs/mrr-fact-revenue-forecast.md) :
+ * 1. MRR = somme de la colonne `MRR` de Fact_Revenue par `Period` (une ligne par ligne de facture ET par
+ *    période, MRR mensuel). Aucune répartition de montant, aucune dérivation depuis `Base Amount Ex VAT`.
  * 2. Identité : Projet (code) = « Long code » (à défaut « Short code ») ;
  *    Produit = sous-catégorie ; Client = End customer (à défaut Billable customer).
  *    Le rapprochement se fait sur client + code + produit normalisés.
- * 3. Montant : Base Amount Ex VAT (HT). Une facture dont la période (Period start →
- *    Period end) couvre plusieurs mois est étalée au prorata des mois couverts : un
- *    mois entier compte pour 1, un mois partiel pour jours couverts / jours du mois.
- *    Les centimes d'arrondi vont au dernier mois. Sans période exploitable, la
- *    facture tombe sur le mois de début de période, sinon d'accrual, sinon de facture.
- * 4. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels ; la part
- *    d'une facture qui couvre des mois postérieurs relève de la prévision.
- * 5. Un MRR réel mensuel négatif (avoir supérieur à la facture) est ramené à 0 et signalé.
- * 6. Périodicité déduite de la durée couverte (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
+ * 3. Seuls les mois ≤ clôture (et ≥ début d'horizon) sont des mois réels : une ligne réelle dont `Period`
+ *    dépasse la clôture n'est jamais utilisée (la prévision vient des lignes de prévision).
+ * 4. Un MRR mensuel négatif (avoir) est conservé tel quel, comme la somme DAX, et compté dans le rapport.
+ * 5. Professional Services (hors MRR) : montant HT de la facture (une par facture × ligne), réparti sur sa
+ *    période de service au prorata des jours ; catégorie « Services » / « Professional Services » / non récurrent.
+ * 6. Périodicité déduite de la période de service de la ligne (≈1, 3, 6, 12 mois), TVA de « VAT rate ».
  */
-
 export type InvoiceClass = "licensing" | "ps" | "other";
 
 const RECURRING_SUBCATEGORY = /licen|saas|hosting|support|maintenance|subscription|abonnement|cloud|run/;
@@ -143,12 +139,33 @@ export type ActualIdentity = {
 };
 
 export type ActualsReport = {
+  /** Lignes Fact_Revenue lues (une par facture × ligne × période). */
   invoiceLines: number;
+  /** Lignes dont la colonne MRR est non nulle et dont le mois est un mois réel de l'horizon. */
+  mrrRows: number;
+  /** Lignes sans valeur MRR (colonne absente, vide ou illisible) : comptées pour 0. */
+  rowsWithoutMrr: number;
+  /** Lignes à MRR non nul dont Period est illisible ou vide : écartées (aucun mois). */
+  rowsWithoutPeriod: number;
+  /** Lignes à MRR non nul postérieures à la clôture : jamais utilisées comme réels. */
+  rowsAfterClosing: number;
+  /** Lignes à MRR non nul antérieures à l'ouverture de l'horizon. */
+  rowsBeforeHorizon: number;
+  /** Lignes à MRR non nul sans Long code ni Short code, écartées. */
+  ignoredWithoutCode: number;
+  /** Montant MRR des lignes écartées faute de code. */
+  ignoredWithoutCodeAmount: string;
+  /** Mois d'identités à MRR négatif (avoirs), conservés tels quels comme dans le DAX. */
+  negativeMonths: number;
+  /** Aucune ligne n'a de MRR : la colonne MRR manque ou l'instantané est ancien (actualiser). */
+  noMrrData: boolean;
   licensingLines: number;
   psLines: number;
+  /** Lignes PS (factures) ignorées car ni MRR ni catégorie reconnue. */
   ignoredOther: number;
-  ignoredWithoutCode: number;
+  /** Conservé pour compatibilité (plus aucun plancher à zéro : le MRR est repris tel quel). */
   flooredMonths: number;
+  /** Σ du MRR des mois réels retenus. */
   licensingAmount: string;
   psAmount: string;
 };
@@ -179,41 +196,45 @@ export function identityKeyOf(projectCode: string, product: string, client: stri
   return `${norm(client)}\u0000${norm(projectCode)}\u0000${norm(product)}`;
 }
 
-/** Dérive les mois réels (MRR Licensing et PS) depuis les lignes de factures. */
+/** Nombre de mois couverts par une période de service (≈ jours / 30,4375). */
+function coverageMonths(start: IsoDate | null, end: IsoDate | null): Dec | null {
+  if (!start || !end || end < start) return null;
+  return new D(diffDays(start, end) + 1).div("30.4375");
+}
+
+/**
+ * Dérive les mois réels depuis Fact_Revenue.
+ *
+ * MRR Licensing : somme de la colonne `MRR` par (client × code projet × produit) et par `Period`. Aucune
+ * répartition de montant : une ligne de facture couvrant plusieurs mois est répétée dans Fact_Revenue pour
+ * chaque `Period` avec son MRR mensuel. Les lignes dont `Period` est postérieur à la clôture ne sont
+ * jamais des mois réels. PS : factures (une par facture × ligne, `invoiceLevelLines`), montant HT réparti
+ * sur la période de service.
+ */
 export function deriveActuals(
-  invoices: FactRevenueLine[],
+  rows: FactRevenueLine[],
   { closingMonth, fromMonth }: { closingMonth: IsoMonth; fromMonth: IsoMonth },
 ): Actuals {
   const report: ActualsReport = {
-    invoiceLines: invoices.length,
+    invoiceLines: rows.length,
+    mrrRows: 0,
+    rowsWithoutMrr: 0,
+    rowsWithoutPeriod: 0,
+    rowsAfterClosing: 0,
+    rowsBeforeHorizon: 0,
+    ignoredWithoutCode: 0,
+    ignoredWithoutCodeAmount: "0.00",
+    negativeMonths: 0,
+    noMrrData: false,
     licensingLines: 0,
     psLines: 0,
     ignoredOther: 0,
-    ignoredWithoutCode: 0,
     flooredMonths: 0,
     licensingAmount: "0.00",
     psAmount: "0.00",
   };
   const builders = { licensing: new Map<string, Builder>(), ps: new Map<string, Builder>() };
-  for (const invoice of invoices) {
-    const kind = classifyInvoice(invoice);
-    if (kind === "other") {
-      report.ignoredOther++;
-      continue;
-    }
-    const projectCode = invoice.longCode?.trim() || invoice.shortCode?.trim() || "";
-    if (!projectCode) {
-      report.ignoredWithoutCode++;
-      continue;
-    }
-    const product =
-      invoice.revenueSubCategory?.trim() ||
-      invoice.revenueCategory?.trim() ||
-      (kind === "ps" ? "Professional Services" : "Licensing");
-    const client = invoice.endCustomer?.trim() || invoice.billableCustomer?.trim() || "Client inconnu";
-    if (kind === "licensing") report.licensingLines++;
-    else report.psLines++;
-    const key = identityKeyOf(projectCode, product, client);
+  const builderFor = (kind: "licensing" | "ps", key: string, projectCode: string): Builder => {
     const map = builders[kind];
     let builder = map.get(key);
     if (!builder) {
@@ -231,30 +252,101 @@ export function deriveActuals(
       };
       map.set(key, builder);
     }
+    return builder;
+  };
+  const describe = (
+    builder: Builder,
+    row: FactRevenueLine,
+    client: string,
+    code: string,
+    product: string,
+  ) => {
     builder.clients.add(client);
-    builder.codes.add(projectCode);
-    builder.projects.add(invoice.project?.trim() || null);
-    const anchor = invoice.periodStartDate ?? invoice.invoiceDate;
+    builder.codes.add(code);
+    builder.projects.add(row.project?.trim() || null);
+    const anchor = row.periodStartDate ?? row.invoiceDate;
     if (anchor && (builder.firstStart === null || anchor < builder.firstStart)) builder.firstStart = anchor;
     builder.products.add(product);
-    builder.vats.add(vatFromRate(invoice.vatRate));
+    builder.vats.add(vatFromRate(row.vatRate));
+  };
+  let ignoredCodeAmount = ZERO;
+  let anyMrr = false;
+
+  // 1. MRR Licensing : colonne MRR par Period.
+  for (const row of rows) {
+    const mrr = toDecimal(row.mrr);
+    if (mrr === null) {
+      report.rowsWithoutMrr++;
+      continue;
+    }
+    anyMrr = true;
+    if (mrr.eq(0)) continue;
+    const month = row.periodMonth ?? null;
+    if (!month) {
+      report.rowsWithoutPeriod++;
+      continue;
+    }
+    if (month > closingMonth) {
+      report.rowsAfterClosing++;
+      continue;
+    }
+    if (month < fromMonth) {
+      report.rowsBeforeHorizon++;
+      continue;
+    }
+    const projectCode = row.longCode?.trim() || row.shortCode?.trim() || "";
+    if (!projectCode) {
+      report.ignoredWithoutCode++;
+      ignoredCodeAmount = ignoredCodeAmount.plus(mrr);
+      continue;
+    }
+    const kind = classifyInvoice(row);
+    const product =
+      row.revenueSubCategory?.trim() ||
+      row.revenueCategory?.trim() ||
+      (kind === "ps" ? "Professional Services" : "Licensing");
+    const client = row.endCustomer?.trim() || row.billableCustomer?.trim() || "Client inconnu";
+    const builder = builderFor("licensing", identityKeyOf(projectCode, product, client), projectCode);
+    describe(builder, row, client, projectCode, product);
+    builder.frequencies.add(frequencyFromCoverage(coverageMonths(row.periodStartDate, row.periodEndDate)));
+    builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(mrr));
+    report.mrrRows++;
+    report.licensingLines++;
+  }
+  report.noMrrData = rows.length > 0 && !anyMrr;
+  report.ignoredWithoutCodeAmount = ignoredCodeAmount.toFixed(2);
+
+  // 2. Professional Services : factures (une par facture × ligne), montant réparti sur la période.
+  for (const invoice of invoiceLevelLines(rows)) {
+    const mrr = toDecimal(invoice.mrr);
+    if (mrr && !mrr.eq(0)) continue;
+    const kind = classifyInvoice(invoice);
+    if (kind !== "ps") {
+      if (kind === "other") report.ignoredOther++;
+      continue;
+    }
+    const projectCode = invoice.longCode?.trim() || invoice.shortCode?.trim() || "";
+    if (!projectCode) continue;
+    const product =
+      invoice.revenueSubCategory?.trim() || invoice.revenueCategory?.trim() || "Professional Services";
+    const client = invoice.endCustomer?.trim() || invoice.billableCustomer?.trim() || "Client inconnu";
     const { allocations, coveredMonths } = allocateInvoice(invoice);
+    const builder = builderFor("ps", identityKeyOf(projectCode, product, client), projectCode);
+    describe(builder, invoice, client, projectCode, product);
     builder.frequencies.add(frequencyFromCoverage(coveredMonths));
+    report.psLines++;
     for (const { month, amount } of allocations) {
       if (month > closingMonth || month < fromMonth) continue;
       builder.values.set(month, (builder.values.get(month) ?? ZERO).plus(amount));
     }
   }
-  const finish = (map: Map<string, Builder>, floor: boolean): ActualIdentity[] =>
+  const finish = (map: Map<string, Builder>, countNegative: boolean): ActualIdentity[] =>
     [...map.values()]
       .map((builder) => {
         const values = new Map<IsoMonth, Dec>();
         for (const [month, value] of [...builder.values].sort(([a], [b]) => (a < b ? -1 : 1))) {
-          let amount = q(value);
-          if (floor && amount.lt(0)) {
-            report.flooredMonths++;
-            amount = ZERO;
-          }
+          const amount = q(value);
+          if (countNegative && amount.lt(0)) report.negativeMonths++;
           if (!amount.eq(0)) values.set(month, amount);
         }
         return {
@@ -276,6 +368,7 @@ export function deriveActuals(
           "fr",
         ),
       );
+  // Le MRR est repris tel quel (somme DAX) : pas de plancher à zéro ; les avoirs sont comptés et signalés.
   const licensing = finish(builders.licensing, true);
   // Les PS gardent leur signe : un avoir PS est un revenu négatif réel.
   const ps = finish(builders.ps, false);
@@ -368,6 +461,28 @@ export function contentFromActuals(
   return { horizon, scenarios, lines, ps };
 }
 
+/** Ligne du classeur absente des mois réels de Fact_Revenue (ses mois réels sont mis à zéro). */
+export type UnmatchedLine = {
+  scenario: string;
+  client: string;
+  projectCode: string;
+  product: string;
+  /** MRR du classeur au dernier mois réel (clôture). */
+  fileClosing: string;
+  /** Σ du MRR du classeur sur les mois réels, remplacé par 0. */
+  fileActualSum: string;
+};
+
+/** Écart par code projet au mois de clôture : classeur (avant alignement) − Fact_Revenue (après). */
+export type CodeBoundaryDiff = {
+  scenario: string;
+  projectCode: string;
+  fileClosing: string;
+  actualClosing: string;
+  /** classeur − Fact_Revenue : mouvement parasite créé au mois suivant la clôture si non nul. */
+  diff: string;
+};
+
 export type AlignReport = {
   matchedLines: number;
   addedLines: number;
@@ -375,17 +490,33 @@ export type AlignReport = {
   changedValues: number;
   psReplaced: number;
   psAdded: number;
+  /** Lignes du classeur sans équivalent dans les mois réels de Fact_Revenue (au plus 100 détaillées). */
+  unmatched?: UnmatchedLine[];
+  /** Σ des MRR du classeur à la clôture remplacés par 0 faute de correspondance. */
+  unmatchedClosingAmount?: string;
+  /** Lignes Fact_Revenue ajoutées au classeur (au plus 100 détaillées). */
+  added?: { scenario: string; client: string; projectCode: string; product: string; actualClosing: string }[];
+  /** Codes dont le MRR de clôture diffère entre classeur et Fact_Revenue, plus gros écarts d'abord (100 max). */
+  boundary?: CodeBoundaryDiff[];
+  boundaryCount?: number;
+  /** MRR total par mois réel : classeur avant alignement vs Fact_Revenue, premier scénario. */
+  monthTotals?: { month: IsoMonth; file: string; actual: string }[];
 };
+
+const code2 = (value: string) => norm(value);
 
 /**
  * Aligne les mois réels d'un contenu (import, report d'un MRR précédent,
- * actualisation d'un brouillon) sur les factures : pour chaque scénario, les
- * mois ≤ clôture de chaque ligne prennent la valeur réelle (0 sans facture),
- * les lignes réelles absentes sont ajoutées avec une prévision à plat, et les
+ * actualisation d'un brouillon) sur Fact_Revenue : pour chaque scénario, les
+ * mois ≤ clôture de chaque ligne prennent le MRR réel (colonne MRR par Period ; 0 sans
+ * ligne), les lignes réelles absentes sont ajoutées avec une prévision à plat, et les
  * PS des mois réels sont remplacés par les PS facturés.
  *
- * Rapprochement : client + code + produit normalisés ; à défaut, le code seul s'il
- * désigne une seule ligne des deux côtés.
+ * Rapprochement (casse, accents, espaces et ponctuation ignorés) : client + code + produit ; à défaut
+ * code + produit, ou le code seul, s'ils désignent une seule ligne des deux côtés. Les lignes du
+ * classeur sans correspondance sont mises à 0 sur les mois réels ET listées (`unmatched`) avec leur
+ * montant, ainsi que l'écart par code à la clôture (`boundary`) qui explique tout mouvement parasite
+ * du mois suivant (le classeur y garde sa prévision).
  */
 export function alignActuals(
   content: MrrContent,
@@ -399,48 +530,98 @@ export function alignActuals(
     changedValues: 0,
     psReplaced: 0,
     psAdded: 0,
+    unmatched: [],
+    added: [],
+    boundary: [],
+    boundaryCount: 0,
+    monthTotals: [],
   };
   const actualMonths = monthRange(
     content.horizon.start,
     closing < content.horizon.end ? closing : content.horizon.end,
   );
+  const lastActual = actualMonths[actualMonths.length - 1] ?? closing;
   const byKey = new Map(actuals.licensing.map((identity) => [identity.key, identity]));
   const byCode = new Map<string, ActualIdentity[]>();
+  const byCodeProduct = new Map<string, ActualIdentity[]>();
   for (const identity of actuals.licensing) {
     byCode.set(identity.codeKey, [...(byCode.get(identity.codeKey) ?? []), identity]);
+    const cp = `${identity.codeKey}\u0000${norm(identity.product)}`;
+    byCodeProduct.set(cp, [...(byCodeProduct.get(cp) ?? []), identity]);
   }
   const lines: ContentLine[] = [];
+  const monthFile = new Map<IsoMonth, Dec>();
+  const monthActual = new Map<IsoMonth, Dec>();
+  const unmatchedAll: UnmatchedLine[] = [];
+  const boundary: CodeBoundaryDiff[] = [];
+  let unmatchedClosing = ZERO;
+  let firstScenario = true;
   for (const scenario of content.scenarios) {
     const scenarioLines = content.lines.filter((line) => line.scenarioKey === scenario.key);
     const linesPerCode = new Map<string, number>();
+    const linesPerCodeProduct = new Map<string, number>();
     for (const line of scenarioLines) {
-      const code = norm(line.projectCode);
+      const code = code2(line.projectCode);
       linesPerCode.set(code, (linesPerCode.get(code) ?? 0) + 1);
+      const cp = `${code}\u0000${norm(line.product)}`;
+      linesPerCodeProduct.set(cp, (linesPerCodeProduct.get(cp) ?? 0) + 1);
     }
     const used = new Set<string>();
+    const fileByCode = new Map<string, { code: string; value: Dec }>();
+    const outByCode = new Map<string, Dec>();
+    const addClosing = (map: Map<string, Dec>, code: string, value: Dec) =>
+      map.set(code, (map.get(code) ?? ZERO).plus(value));
+    const fileCodeLabel = new Map<string, string>();
     for (const line of scenarioLines) {
       let identity = byKey.get(identityKeyOf(line.projectCode, line.product, line.client));
+      const code = code2(line.projectCode);
       if (!identity) {
-        const code = norm(line.projectCode);
         const candidates = byCode.get(code) ?? [];
         if (candidates.length === 1 && linesPerCode.get(code) === 1) identity = candidates[0];
       }
+      if (!identity) {
+        const cp = `${code}\u0000${norm(line.product)}`;
+        const candidates = byCodeProduct.get(cp) ?? [];
+        if (candidates.length === 1 && linesPerCodeProduct.get(cp) === 1) identity = candidates[0];
+      }
       if (identity && used.has(identity.key)) identity = undefined;
       const values = { ...line.values };
+      const fileClosing = new D(line.values[lastActual] ?? "0");
+      fileCodeLabel.set(code, line.projectCode.trim());
       if (identity) {
         used.add(identity.key);
         report.matchedLines++;
       } else {
         report.unmatchedLines++;
       }
+      let fileSum = ZERO;
       for (const month of actualMonths) {
         const actual = identity?.values.get(month);
         const next = actual && !actual.eq(0) ? actual.toFixed(2) : undefined;
         const previous = values[month];
-        if ((previous ? new D(previous) : ZERO).eq(next ? new D(next) : ZERO)) continue;
+        const prevDec = previous ? new D(previous) : ZERO;
+        fileSum = fileSum.plus(prevDec);
+        if (firstScenario) monthFile.set(month, (monthFile.get(month) ?? ZERO).plus(prevDec));
+        if (prevDec.eq(next ? new D(next) : ZERO)) continue;
         report.changedValues++;
         if (next) values[month] = next;
         else delete values[month];
+      }
+      fileByCode.set(code, {
+        code: line.projectCode.trim(),
+        value: (fileByCode.get(code)?.value ?? ZERO).plus(fileClosing),
+      });
+      addClosing(outByCode, code, new D(values[lastActual] ?? "0"));
+      if (!identity && (!fileSum.eq(0) || !fileClosing.eq(0))) {
+        unmatchedClosing = unmatchedClosing.plus(fileClosing);
+        unmatchedAll.push({
+          scenario: scenario.key,
+          client: line.client,
+          projectCode: line.projectCode,
+          product: line.product,
+          fileClosing: fileClosing.toFixed(2),
+          fileActualSum: fileSum.toFixed(2),
+        });
       }
       lines.push({
         ...line,
@@ -454,7 +635,7 @@ export function alignActuals(
       if (used.has(identity.key)) continue;
       if (![...identity.values.keys()].some((month) => month >= content.horizon.start)) continue;
       report.addedLines++;
-      lines.push({
+      const added: ContentLine = {
         scenarioKey: scenario.key,
         client: identity.client,
         projectCode: identity.projectCode,
@@ -465,9 +646,55 @@ export function alignActuals(
         vatPercent: identity.vatPercent,
         origin: "fact_revenue",
         values: extendFlat(valuesRecord(identity.values), closing, content.horizon),
+      };
+      lines.push(added);
+      const code = code2(identity.projectCode);
+      fileCodeLabel.set(code, fileCodeLabel.get(code) ?? identity.projectCode);
+      addClosing(outByCode, code, new D(added.values[lastActual] ?? "0"));
+      if (report.added && report.added.length < 100) {
+        report.added.push({
+          scenario: scenario.key,
+          client: identity.client,
+          projectCode: identity.projectCode,
+          product: identity.product,
+          actualClosing: new D(added.values[lastActual] ?? "0").toFixed(2),
+        });
+      }
+    }
+    if (firstScenario) {
+      for (const identity of actuals.licensing) {
+        for (const month of actualMonths) {
+          const value = identity.values.get(month);
+          if (value) monthActual.set(month, (monthActual.get(month) ?? ZERO).plus(value));
+        }
+      }
+    }
+    for (const code of new Set([...fileByCode.keys(), ...outByCode.keys()])) {
+      const fileValue = fileByCode.get(code)?.value ?? ZERO;
+      const outValue = outByCode.get(code) ?? ZERO;
+      if (fileValue.minus(outValue).abs().lt("0.005")) continue;
+      boundary.push({
+        scenario: scenario.key,
+        projectCode: fileByCode.get(code)?.code ?? fileCodeLabel.get(code) ?? code,
+        fileClosing: fileValue.toFixed(2),
+        actualClosing: outValue.toFixed(2),
+        diff: fileValue.minus(outValue).toFixed(2),
       });
     }
+    firstScenario = false;
   }
+  report.unmatched = unmatchedAll
+    .sort((a, b) => Math.abs(Number(b.fileActualSum)) - Math.abs(Number(a.fileActualSum)))
+    .slice(0, 100);
+  report.unmatchedClosingAmount = unmatchedClosing.toFixed(2);
+  boundary.sort((a, b) => Math.abs(Number(b.diff)) - Math.abs(Number(a.diff)));
+  report.boundaryCount = boundary.length;
+  report.boundary = boundary.slice(0, 100);
+  report.monthTotals = actualMonths.map((month) => ({
+    month,
+    file: (monthFile.get(month) ?? ZERO).toFixed(2),
+    actual: (monthActual.get(month) ?? ZERO).toFixed(2),
+  }));
   const ps: ContentPs[] = [];
   for (const row of content.ps) {
     if (row.month <= closing) report.psReplaced++;

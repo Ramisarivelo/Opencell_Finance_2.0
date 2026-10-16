@@ -22,6 +22,13 @@
       "when": 1792100444427,
       "tag": "0002_mrr_fact_forecast",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792127785775,
+      "tag": "0003_fact_revenue_mrr_period",
+      "breakpoints": true
     }
   ]
 }

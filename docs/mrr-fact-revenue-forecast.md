@@ -1,95 +1,130 @@
 # MRR « à partir de Power BI » : réels et prévisions depuis `Fact_Revenue`
 
 L'application n'utilise qu'**une seule table Power BI : `Fact_Revenue`**. Elle est lue deux fois, dans deux
-instantanés séparés en base (additif, aucune table existante modifiée) :
+instantanés séparés en base :
 
 | Instantané | Lignes lues | Table | Consommateurs |
 |---|---|---|---|
-| Réel | `Source` = Pennylane ou Legacy (insensible à la casse) | `fact_revenue_snapshot` / `fact_revenue_line` | MRR (mois réels), facturation, FAE, retards |
+| Réel | `Source` = Pennylane ou Legacy (insensible à la casse), **toutes les `Period`** | `fact_revenue_snapshot` / `fact_revenue_line` | MRR (mois réels), facturation, FAE, retards |
 | Prévision | `Source` **différente** de Pennylane / Legacy | `fact_forecast_snapshot` / `fact_forecast_line` | MRR « à partir de Power BI » uniquement |
 
-Les consommateurs existants ne voient donc jamais de ligne prévisionnelle.
+Les consommateurs existants ne voient jamais de ligne prévisionnelle.
+
+## Règle unique du MRR : la colonne `MRR`, par `Period`
+
+`Fact_Revenue` contient **une ligne par ligne de facture et par `Period`** : une ligne couvrant plusieurs mois
+est répétée pour chaque `Period`, avec dans la colonne **`MRR`** le MRR **mensuel** de ce mois. Donc :
+
+```
+MRR(Long code, Period, Scenario [, Revenue sub-category]) = Σ MRR des lignes correspondantes de Fact_Revenue
+```
+
+* `MRR` est du texte dans le modèle : conversion comme DAX `VALUE`, valeur vide ou illisible = 0 (comptée et
+  signalée) ; `1 234,50`, `1.234,50`, `(10,00)` sont acceptés.
+* **Aucune répartition, aucune dérivation depuis `Base Amount Ex VAT`.** Un Licensing sans `MRR` est ignoré.
+* `PrevMRR` = MRR du mois précédent pour le même code et le même scénario ; les mouvements sont classés par la
+  règle DAX au niveau code projet (voir [mrr-mouvements.md](mrr-mouvements.md)).
+
+### Quelles lignes pour quel mois
+
+| Mois | Lignes utilisées |
+|---|---|
+| ≤ mois de clôture (réel) | lignes **réelles** (Pennylane / Legacy) dont `Period` = ce mois. Chaque ligne réelle est comptée **une fois**, même si le modèle la duplique par scénario |
+| > mois de clôture (prévision) | lignes **de prévision** (autres `Source`) dont `Period` = ce mois, **par scénario** |
+| > clôture, lignes réelles | **jamais** utilisées comme réel (par exemple une facture annuelle déjà émise pour des mois futurs) |
+| ≤ clôture, lignes de prévision | jamais utilisées |
+
+Hypothèses documentées (à confirmer avec [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md)) :
+
+1. **Réel + prévision d'un même mois ne se cumulent jamais** : la clôture sépare les deux.
+2. **Plusieurs Source / TransType de prévision** : toutes les sources non réelles sont additionnées, car le
+   modèle réel n'a pas pu être consulté. Si plusieurs Source / TransType alimentent la même cellule (scénario ×
+   code × mois), la création signale le recouvrement (risque de double compte) et le panneau « Contrôle
+   Fact_Revenue » permet de choisir les sources retenues (réglage stocké en base, `mrr.forecastSources`).
+3. **La prévision porte tout le MRR du scénario.** Pour un mois qui a au moins une ligne de prévision dans un
+   scénario, le MRR de chaque identité est lu uniquement dans ces lignes : une identité absente vaut 0 (c'est
+   ainsi qu'un code qui s'arrête dans la prévision churne au mois exact). Un mois sans **aucune** ligne de
+   prévision dans le scénario est prolongé à plat depuis le mois précédent, et signalé (`flatMonths`). Sans
+   aucune prévision extraite : repli sur BC et SF prolongés à plat.
+4. Le classement Licensing / PS ne filtre pas le MRR : toute ligne à `MRR` non nul compte, comme la somme DAX.
+   Les **PS** (hors MRR) restent calculés depuis le montant HT, étalé sur la période de service, une fois par
+   facture (vue « une ligne par facture »).
 
 ## Colonnes de `Fact_Revenue` utilisées
 
-Noms comparés sans casse ni ponctuation (`Long code`, `long_code`, `LONG CODE` sont équivalents). Colonnes
-obligatoires pour la prévision : `Source`, `Scenario`, `Long code`. Toutes les autres sont facultatives : si elles
-sont absentes du modèle, l'extraction continue et signale l'absence.
+Noms comparés sans casse ni ponctuation (`Long code`, `long_code`, `LONG CODE` sont équivalents). Obligatoires :
+`Source`, `Long code` (et `Scenario` pour la prévision). `MRR` et `Period` sont indispensables au MRR : sans
+`MRR`, l'extraction avertit et aucun MRR n'est calculé ; sans `Period` aucune ligne n'a de mois.
 
 | Colonne | Usage |
 |---|---|
 | `Source` | sépare réel (Pennylane / Legacy) et prévision (le reste) |
-| `TransType` | découverte seulement (affichée), jamais utilisée comme filtre |
-| `Scenario` | scénario du MRR (voir plus bas) |
+| `TransType` | informatif (affiché dans le contrôle), jamais un filtre |
+| `Scenario` | scénario de la prévision ; sans effet sur le réel (dédoublonné) |
 | `Long code`, `Short code` | code projet (Long code, à défaut Short code) |
-| `End customer`, `Billable customer` | client (End customer, à défaut Billable customer) |
-| `Revenue category`, `Revenue sub-category` | classement Licensing / Professional Services ; sous-catégorie = produit |
-| `Project`, `Deal status`, `Sales status` | nom du projet, informations |
-| `Period` | mois de la ligne ; texte ou date acceptés (voir formats) |
-| `MRR` | MRR du mois si la colonne existe ; **texte** converti comme DAX `VALUE`, valeur illisible = absente |
-| `Base Amount Ex VAT` | montant HT quand `MRR` est absent |
-| `Period start date`, `Period end date` | période de service pour étaler un montant |
-| `Invoice date` | informatif |
+| `End customer`, `Billable customer` | client |
+| `Revenue category`, `Revenue sub-category` | classement ; sous-catégorie = produit |
+| `Period` | mois de la ligne ; texte, nombre ou date |
+| `MRR` | MRR mensuel du mois de `Period` |
+| `Base Amount Ex VAT`, `Period start date`, `Period end date` | PS (montant) et périodicité informative |
+| `Invoice ID`, `Invoice Line ID` et les autres colonnes de facture | facturation, FAE, retards, dédoublonnage |
 
 Formats de `Period` acceptés : date ISO (avec ou sans heure), `AAAA-MM`, `AAAAMM`, `AAAAMMJJ`, jour sériel Excel,
-`mm/aaaa`, `jj/mm/aaaa`, `mmm-aa` en français ou en anglais (« janv.-26 », « Sept-26 », « Dec 2026 »). Une période
-illisible est comptée et signalée ; la ligne n'est alors utilisable que par sa période de service.
-
-## Règle de calcul des mois de prévision
-
-1. **Classement et identité** comme pour les réels : catégorie Licensing / récurrente → ligne MRR, Services /
-   Professional Services → ligne PS, le reste est ignoré. Identité = client × code projet × produit.
-2. **Montant et mois d'une ligne**, par ordre de priorité :
-   1. colonne `MRR` non nulle et `Period` lisible : ce MRR au mois de `Period` ;
-   2. sinon `Base Amount Ex VAT` avec `Period start date` → `Period end date` : montant étalé sur les mois de la
-      période de service, prorata de jours (comme une facture réelle) ;
-   3. sinon `Base Amount Ex VAT` au mois de `Period` ;
-   4. sinon la ligne est ignorée (comptée dans le rapport).
-3. Seuls les mois **postérieurs à la clôture** et dans l'horizon sont repris ; les montants d'un même scénario,
-   code, client, produit et mois s'additionnent.
-4. **Scénarios** : la valeur de `Scenario` passe par la table d'alias de la Base de facturation (« Base case » et
-   « Board case » → BC, « Sales case » / « Sales - Funnel » → SF, « Worst case » → WC…). Une valeur inconnue devient
-   un scénario libre : code dérivé du libellé, libellé d'origine conservé ; une valeur vide devient « Sans scénario ».
-5. **Assemblage** : pour chaque scénario du modèle, les lignes réelles (Fact_Revenue réel) sont prolongées à plat
-   depuis la clôture, puis les mois présents dans le modèle (même client, code et produit) les remplacent ; les
-   identités présentes seulement dans le modèle sont ajoutées. Les mois réels (≤ clôture) restent verrouillés ; les
-   mois de prévision sont modifiables. Sans prévision extraite, repli sur BC et SF prolongés à plat.
-6. Les mouvements (New, Reactivation, Upsell, Downsell, Churn) sont ensuite **dérivés** par la règle DAX au niveau
-   code projet × scénario (voir `docs/mrr-mouvements.md`).
+`mm/aaaa`, `jj/mm/aaaa`, `mmm-aa` en français ou en anglais (« janv.-26 », « Sept-26 », « Dec 2026 »). Une
+période illisible est comptée et signalée ; la ligne n'entre alors dans aucun mois.
 
 ## Extraction et limites Power BI
 
-« Actualiser les prévisions Power BI » (boîte « Nouveau MRR » → « À partir de Power BI ») appelle
-`POST /api/mrr/forecast` :
+**Réel** (`POST /api/fact-revenue`, bouton « Actualiser les factures », flux de progression) :
 
-1. lit une ligne de `Fact_Revenue` pour repérer les colonnes réellement présentes ;
-2. **découverte** : valeurs distinctes de `Source` / `TransType` / `Scenario` avec effectifs sur toute la table,
-   affichées dans la boîte de création pour vérifier les vraies valeurs du modèle ;
-3. une requête par scénario ; si Power BI approche ses limites (100 000 lignes / 1 000 000 de valeurs), le
-   périmètre est découpé par préfixe de `Long code` (récursivement). En cas d'erreur ou d'absence d'accès, la
-   création continue avec les mois réels seuls et un message explicite.
+1. sonde les colonnes présentes ; liste les `Period` distinctes ;
+2. **filtre sur `Period`, jamais sur la date de facture** : une facture datée de l'année N dont les périodes
+   tombent en N+1 est complète ; les lignes sans date de facture ne disparaissent plus ;
+3. une requête par groupe de `Period` (une année), trois en parallèle ; si Power BI approche ses limites
+   (100 000 lignes / 1 000 000 de valeurs) le groupe est redécoupé par préfixe de `Long code` ; `maxDuration`
+   300 s, progression affichée dans le bouton ;
+4. **dédoublonnage** d'une ligne réelle : même facture, ligne, période, code, sous-catégorie, client, MRR et
+   montant, quel que soit le `Scenario` (le modèle peut dupliquer le réel par scénario). Deux périodes d'une même
+   ligne ne sont jamais des doublons ;
+5. stockage : une ligne par facture × ligne × période, avec `periodMonth` et `mrr` ; les statistiques brutes
+   (avant dédoublonnage, par Source × Scenario × mois) sont conservées pour la comparaison avec Power BI ;
+6. à la lecture, les modules facturation, FAE et retards reçoivent la vue d'avant (une ligne par facture,
+   scénario « Base case » seul s'il existe) : leur comportement est inchangé.
 
-## Vérifier avec le modèle réel (aucun accès Power BI n'a été disponible pour le développement)
+**Prévision** (`POST /api/mrr/forecast`, « Actualiser les prévisions Power BI ») : sonde, découverte des valeurs
+distinctes de `Source` / `TransType` / `Scenario` avec effectifs, une requête par scénario, découpage par
+préfixe de `Long code` au besoin. En cas d'erreur ou d'absence d'accès, la création continue avec les mois
+réels seuls et un message explicite.
 
-Dans DAX Query View (ou DAX Studio), exécuter :
+Un instantané réel **antérieur à ce changement** n'a pas de `MRR` : la création et l'alignement refusent de
+dériver quoi que ce soit des montants et demandent d'actualiser Fact_Revenue.
 
-```dax
-// 1. Colonnes de Fact_Revenue et leur type
-EVALUATE
-SELECTCOLUMNS(
-  FILTER(INFO.VIEW.COLUMNS(), [Table] = "Fact_Revenue"),
-  "Colonne", [Name], "Type", [DataType]
-)
+## Alignement d'un classeur importé
 
-// 2. Valeurs de Source / TransType / Scenario et effectifs
-EVALUATE
-SUMMARIZECOLUMNS(
-  'Fact_Revenue'[Source], 'Fact_Revenue'[TransType], 'Fact_Revenue'[Scenario],
-  "Lignes", COUNTROWS('Fact_Revenue')
-)
-ORDER BY [Lignes] DESC
-```
+Après import, les mois ≤ clôture de chaque ligne du classeur prennent le MRR de Fact_Revenue (colonne MRR par
+`Period`), rapprochement de client + code + produit sans casse, accents, espaces ni ponctuation (à défaut code +
+produit, ou code seul, s'ils sont uniques des deux côtés). La prévision du classeur (mois > clôture) est
+conservée. Le rapport d'alignement liste :
 
-Points à confirmer : (a) la colonne `MRR` existe-t-elle dans `Fact_Revenue` (sinon la règle 2.1 est sans objet) ;
-(b) les valeurs de `Source` autres que Pennylane / Legacy sont bien des prévisions ; (c) les valeurs de `Scenario`
-et leur correspondance avec BC / SF ; (d) le format de `Period`.
+* les **lignes du classeur sans MRR réel** dans Fact_Revenue : leurs mois réels sont mis à 0, avec leur montant
+  (Σ réel retiré et MRR de clôture retiré) ;
+* les **écarts de clôture par code** (MRR classeur − MRR Fact_Revenue à la clôture) : un tel écart crée un
+  mouvement le mois suivant la clôture, car la prévision du classeur n'est pas modifiée ;
+* le MRR total par mois réel, classeur contre Fact_Revenue ;
+* les lignes Fact_Revenue absentes du classeur (ajoutées, prolongées à plat).
+
+## Contrôles automatiques (jamais bloquants)
+
+À la création, à l'import, à l'actualisation des mois réels et après l'actualisation de Fact_Revenue : variation
+du MRR total d'un mois au suivant au-delà de ±20 %, Upsell ou New d'un code supérieur à 3 fois son MRR
+précédent, nouveau code supérieur à 25 % du MRR total précédent, MRR total supérieur à 3 fois le maximum de
+référence (classeur, brouillon précédent ou mois réels). Les avis sont affichés (rouge pour le dépassement de
+référence), journalisés avec la version et ajoutés au rapport.
+
+## Contrôle Fact_Revenue (page Sources de données)
+
+Panneau serveur calculé depuis les instantanés : lignes et Σ MRR par Source × Scénario × Period, valeurs
+distinctes de Source / TransType / Scenario, lignes à MRR vide ou illisible, périodes illisibles, doublons,
+recherche d'un Long code (MRR par sous-catégorie et mouvement détecté chaque mois, avec une clôture au choix),
+export CSV du tableau mensuel (`/api/mrr/diagnostic`) et choix des sources de prévision retenues. Requêtes DAX
+de comparaison : [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md).

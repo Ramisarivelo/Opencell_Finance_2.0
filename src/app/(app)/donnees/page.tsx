@@ -3,11 +3,14 @@ import { FactRevenueRefreshButton } from "@/components/shared/fact-revenue-refre
 import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import { addMonths, todayParis } from "@/lib/core/dates";
 import { frDate, frNumber } from "@/lib/core/format";
 import { getDb } from "@/lib/db";
 import { factRevenueSnapshot } from "@/lib/db/schema";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
 import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
+import { loadDiagnostics, lookupCodes } from "@/modules/mrr/server/diagnostics";
+import { FactDiagnosticsPanel } from "@/modules/mrr/ui/fact-diagnostics";
 
 export const metadata = { title: "Sources de données" };
 
@@ -15,8 +18,27 @@ function Status({ ok, label }: { ok: boolean; label?: string }) {
   return <Badge variant={ok ? "success" : "warning"}>{label ?? (ok ? "Configuré" : "Non configuré")}</Badge>;
 }
 
-export default async function DataSourcesPage() {
+export default async function DataSourcesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string; closing?: string }>;
+}) {
+  const params = await searchParams;
+  const query = (params.code ?? "").trim().slice(0, 60);
+  const closing = /^20\d{2}-(0[1-9]|1[0-2])$/.test(params.closing ?? "")
+    ? (params.closing as string)
+    : addMonths(todayParis().slice(0, 7), -1);
   const db = await getDb();
+  const diagnostics = await loadDiagnostics(db);
+  const lookup = query
+    ? lookupCodes(
+        diagnostics.real_,
+        diagnostics.forecast_,
+        query,
+        closing,
+        diagnostics.forecast.selectedSources,
+      )
+    : null;
   const [snapshot] = await db
     .select()
     .from(factRevenueSnapshot)
@@ -107,6 +129,8 @@ export default async function DataSourcesPage() {
           }
         />
       </div>
+
+      <FactDiagnosticsPanel data={diagnostics} query={query} closing={closing} lookup={lookup} />
     </>
   );
 }

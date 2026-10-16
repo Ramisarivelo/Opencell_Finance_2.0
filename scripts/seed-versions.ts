@@ -122,6 +122,17 @@ async function main() {
           `    mois réels alignés sur Fact_Revenue : ${r.matchedLines} ligne(s) rapprochée(s), ${r.addedLines} ajoutée(s), ${r.unmatchedLines} sans facture, ${r.changedValues} valeur(s) modifiée(s)`,
         );
       }
+      const align = created.alignReport;
+      if (align) {
+        console.log(
+          `    alignement : ${align.unmatchedLines} ligne(s) du classeur sans MRR réel (MRR de clôture retiré ${align.unmatchedClosingAmount ?? "0.00"}), ${align.boundaryCount ?? 0} code(s) en écart à la clôture`,
+        );
+        for (const b of (align.boundary ?? []).slice(0, 5)) {
+          console.log(
+            `      écart ${b.scenario} ${b.projectCode} : classeur ${b.fileClosing} / Fact_Revenue ${b.actualClosing}`,
+          );
+        }
+      }
       for (const w of created.warnings) console.log(`    ⚠ ${w}`);
     } catch (error) {
       console.log(`✗ ${file} : ${(error as Error).message.split("\n")[0]}`);

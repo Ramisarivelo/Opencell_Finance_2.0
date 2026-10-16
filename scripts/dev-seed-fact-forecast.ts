@@ -1,7 +1,9 @@
 /**
  * DÉVELOPPEMENT UNIQUEMENT : charge des lignes PRÉVISIONNELLES SYNTHÉTIQUES de Fact_Revenue (aucune donnée
  * réelle) dans la base locale PGlite (`.pglite/`), pour tester « Nouveau MRR → À partir de Power BI »
- * sans accès Power BI. À lancer après `dev-seed-fact-revenue.ts` (mêmes codes projets).
+ * sans accès Power BI. À lancer APRÈS `dev-seed-fact-revenue.ts` : la prévision prolonge les MRR réels du
+ * dernier mois réel (une ligne par identité × mois × scénario, colonne MRR), avec quelques évolutions
+ * (hausse, nouveau produit, nouveau code, arrêt en décembre 2026).
  *
  *   pnpm exec tsx --conditions react-server scripts/dev-seed-fact-forecast.ts
  *
@@ -12,11 +14,14 @@ import { monthRange } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
 import { storeFactForecastSnapshot } from "@/lib/integrations/powerbi/fact-forecast";
 import type { FactForecastLine } from "@/lib/integrations/powerbi/fact-forecast-parse";
+import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
 
 if (process.env.DATABASE_URL) {
   console.error("DATABASE_URL est défini : ce script de développement ne touche que la base locale.");
   process.exit(1);
 }
+
+const LAST_REAL = "2026-09";
 
 function row(overrides: Partial<FactForecastLine>): FactForecastLine {
   return {
@@ -43,62 +48,92 @@ function row(overrides: Partial<FactForecastLine>): FactForecastLine {
   };
 }
 
-const lines: FactForecastLine[] = [];
-for (const month of monthRange("2026-10", "2027-12")) {
-  const bc = month >= "2027-03" ? "27000.00" : "24000.00";
-  lines.push(row({ scenario: "Base case", period: `${month}-01`, periodMonth: month, mrr: bc }));
-  lines.push(row({ scenario: "Sales case", period: `${month}-01`, periodMonth: month, mrr: "26000.00" }));
-  // Nouveau produit sur un code déjà actif, à partir de 2027-01 (période au format mm/aaaa).
-  if (month >= "2027-01") {
-    lines.push(
-      row({
-        scenario: "Base case",
-        period: month.replace("-", "/").split("/").reverse().join("/"),
-        periodMonth: month,
-        revenueSubCategory: "Option Analytics",
-        mrr: "1800.00",
-      }),
-    );
-  }
-  // Nouveau code créé en 2027 (seulement dans le modèle).
-  if (month >= "2027-04") {
-    lines.push(
-      row({
-        scenario: "Base case",
-        longCode: "SU-NEW-2027",
-        endCustomer: "Nouveau Client",
-        project: "Déploiement",
-        revenueSubCategory: "SaaS Hosting",
-        period: `${month}-01`,
-        periodMonth: month,
-        mrr: "5000.00",
-      }),
-    );
-  }
-}
-lines.push(
-  row({
-    scenario: "Base case",
-    transType: "Accrual",
-    source: "Accrual",
-    revenueCategory: "Hardware",
-    revenueSubCategory: "Box",
-    baseAmountExVat: "99.00",
-    periodMonth: "2026-11",
-  }),
-);
-
 async function main() {
   const db = await getDb();
+  const facts = await loadFactRevenueRows(db);
+  if (!facts.snapshot) throw new Error("Lancer d'abord dev-seed-fact-revenue.ts.");
+  // MRR du dernier mois réel par identité.
+  const base = new Map<string, FactForecastLine & { amount: number }>();
+  for (const l of facts.lines) {
+    if (l.periodMonth !== LAST_REAL || !l.mrr || Number(l.mrr) === 0) continue;
+    const key = [l.endCustomer, l.longCode, l.revenueSubCategory].join("|");
+    const prev = base.get(key);
+    base.set(key, {
+      ...(prev ??
+        row({
+          endCustomer: l.endCustomer,
+          longCode: l.longCode,
+          project: l.project,
+          revenueSubCategory: l.revenueSubCategory,
+        })),
+      amount: (prev?.amount ?? 0) + Number(l.mrr),
+    });
+  }
+  const lines: FactForecastLine[] = [];
+  const push = (scenario: string, month: string, over: Partial<FactForecastLine>, mrr: number) =>
+    lines.push(row({ scenario, period: `${month}-01`, periodMonth: month, mrr: mrr.toFixed(2), ...over }));
+  for (const month of monthRange("2026-10", "2027-12")) {
+    for (const scenario of ["Base case", "Sales case"]) {
+      for (const identity of base.values()) {
+        const { amount, endCustomer, longCode, project, revenueSubCategory } = identity;
+        // Arrêt d'un code en décembre 2026 (il n'y a simplement plus de ligne ensuite).
+        if (longCode === "SU-HOO-01" && month > "2026-12") continue;
+        // Hausse d'un produit à partir de mars 2027 (base case seulement).
+        const factor =
+          identity.longCode === "SU-ACME-01" &&
+          identity.revenueSubCategory === "License Enterprise" &&
+          month >= "2027-03" &&
+          scenario === "Base case"
+            ? 1.125
+            : 1;
+        push(scenario, month, { endCustomer, longCode, project, revenueSubCategory }, amount * factor);
+      }
+    }
+    // Nouveau produit sur un code déjà actif, à partir de 2027-01.
+    if (month >= "2027-01") {
+      push("Base case", month, { revenueSubCategory: "Option Analytics" }, 1800);
+    }
+    // Nouveau code créé en 2027 (seulement dans le modèle).
+    if (month >= "2027-04") {
+      push(
+        "Base case",
+        month,
+        {
+          longCode: "SU-NEW-2027",
+          endCustomer: "Nouveau Client",
+          project: "Déploiement",
+          revenueSubCategory: "SaaS Hosting",
+        },
+        5000,
+      );
+    }
+  }
+  // Accrual non MRR : sans MRR, ne doit rien changer.
+  lines.push(
+    row({
+      source: "Accrual",
+      transType: "Accrual",
+      revenueCategory: "Hardware",
+      revenueSubCategory: "Box",
+      baseAmountExVat: "99.00",
+      periodMonth: "2026-11",
+    }),
+  );
   const snapshot = await storeFactForecastSnapshot(db, {
     datasetId: "synthetique",
     actor: "dev@example.test",
     lines,
     hasMrrColumn: true,
     discovery: [
-      { source: "Pennylane", transType: "Invoice", scenario: "Base case", rows: 120, real: true },
+      {
+        source: "Pennylane",
+        transType: "Invoice",
+        scenario: "Base case",
+        rows: facts.lines.length,
+        real: true,
+      },
       { source: "Forecast", transType: "Forecast", scenario: "Base case", rows: lines.length, real: false },
-      { source: "Forecast", transType: "Forecast", scenario: "Sales case", rows: 15, real: false },
+      { source: "Accrual", transType: "Accrual", scenario: "Base case", rows: 1, real: false },
     ],
     warnings: [],
   });

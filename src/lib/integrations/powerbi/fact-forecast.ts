@@ -24,7 +24,7 @@ import { type FactForecastLine, FORECAST_COLUMNS, toForecastLine } from "./fact-
  */
 
 const TABLE = "Fact_Revenue";
-const NOT_REAL = `NOT(LOWER(TRIM('${TABLE}'[Source])) IN { "pennylane", "legacy" })`;
+export const NOT_REAL = `NOT(LOWER(TRIM('${TABLE}'[Source])) IN { "pennylane", "legacy" })`;
 
 export type DiscoveryRow = {
   source: string | null;
@@ -60,13 +60,15 @@ export function discoveryQuery(hasTransType: boolean): string {
   return `EVALUATE SUMMARIZECOLUMNS(${cols.join(", ")}, "Rows", COUNTROWS('${TABLE}'))`;
 }
 
-type Scope = {
+export type Scope = {
+  /** Filtre de base (par défaut : lignes non réelles). */
+  base?: string;
   scenario: { value: string | null } | null;
   code: { kind: "all" } | { kind: "prefix"; value: string } | { kind: "exact"; value: string };
 };
 
 function scopeFilter(scope: Scope): string {
-  const parts = [NOT_REAL];
+  const parts = [scope.base ?? NOT_REAL];
   if (scope.scenario) {
     parts.push(
       scope.scenario.value === null

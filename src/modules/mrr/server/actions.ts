@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { factForecastSnapshot, factRevenueSnapshot } from "@/lib/db/schema";
 import type { DiscoveryRow } from "@/lib/integrations/powerbi/fact-forecast";
-import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
+import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireUser } from "@/lib/server/session";
 import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
@@ -13,8 +13,9 @@ import { versionToContent } from "../engine/content";
 import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
+import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
 import type { MovementType } from "../engine/schema";
-import { createMrrFromFacts, createMrrFromImport } from "./create";
+import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
 import {
   applyPatch,
   archiveVersion,
@@ -504,13 +505,23 @@ export async function refreshMrrActuals(versionId: string, revision: number) {
   const data = await loadVersion(db, z.uuid().parse(versionId));
   if (!data || data.version.status !== "DRAFT" || data.version.revision !== revision)
     throw new Error("Rechargez le brouillon avant l'actualisation.");
-  const facts = await loadFactRevenue(db);
+  const facts = await loadFactRevenueRows(db);
   if (!facts.snapshot) throw new Error("Aucun instantané Fact_Revenue.");
   const actuals = deriveActuals(facts.lines, {
     closingMonth: data.closingMonth,
     fromMonth: data.horizon.start,
   });
-  const aligned = alignActuals(versionToContent(data), actuals);
+  if (actuals.report.noMrrData) {
+    throw new Error(
+      "Fact_Revenue ne contient aucune valeur de la colonne MRR : actualisez Fact_Revenue depuis Sources de données avant d'aligner.",
+    );
+  }
+  const before = versionToContent(data);
+  const aligned = alignActuals(before, actuals);
+  const sanity = sanityWarnings(aligned.content, {
+    referenceMax: maxTotalMrr(before),
+    referenceLabel: "brouillon avant actualisation",
+  });
   const result = await replaceDraftContent(db, {
     versionId: data.version.id,
     expectedRevision: revision,
@@ -520,9 +531,12 @@ export async function refreshMrrActuals(versionId: string, revision: number) {
     actor: user.email,
     kind: "actuals.refresh",
     summary: "Actualisation des mois réels",
-    detail: aligned.report,
+    detail: { ...aligned.report, sanity },
   });
-  return mrrState(result.versionId);
+  return {
+    ...(await mrrState(result.versionId)),
+    notices: [...alignmentNotices(aligned.report), ...capNotices(sanityNotices(sanity))],
+  };
 }
 
 /** Aperçu d'un changement de clôture : mois concernés et valeurs prévisionnelles qui seraient remplacées. */
@@ -534,7 +548,7 @@ export async function previewClosingChange(versionId: string, newClosing: string
   if (data.version.status !== "DRAFT") throw new Error("Seul un brouillon peut changer de clôture.");
   const target = month.parse(newClosing);
   try {
-    const facts = target > data.closingMonth ? await loadFactRevenue(db) : null;
+    const facts = target > data.closingMonth ? await loadFactRevenueRows(db) : null;
     const plan = planClosingChange(data, target, facts ? (facts.snapshot ? facts.lines : null) : null);
     return {
       ok: true as const,
@@ -564,7 +578,7 @@ export async function changeMrrClosing(versionId: string, revision: number, newC
   if (data.version.status !== "DRAFT") throw new Error("Seul un brouillon peut changer de clôture.");
   const target = month.parse(newClosing);
   if (target === data.closingMonth) return mrrState(versionId);
-  const facts = target > data.closingMonth ? await loadFactRevenue(db) : null;
+  const facts = target > data.closingMonth ? await loadFactRevenueRows(db) : null;
   let plan: ReturnType<typeof planClosingChange>;
   try {
     plan = planClosingChange(data, target, facts?.snapshot ? facts.lines : null);
@@ -630,7 +644,7 @@ export type CatalogItem = {
 /** Identités facturées connues de Fact_Revenue (client × projet × produit) pour la recherche d'une nouvelle ligne. */
 export async function mrrCatalog(): Promise<CatalogItem[]> {
   await requireUser();
-  const facts = await loadFactRevenue(await getDb());
+  const facts = await loadFactRevenueRows(await getDb());
   if (!facts.snapshot) return [];
   const actuals = deriveActuals(facts.lines, { closingMonth: "2999-12", fromMonth: "1900-01" });
   return actuals.licensing.map((i) => ({

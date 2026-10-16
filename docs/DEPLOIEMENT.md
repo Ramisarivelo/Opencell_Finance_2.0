@@ -41,7 +41,7 @@ Le workflow GitHub `Validate migration` exécute ces contrôles sans secrets mé
 
 Les fichiers Excel sont traités dans le navigateur ; seules les données structurées sont envoyées aux actions. La limite des requêtes est de 4 Mio (une marge est requise pour l’enveloppe HTTP). Les très gros MRR et brouillons nécessitent une adaptation par lots si leurs données structurées approchent cette limite. Les extractions Pennylane sont déjà découpées en appels bornés et enregistrées en base. Les exports et tableaux complets restent sensibles au volume côté navigateur.
 
-La classification des réels repose sur les catégories Licensing/récurrent et Services/Professional Services. Les factures sont réparties sur leurs périodes de prestation ; les catégories inconnues et les lignes sans code sont signalées dans le rapport d’initialisation. Valider ces conventions avec Fact_Revenue réel avant usage financier.
+La classification des réels repose sur les catégories Licensing/récurrent et Services/Professional Services. Le MRR réel et prévisionnel est la somme de la colonne MRR de Fact_Revenue par Period (aucune répartition de montant) ; les lignes sans code ou sans MRR sont signalées dans le rapport d’initialisation. Le panneau « Contrôle Fact_Revenue » de Sources de données et `docs/fact-revenue-mrr-diagnostic.md` permettent de comparer avec Power BI. Valider ces conventions avec Fact_Revenue réel avant usage financier.
 
 ## Retour arrière
 

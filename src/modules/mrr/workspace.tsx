@@ -149,7 +149,9 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       adopt(next);
       if (success) toast.success(success);
       for (const notice of (next as { notices?: string[] }).notices ?? [])
-        toast.warning(notice, { duration: 12000 });
+        notice.startsWith("ATTENTION")
+          ? toast.error(notice, { duration: 30000 })
+          : toast.warning(notice, { duration: 15000 });
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Opération impossible.";
