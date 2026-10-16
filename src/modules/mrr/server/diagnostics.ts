@@ -315,8 +315,12 @@ export function lookupCodes(
     end: addMonths(closingMonth, 6),
   };
   const actuals = deriveActuals(real, { closingMonth, fromMonth: horizon.start });
+  const realFuture = deriveActuals(real, {
+    closingMonth: horizon.end,
+    fromMonth: addMonths(closingMonth, 1),
+  });
   const derivation = forecast.length ? deriveForecast(forecast, { closingMonth, horizon, sources }) : null;
-  const { content } = contentFromFacts(actuals, derivation, DEFAULT_SCENARIOS, horizon);
+  const { content } = contentFromFacts(actuals, derivation, DEFAULT_SCENARIOS, horizon, realFuture);
   const months = monthRange(horizon.start, horizon.end);
   const lines = toMrrLines(content);
   const lookups: CodeLookup[] = shown.map((key) => {

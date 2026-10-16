@@ -42,7 +42,7 @@ export function microsoftConfig(): MicrosoftConfig | null {
 }
 
 /** Espace de travail « Opencell » (identifiant public, déjà utilisé par l'ancienne app). */
-export const DEFAULT_POWERBI_WORKSPACE_ID = "b5a8a660-6695-4cb1-a99b-45c829ed8541";
+export const DEFAULT_POWERBI_WORKSPACE_ID = "95a0cb91-b99e-4d18-b535-054b83f87240";
 
 export type PowerBiConfig = MicrosoftConfig & {
   workspaceId: string;
