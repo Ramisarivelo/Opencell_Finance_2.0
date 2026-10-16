@@ -1,4 +1,5 @@
 import {
+  boolean,
   date,
   index,
   integer,
@@ -52,6 +53,15 @@ export const factRevenueSnapshot = pgTable("fact_revenue_snapshot", {
   rowCount: integer().notNull(),
   /** Date de facture la plus récente de l'extraction. */
   latestInvoiceDate: date(),
+  /** La colonne `MRR` existe-t-elle dans Fact_Revenue ? (sinon aucun MRR réel n'est calculable) */
+  hasMrrColumn: boolean().notNull().default(false),
+  /** Avertissements d'extraction (doublons écartés, périodes illisibles, MRR absent…). */
+  warnings: jsonb(),
+  /**
+   * Statistiques d'extraction avant dédoublonnage (comparables à une requête Power BI) : lignes et Σ MRR par
+   * Source × TransType × Scenario × mois, MRR vides / illisibles, périodes illisibles, doublons écartés.
+   */
+  stats: jsonb(),
 });
 
 export const factRevenueLine = pgTable(
@@ -89,9 +99,15 @@ export const factRevenueLine = pgTable(
     scenario: text(),
     source: text(),
     period: text(),
+    transType: text(),
+    /** Mois (AAAA-MM) lu dans la colonne Period ; nul si illisible. */
+    periodMonth: text(),
+    /** Colonne `MRR` de Fact_Revenue (MRR mensuel de la ligne pour `periodMonth`, converti comme DAX VALUE). */
+    mrr: numeric({ precision: 18, scale: 2 }),
   },
   (t) => [
     primaryKey({ columns: [t.snapshotId, t.invoiceId, t.invoiceLineId, t.seq] }),
+    index("fact_revenue_line_period_idx").on(t.snapshotId, t.periodMonth),
     index("fact_revenue_line_long_code_idx").on(t.longCode),
     index("fact_revenue_line_customer_idx").on(t.endCustomer),
     index("fact_revenue_line_invoice_date_idx").on(t.invoiceDate),

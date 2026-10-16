@@ -93,6 +93,11 @@ export function planClosingChange(
     );
   }
   const actuals = deriveActuals(facts, { closingMonth: newClosing, fromMonth: horizon.start });
+  if (actuals.report.noMrrData) {
+    throw new ClosingChangeError(
+      "Fact_Revenue ne contient aucune valeur de la colonne MRR : actualisez Fact_Revenue (Sources de données).",
+    );
+  }
   const aligned = alignActuals(content, actuals);
   const original = new Map(
     data.lines.map((line) => [`${line.scenarioId}|${identityKey(line)}`, line] as const),

@@ -36,7 +36,17 @@ export type FactRevenueLine = {
   salesStatus: string | null;
   scenario: string | null;
   source: string | null;
+  /** Valeur brute de la colonne Period. */
   period: string | null;
+  /** Nature de la ligne (colonne TransType), informatif. */
+  transType?: string | null;
+  /** Mois (AAAA-MM) lu dans Period (nul si illisible). */
+  periodMonth?: string | null;
+  /**
+   * Colonne `MRR` : MRR MENSUEL de la ligne pour le mois `periodMonth` (texte converti comme DAX VALUE).
+   * Source unique du MRR du module MRR : jamais recalculé depuis les montants.
+   */
+  mrr?: string | null;
 };
 
 export type FactRevenueSnapshotInfo = {
@@ -46,9 +56,51 @@ export type FactRevenueSnapshotInfo = {
   datasetId: string;
   rowCount: number;
   latestInvoiceDate: IsoDate | null;
+  /** La colonne MRR existait-elle dans l'extraction ? */
+  hasMrrColumn?: boolean;
+  warnings?: string[];
+  stats?: FactRevenueStats;
+};
+
+/** Statistiques d'extraction avant dédoublonnage, comparables à une requête Power BI. */
+export type FactRevenueStats = {
+  rawCells: {
+    source: string | null;
+    transType: string | null;
+    scenario: string | null;
+    month: string | null;
+    rows: number;
+    mrr: string;
+  }[];
+  emptyMrr: number;
+  unreadableMrr: number;
+  unreadablePeriod: number;
+  collapsed: number;
 };
 
 export type FactRevenueData = {
   snapshot: FactRevenueSnapshotInfo | null;
   lines: FactRevenueLine[];
 };
+
+/**
+ * Vue « une ligne par facture » des lignes Fact_Revenue (consommateurs facturation, FAE, retards).
+ *
+ * L'instantané stocke une ligne PAR PÉRIODE (une ligne de facture annuelle est répétée sur 12 `Period`).
+ * Les consommateurs historiques raisonnent par facture : on retrouve leur vue d'avant (scénario
+ * « Base case » seul s'il existe, une ligne par facture × ligne × montant) à la lecture, sans rien perdre
+ * au stockage.
+ */
+export function invoiceLevelLines(rows: FactRevenueLine[]): FactRevenueLine[] {
+  const hasBase = rows.some((row) => row.scenario === "Base case");
+  const seen = new Set<string>();
+  const out: FactRevenueLine[] = [];
+  for (const row of rows) {
+    if (hasBase && row.scenario !== "Base case") continue;
+    const key = `${row.invoiceId}\u0000${row.invoiceLineId}\u0000${row.baseAmountExVat}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
+}
