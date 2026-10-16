@@ -333,6 +333,80 @@ export function FactDiagnosticsPanel({
             <OriginTable rows={data.table} months={months} />
           </div>
 
+          <div className="glass py-2">
+            <div className="px-[22px] pb-2 pt-2 font-medium text-ink">
+              Professional Services par année{" "}
+              <span className="font-normal text-muted-foreground">
+                (somme de Revenue MTD, toutes sources, clôture {frMonth(data.ps.closing, true)})
+              </span>
+            </div>
+            {data.ps.missing ? (
+              <p className="px-[22px] py-3 text-sm text-destructive">
+                Aucune valeur Revenue MTD dans les instantanés : actualisez Fact_Revenue et les prévisions
+                Power BI.
+              </p>
+            ) : (
+              <div className="space-y-4 overflow-x-auto px-[22px] pb-3 text-[13px]">
+                <table className="w-full min-w-[420px]">
+                  <thead>
+                    <tr className="text-left text-muted-foreground">
+                      <th className="py-1 pr-3 font-medium">Scénario (application)</th>
+                      {data.ps.years.map((y) => (
+                        <th key={y} className="py-1 pl-3 text-right font-medium">
+                          {y}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.ps.scenarios.map((s) => (
+                      <tr key={s.key} className="border-t border-line">
+                        <td className="py-1 pr-3">{s.label}</td>
+                        {s.totals.map((t, i) => (
+                          <td key={data.ps.years[i]} className="figure py-1 pl-3 text-right">
+                            {Number(t) === 0 ? "—" : frNumber(Number(t), 0)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {data.ps.warnings.map((w) => (
+                  <p key={w} className="text-warning">
+                    {w}
+                  </p>
+                ))}
+                <table className="w-full min-w-[520px]">
+                  <thead>
+                    <tr className="text-left text-muted-foreground">
+                      <th className="py-1 pr-3 font-medium">Origine · Source · Revenue category</th>
+                      {data.ps.rawYears.map((y) => (
+                        <th key={y} className="py-1 pl-3 text-right font-medium">
+                          Σ Revenue MTD {y}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.ps.byCategory.map((g) => (
+                      <tr key={`${g.origin}${g.source}${g.category}`} className="border-t border-line">
+                        <td className="py-1 pr-3">
+                          {g.origin} · {g.source} · {g.category}{" "}
+                          {g.ps && <Badge variant="brand">PS</Badge>}
+                        </td>
+                        {g.totals.map((t, i) => (
+                          <td key={data.ps.rawYears[i]} className="figure py-1 pl-3 text-right">
+                            {Number(t) === 0 ? "—" : frNumber(Number(t), 0)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
           {data.forecast.origins.length > 0 && (
             <form action={saveForecastSources} className="glass px-[22px] py-4">
               <div className="mb-1 font-medium text-ink">Sources de prévision retenues pour le MRR</div>
