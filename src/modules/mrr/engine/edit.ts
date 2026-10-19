@@ -28,14 +28,17 @@ export type NewLineDraft = {
 export type EditRequest =
   | {
       kind: "movement";
-      action: "add" | "modify" | "cancel";
+      action: "add" | "modify" | "cancel" | "shift";
       type: MovementType;
       lineId: string | null;
       newLine?: NewLineDraft;
+      /** Mois d'effet ; pour `shift`, mois d'origine du mouvement. */
       month: IsoMonth;
       amount?: string | null;
       scope: MovementScope;
       endMonth?: IsoMonth | null;
+      /** `shift` : mois d'arrivée du mouvement (mois de prévision de l'horizon). */
+      toMonth?: IsoMonth | null;
     }
   | {
       kind: "level";
@@ -55,11 +58,14 @@ export type EditRequest =
  */
 export type EditMeta = {
   kind: "movement" | "level" | "attributes" | "delete-line" | "undo";
-  action?: "add" | "modify" | "cancel";
+  action?: "add" | "modify" | "cancel" | "shift";
   type?: MovementType;
   scenarioCode: string;
   identity: { client: string; projectCode: string; projectName: string | null; product: string };
   month?: IsoMonth;
+  /** Décalage : mois d'arrivée et type du mouvement une fois reclassé par la règle DAX. */
+  toMonth?: IsoMonth;
+  toType?: MovementType;
   endMonth?: IsoMonth | null;
   scope?: MovementScope;
   /** Montant du mouvement (signé) ou MRR du mois avant / après l'édition, chaînes décimales. */
@@ -113,6 +119,26 @@ function identityOf(line: Pick<MrrLine, "client" | "projectCode" | "product" | "
 function signedMoney(value: Dec | string): string {
   const text = frMoney(value, 0);
   return typeof value === "string" ? text : value.gt(0) ? `+${text}` : text;
+}
+
+const TYPE_ARTICLES: Record<string, string> = {
+  New: "du New",
+  Reactivation: "de la Reactivation",
+  Upsell: "de l'Upsell",
+  Downsell: "du Downsell",
+  Churn: "du Churn",
+};
+
+/** « de l'Upsell » (mouvement avec son article). */
+function typeWithArticle(type: string): string {
+  return TYPE_ARTICLES[type] ?? `du ${type}`;
+}
+
+/** « de mars à avril 2026 », « d'avril à juin 2026 » ou « de décembre 2026 à janvier 2027 ». */
+export function shiftLabel(from: IsoMonth, to: IsoMonth): string {
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  const start = sameYear ? frMonth(from, true).replace(/ \d{4}$/, "") : frMonth(from, true);
+  return `${/^[aeiouyéèh]/i.test(start) ? "d'" : "de "}${start} à ${frMonth(to, true)}`;
 }
 
 function assertForecast(month: IsoMonth, closingMonth: IsoMonth) {
@@ -237,7 +263,8 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   }
 
   assertForecast(request.month, ctx.closingMonth);
-  if (request.scope === "period") {
+  const isShift = request.kind === "movement" && request.action === "shift";
+  if (request.scope === "period" && !isShift) {
     if (!request.endMonth) throw new MovementOperationError("Choisissez le dernier mois de la période.");
     assertForecast(request.endMonth, ctx.closingMonth);
   }
@@ -261,9 +288,9 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   const codeLabel = line.projectCode;
 
   /** Ajoute `delta` au MRR d'une ligne sur la portée choisie (jamais sous zéro). */
-  const shifted = (target: MrrLine, delta: Dec): MrrLine => {
+  const shifted = (target: MrrLine, delta: Dec, span?: { from: IsoMonth; to: IsoMonth }): MrrLine => {
     const values = { ...target.values };
-    for (const month of monthRange(request.month, endMonth)) {
+    for (const month of monthRange(span?.from ?? request.month, span?.to ?? endMonth)) {
       const next = new D(values[month] ?? "0").plus(delta);
       if (next.lt(0)) {
         throw new MovementOperationError(
@@ -277,10 +304,47 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   };
 
   const shifts = new Map<string, Dec>();
+  /** Décalage d'un mouvement : plage de mois propre à chaque ligne (entre le mois d'origine et d'arrivée). */
+  const spans = new Map<string, { from: IsoMonth; to: IsoMonth }>();
   let notes: string[] = [];
   let summary: string;
   let meta: EditPlan["meta"];
   let expected: { type: MovementType; amount: Dec } | null = null;
+  let toIdx = -1;
+  if (request.kind === "movement" && request.action === "shift") {
+    const toMonth = request.toMonth;
+    if (!toMonth) throw new MovementOperationError("Choisissez le mois d'arrivée du mouvement.");
+    if (toMonth === request.month) {
+      throw new MovementOperationError("Le mois d'arrivée est le mois actuel : rien à décaler.");
+    }
+    assertForecast(toMonth, ctx.closingMonth);
+    toIdx = allMonths.indexOf(toMonth);
+    if (toIdx < 1) {
+      throw new MovementOperationError(
+        `${frMonth(toMonth, true)} est hors de l'horizon (${frMonth(ctx.horizon.start)} → ${frMonth(ctx.horizon.end)}).`,
+      );
+    }
+    if (oldDelta.eq(0) || !isMovementClass(oldType)) {
+      throw new MovementOperationError("Le mouvement demandé n'existe pas au mois d'origine.");
+    }
+    // Le mouvement du code = écart de chaque ligne du code au mois d'origine. Le déplacer de A vers B :
+    // le niveau de MRR de chaque ligne bouge seulement entre les deux mois (B > A : retour au niveau
+    // précédent de A à B−1 ; B < A : niveau du mouvement de B à A−1). Après les deux mois, rien ne change.
+    const later = toMonth > request.month;
+    for (const member of codeLines) {
+      const d = new D(member.values[request.month] ?? "0").minus(
+        new D(member.values[addMonths(request.month, -1)] ?? "0"),
+      );
+      if (d.eq(0)) continue;
+      shifts.set(member.id, later ? d.neg() : d);
+      spans.set(
+        member.id,
+        later
+          ? { from: request.month, to: addMonths(toMonth, -1) }
+          : { from: toMonth, to: addMonths(request.month, -1) },
+      );
+    }
+  }
   if (request.kind === "movement") {
     let amount: Dec | null;
     try {
@@ -288,7 +352,9 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     } catch (error) {
       throw new MovementOperationError((error as Error).message);
     }
-    if (request.action === "cancel") {
+    if (request.action === "shift") {
+      // Écarts de lignes et plages déjà calculés ci-dessus.
+    } else if (request.action === "cancel") {
       // Annuler le mouvement du code = annuler l'écart de chaque ligne du code ce mois-là.
       if (oldDelta.eq(0) || !isMovementClass(oldType)) {
         throw new MovementOperationError("Le mouvement demandé n'existe pas au mois d'effet.");
@@ -320,26 +386,44 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
         expected = { type: oldType, amount };
       }
     }
-    const verb = request.action === "add" ? "ajouté" : request.action === "modify" ? "modifié" : "supprimé";
-    const shownType = request.action === "add" ? request.type : oldType;
-    const amountText =
-      request.action === "add"
-        ? signedMoney(amount ?? ZERO)
-        : request.action === "modify"
-          ? `${signedMoney(oldDelta)} → ${signedMoney(amount ?? ZERO)}`
-          : signedMoney(oldDelta);
-    summary = `${shownType} ${verb} — ${describeLine(line)}, ${frMonth(request.month)} : ${amountText} (${SCOPE_LABELS[request.scope]})`;
-    meta = {
-      kind: "movement",
-      action: request.action,
-      type: request.type,
-      identity: identityOf(line),
-      month: request.month,
-      endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
-      scope: request.scope,
-      before: request.action === "add" ? null : oldDelta.toFixed(2),
-      after: request.action === "cancel" ? null : (amount ?? ZERO).toFixed(2),
-    };
+    if (request.action === "shift") {
+      const toMonth = request.toMonth as IsoMonth;
+      summary = `Décalage ${typeWithArticle(oldType)} ${shiftLabel(request.month, toMonth)} — ${describeLine(line)} : ${signedMoney(oldDelta)}`;
+      meta = {
+        kind: "movement",
+        action: "shift",
+        type: oldType as MovementType,
+        identity: identityOf(line),
+        month: request.month,
+        toMonth,
+        toType: oldType as MovementType,
+        endMonth: null,
+        scope: "future",
+        before: oldDelta.toFixed(2),
+        after: oldDelta.toFixed(2),
+      };
+    } else {
+      const verb = request.action === "add" ? "ajouté" : request.action === "modify" ? "modifié" : "supprimé";
+      const shownType = request.action === "add" ? request.type : oldType;
+      const amountText =
+        request.action === "add"
+          ? signedMoney(amount ?? ZERO)
+          : request.action === "modify"
+            ? `${signedMoney(oldDelta)} → ${signedMoney(amount ?? ZERO)}`
+            : signedMoney(oldDelta);
+      summary = `${shownType} ${verb} — ${describeLine(line)}, ${frMonth(request.month)} : ${amountText} (${SCOPE_LABELS[request.scope]})`;
+      meta = {
+        kind: "movement",
+        action: request.action,
+        type: request.type,
+        identity: identityOf(line),
+        month: request.month,
+        endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
+        scope: request.scope,
+        before: request.action === "add" ? null : oldDelta.toFixed(2),
+        after: request.action === "cancel" ? null : (amount ?? ZERO).toFixed(2),
+      };
+    }
   } else {
     let target: Dec | null;
     try {
@@ -371,7 +455,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   }
   const afterUniverse = universe.map((member) => {
     const delta = shifts.get(member.id);
-    return delta && !delta.eq(0) ? shifted(member, delta) : member;
+    return delta && !delta.eq(0) ? shifted(member, delta, spans.get(member.id)) : member;
   });
   const afterCode = computeScenario(
     afterUniverse.filter((member) => codeKeyOf(member.projectCode) === codeKey),
@@ -395,11 +479,53 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     notes.push(
       `En ${frMonth(request.month)}, le code ${codeLabel} ${explainClass(newType, request.month, afterCode.firstPeriod, codeLabel).replace(/^sera classé/, "est classé")}`,
     );
+  } else if (request.kind === "movement" && request.action === "shift") {
+    const toMonth = request.toMonth as IsoMonth;
+    const atFrom = isMovementClass(afterCode.types[monthIdx]) ? afterCode.delta[monthIdx] : ZERO;
+    const atTo = afterCode.delta[toIdx];
+    const toType = afterCode.types[toIdx];
+    const priorTo = isMovementClass(beforeCode.types[toIdx]) ? beforeCode.delta[toIdx] : ZERO;
+    notes.push(
+      `Le niveau de MRR de la ligne change seulement entre ${frMonth(request.month)} et ${frMonth(toMonth)} ; les mois suivants gardent le même niveau.`,
+    );
+    if (!priorTo.eq(0)) {
+      notes.push(
+        `${frMonth(toMonth, true)} comporte déjà un mouvement du code ${codeLabel} (${beforeCode.types[toIdx]} ${signedMoney(priorTo)}) : les deux sont combinés (${signedMoney(priorTo.plus(oldDelta))}).`,
+      );
+    }
+    if (!atFrom.eq(0)) {
+      notes.push(
+        `D'autres lignes du code gardent un écart en ${frMonth(request.month)} (${signedMoney(atFrom)}).`,
+      );
+    }
+    if (isMovementClass(toType)) {
+      meta.toType = toType;
+      if (toType !== oldType || !atTo.eq(priorTo.plus(oldDelta))) {
+        notes.push(
+          `En ${frMonth(toMonth)}, le mouvement ${explainClass(toType, toMonth, afterCode.firstPeriod, codeLabel)} Montant du code : ${signedMoney(atTo)}.`,
+        );
+      }
+    } else {
+      notes.push(
+        `En ${frMonth(toMonth)}, le code ${codeLabel} ${explainClass(toType, toMonth, afterCode.firstPeriod, codeLabel)}`,
+      );
+    }
+    if (afterCode.firstPeriod !== beforeCode.firstPeriod) {
+      const year = (m: IsoMonth | null) => (m ? m.slice(0, 4) : "—");
+      const crossing =
+        year(beforeCode.firstPeriod) !== year(afterCode.firstPeriod)
+          ? ` ; l'année de création passe de ${year(beforeCode.firstPeriod)} à ${year(afterCode.firstPeriod)} (les variations de l'année de création sont des New).`
+          : ".";
+      notes.push(
+        `Première activité du code ${codeLabel} : ${frMonth(beforeCode.firstPeriod)} → ${frMonth(afterCode.firstPeriod)}${crossing}`,
+      );
+    }
   } else if (request.kind === "movement" && request.action === "cancel" && !newDelta.eq(0)) {
     notes.push("D'autres lignes du code gardent un écart ce mois-là.");
   }
   const reclassified: string[] = [];
-  for (let i = monthIdx + 1; i < allMonths.length; i++) {
+  for (let i = (toIdx < 0 ? monthIdx : Math.min(monthIdx, toIdx)) + 1; i < allMonths.length; i++) {
+    if (toIdx >= 0 && (i === toIdx || i === monthIdx)) continue;
     if (beforeCode.types[i] !== afterCode.types[i]) {
       reclassified.push(`${frMonth(allMonths[i])} : ${beforeCode.types[i]} → ${afterCode.types[i]}`);
     }

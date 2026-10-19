@@ -329,3 +329,55 @@ describe("import : mouvements dérivés par la règle DAX (code projet × scéna
     expect(imported.reconciliation.differenceCount).toBe(0);
   });
 });
+
+describe("horizon allongé de deux années (budget 2027 et 2028)", () => {
+  /** Version synthétique dont l'horizon est prolongé par le report de décembre sur chaque ligne. */
+  async function extended() {
+    const { extendHorizonWithCarryOver } = await import("./engine/horizon");
+    const { versionToContent } = await import("./engine/content");
+    const base = synthetic();
+    const ext = extendHorizonWithCarryOver(versionToContent(base), 2028);
+    return {
+      ...base,
+      horizon: ext.horizon,
+      lines: base.lines.map((line, index) => ({ ...line, values: ext.content.lines[index].values })),
+    } satisfies VersionData;
+  }
+
+  it("l'export porte les exercices FY27 P et FY28 P et reste relu sans erreur par la Base de facturation", async () => {
+    const data = await extended();
+    const book = await exportMrr(data);
+    const sheet = book.getWorksheet("Board - Forecast");
+    const header = JSON.stringify(sheet?.getRow(1).values);
+    expect(header).toContain("FY27 P");
+    expect(header).toContain("FY28 P");
+    const { readWorkbook } = await import("@/lib/excel/workbook");
+    const grid = gridFromWorkbook(await readWorkbook((await book.xlsx.writeBuffer()) as ArrayBuffer));
+    const read = readMrrWorkbook(grid, { sourceName: exportFileName(data), sha256: "x" });
+    expect(read.source.errors).toEqual([]);
+    const codes = read.source.warnings.map((w) => w.code);
+    for (const code of ["ROLLFORWARD", "SUMMARY_CLOSING", "SERVICES_TOTAL", "CUSTOMER_REVENUE"]) {
+      expect(codes).not.toContain(code);
+    }
+  });
+
+  it("aller-retour : l'horizon, les valeurs reportées de 2027 et 2028 et les PS sont conservés", async () => {
+    const data = await extended();
+    const bytes = (await (await exportMrr(data)).xlsx.writeBuffer()) as ArrayBuffer;
+    const imported = await parseMrrWorkbook(bytes, exportFileName(data));
+    expect(imported.content.horizon).toEqual({ start: "2025-12", end: "2028-12" });
+    for (const line of data.lines) {
+      const match = imported.content.lines.find(
+        (l) =>
+          l.scenarioKey === line.scenarioId.toUpperCase() &&
+          l.client === line.client &&
+          l.projectCode === line.projectCode,
+      );
+      expect(match?.values, `${line.client}`).toEqual(line.values);
+    }
+    // Un report plat ne crée aucun mouvement en 2027 et 2028 : le rapprochement reste exact.
+    expect(imported.reconciliation.closingMismatches).toBe(0);
+    expect(imported.reconciliation.differenceCount).toBe(0);
+    expect(imported.content.ps.filter((p) => p.month >= "2027-01")).toEqual([]);
+  });
+});

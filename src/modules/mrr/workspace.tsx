@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   CalendarClock,
+  CalendarPlus,
   Copy,
   Download,
   GitBranchPlus,
@@ -49,9 +50,11 @@ import { frMonth } from "@/lib/core/format";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { checkVersion } from "./engine/controls";
 import type { EditRequest } from "./engine/edit";
+import { addableYears } from "./engine/horizon";
 import { VERSION_STATUS_LABELS } from "./engine/model";
 import { computeScenario, defaultFiscalYear, fiscalYears, yearKpis } from "./engine/scenario";
 import {
+  addMrrYear,
   archiveMrrVersion,
   type CatalogItem,
   type CreateInput,
@@ -66,11 +69,13 @@ import {
   newMrrVersionFrom,
   previewClosingChange,
   refreshMrrActuals,
+  removeMrrLastYear,
   renameMrrVersion,
   undoMrrEdit,
   validateMrr,
 } from "./server/actions";
 import type { VersionListItem } from "./server/repository";
+import { AddYearDialog } from "./ui/add-year-dialog";
 import { ClosingDialog } from "./ui/closing-dialog";
 import { CreateDialog } from "./ui/create-dialog";
 import { Dashboard } from "./ui/dashboard";
@@ -114,6 +119,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     target: { type: "all", month: null },
   });
   const [closingOpen, setClosingOpen] = useState(false);
+  const [yearOpen, setYearOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [scenarioDialog, setScenarioDialog] = useState<ScenarioDialog>(null);
   const [scenarioCode, setScenarioCode] = useState("");
@@ -424,6 +430,11 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                   </option>
                 ))}
               </select>
+              {isDraft && addableYears(data.horizon).length > 0 && (
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => setYearOpen(true)}>
+                  <CalendarPlus aria-hidden /> Ajouter l'année {addableYears(data.horizon)[0]}
+                </Button>
+              )}
               {isDraft && data.version.actualsSource === "import" && (
                 <Badge
                   variant="warning"
@@ -548,6 +559,8 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               computed={computed}
               kpis={kpis}
               year={selectedYear}
+              years={years}
+              onYearChange={setYear}
               onOpenSheet={openSheet}
               onGoTab={setTab}
             />
@@ -623,6 +636,30 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
             onSave={saveEdit}
             busy={busy}
           />
+          {isDraft && (
+            <AddYearDialog
+              open={yearOpen}
+              onOpenChange={setYearOpen}
+              data={data}
+              busy={busy}
+              onAdd={async (target) => {
+                const ok = await run(
+                  () => addMrrYear(data.version.id, data.version.revision, target),
+                  `Budget ${target} ajouté : report de décembre ${data.horizon.end.slice(0, 4)} sur tous les mois.`,
+                );
+                if (ok) setYear(target);
+                return ok;
+              }}
+              onRemove={async () => {
+                const ok = await run(
+                  () => removeMrrLastYear(data.version.id, data.version.revision),
+                  "Dernière année retirée.",
+                );
+                if (ok) setYear(null);
+                return ok;
+              }}
+            />
+          )}
           {isDraft && (
             <ClosingDialog
               open={closingOpen}

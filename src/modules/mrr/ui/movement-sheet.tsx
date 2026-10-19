@@ -30,7 +30,7 @@ import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { frMonth } from "@/lib/core/format";
 import { D, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
-import { type EditRequest, type NewLineDraft, planEdit, previewImpact } from "../engine/edit";
+import { type EditRequest, type ImpactRow, type NewLineDraft, planEdit, previewImpact } from "../engine/edit";
 import type { MrrLine, Scenario, VersionData } from "../engine/model";
 import type { ScenarioComputation } from "../engine/scenario";
 import {
@@ -80,6 +80,8 @@ type Form = {
   picked: PickerValue;
   draft: NewLineDraft;
   month: IsoMonth;
+  /** Modification : mois d'origine du mouvement (différent de `month` = décalage). */
+  origMonth: IsoMonth;
   amount: string;
   scope: "future" | "month" | "period";
   endMonth: IsoMonth;
@@ -139,6 +141,61 @@ function Segmented<T extends string>({
   );
 }
 
+const SHIFT_METRICS = [
+  ["newMrr", "New"],
+  ["reactivation", "Reactivation"],
+  ["upsell", "Upsell"],
+  ["downsell", "Downsell"],
+  ["churn", "Churn"],
+  ["closing", "MRR de clôture"],
+] as const;
+
+/** Avant / après du pont pour les deux mois d'un décalage (origine puis arrivée). */
+function ShiftImpact({
+  months,
+  rows,
+}: {
+  months: [IsoMonth, IsoMonth];
+  rows: [ImpactRow | undefined, ImpactRow | undefined];
+  closing: IsoMonth;
+}) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {months.map((month, index) => {
+        const row = rows[index];
+        const changed = row ? SHIFT_METRICS.filter(([key]) => !row.after[key].eq(row.before[key])) : [];
+        return (
+          <div key={month} className="rounded-md bg-muted/50 px-3 py-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-ink">{frMonth(month, true)}</span>
+              <span className="text-[11px] text-muted-foreground">{index === 0 ? "départ" : "arrivée"}</span>
+            </div>
+            {changed.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">Pont inchangé.</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5">
+                {changed.map(([key, label]) => (
+                  <li key={key} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground">{label}</span>
+                    <span className="figure flex items-center gap-1">
+                      {eur(row?.before[key] ?? 0)}
+                      <ArrowRight className="size-3 text-muted-foreground" aria-hidden />
+                      <span className="font-medium text-ink">{eur(row?.after[key] ?? 0)}</span>
+                    </span>
+                  </li>
+                ))}
+                {row?.after.closing.eq(row.before.closing) && (
+                  <li className="text-xs text-muted-foreground">MRR de clôture inchangé.</li>
+                )}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function verbOf(entry: MovementHistoryEntry): {
   label: string;
   tone: "success" | "info" | "danger" | "warning";
@@ -146,6 +203,7 @@ function verbOf(entry: MovementHistoryEntry): {
   if (entry.kind === "mrr.undo") return { label: "Annulation", tone: "warning" };
   const meta = entry.meta;
   if (meta?.kind === "movement") {
+    if (meta.action === "shift") return { label: "Décalage", tone: "warning" };
     if (meta.action === "add") return { label: "Ajout", tone: "success" };
     if (meta.action === "cancel") return { label: "Suppression", tone: "danger" };
     return { label: "Modification", tone: "info" };
@@ -194,14 +252,30 @@ function HistoryTimeline({
               </time>
             </div>
             <p className="mt-1 text-sm text-ink">{entry.actor}</p>
-            {meta && (meta.before !== undefined || meta.after !== undefined) && (
-              <p className="figure mt-0.5 flex items-center gap-1.5 text-sm">
-                <span className="text-muted-foreground">{meta.before ? eur(meta.before) : "—"}</span>
+            {meta?.action === "shift" && meta.month && meta.toMonth ? (
+              <p className="figure mt-0.5 flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="text-muted-foreground">
+                  {frMonth(entry.kind === "mrr.undo" ? meta.toMonth : meta.month)}
+                </span>
                 <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
-                <span className={cn("font-medium", signClass(meta.after ?? 0))}>
-                  {meta.after ? eur(meta.after) : "supprimé"}
+                <span className="font-medium">
+                  {frMonth(entry.kind === "mrr.undo" ? meta.month : meta.toMonth)}
+                </span>
+                <span className={cn("text-xs", signClass(meta.after ?? 0))}>
+                  ({meta.after ? signedEur(meta.after) : "—"})
                 </span>
               </p>
+            ) : (
+              meta &&
+              (meta.before !== undefined || meta.after !== undefined) && (
+                <p className="figure mt-0.5 flex items-center gap-1.5 text-sm">
+                  <span className="text-muted-foreground">{meta.before ? eur(meta.before) : "—"}</span>
+                  <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
+                  <span className={cn("font-medium", signClass(meta.after ?? 0))}>
+                    {meta.after ? eur(meta.after) : "supprimé"}
+                  </span>
+                </p>
+              )
             )}
             <p className="mt-0.5 text-xs text-muted-foreground">{entry.summary}</p>
           </li>
@@ -289,6 +363,7 @@ export function MovementSheet({
       picked: null,
       draft: emptyDraft,
       month,
+      origMonth: month,
       amount: "",
       scope: "future",
       endMonth: forecastMonths[forecastMonths.length - 1] ?? month,
@@ -303,6 +378,7 @@ export function MovementSheet({
       picked: { kind: "line", lineId: m.lineId },
       draft: emptyDraft,
       month: m.month,
+      origMonth: m.month,
       amount: m.amount.abs().toFixed(2).replace(/\.00$/, ""),
       scope: "future",
       endMonth: forecastMonths[forecastMonths.length - 1] ?? m.month,
@@ -355,10 +431,23 @@ export function MovementSheet({
         }
       : (form?.draft ?? emptyDraft);
 
+  const shifting = form !== null && form.mode === "modify" && form.month !== form.origMonth;
   const request: EditRequest | null = (() => {
     if (!form || !form.picked) return null;
     const sign = form.sign;
     const raw = form.amount.trim();
+    if (shifting) {
+      return {
+        kind: "movement",
+        action: "shift",
+        type: form.type,
+        lineId: form.picked.kind === "line" ? form.picked.lineId : null,
+        month: form.origMonth,
+        toMonth: form.month,
+        scope: "future",
+        endMonth: null,
+      } as EditRequest;
+    }
     return {
       kind: "movement",
       action: form.mode,
@@ -412,6 +501,7 @@ export function MovementSheet({
   })();
 
   const impactMonth = impact?.rows.find((r) => r.month === form?.month);
+  const impactFrom = shifting ? impact?.rows.find((r) => r.month === form?.origMonth) : undefined;
   const needsAmount = form !== null && form.amount.trim() === "";
   const amountError =
     form && form.amount.trim() !== "" && !/^\d+([.,]\d{1,2})?$/.test(form.amount.trim())
@@ -852,26 +942,54 @@ export function MovementSheet({
               )}
 
               <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1 text-sm font-medium text-ink">
-                  Mois d'effet
-                  <select
-                    className={field}
-                    value={form.month}
-                    disabled={form.mode === "modify"}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        month: e.target.value,
-                      })
-                    }
-                  >
-                    {(form.mode === "modify" ? [form.month] : forecastMonths).map((m) => (
-                      <option key={m} value={m}>
-                        {frMonth(m, true)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="space-y-1">
+                  <label htmlFor={`${idPrefix}-month`} className="text-sm font-medium text-ink">
+                    {form.mode === "modify" ? "Mois du mouvement" : "Mois d'effet"}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {form.mode === "modify" && (
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label="Décaler d'un mois plus tôt"
+                        disabled={forecastMonths.indexOf(form.month) <= 0}
+                        onClick={() => setForm({ ...form, month: addMonths(form.month, -1) })}
+                      >
+                        <ChevronLeft aria-hidden />
+                      </Button>
+                    )}
+                    <select
+                      id={`${idPrefix}-month`}
+                      className={field}
+                      value={form.month}
+                      onChange={(e) => setForm({ ...form, month: e.target.value })}
+                    >
+                      {forecastMonths.map((m) => (
+                        <option key={m} value={m}>
+                          {frMonth(m, true)}
+                          {form.mode === "modify" && m === form.origMonth ? " (actuel)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {form.mode === "modify" && (
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label="Décaler d'un mois plus tard"
+                        disabled={forecastMonths.indexOf(form.month) >= forecastMonths.length - 1}
+                        onClick={() => setForm({ ...form, month: addMonths(form.month, 1) })}
+                      >
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    )}
+                  </div>
+                  {shifting && (
+                    <p className="text-xs text-brand-text">
+                      Décalage : {frMonth(form.origMonth)} → {frMonth(form.month)}, le montant reste
+                      identique.
+                    </p>
+                  )}
+                </div>
                 <div className="space-y-1">
                   <label htmlFor={`${idPrefix}-amount`} className="text-sm font-medium text-ink">
                     Montant mensuel
@@ -892,6 +1010,7 @@ export function MovementSheet({
                       className="figure pr-8 pl-7 text-right"
                       placeholder="0"
                       value={form.amount}
+                      disabled={shifting}
                       aria-invalid={amountError !== ""}
                       onChange={(e) => setForm({ ...form, amount: e.target.value.replace(",", ".") })}
                     />
@@ -917,50 +1036,58 @@ export function MovementSheet({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <span className="text-sm font-medium text-ink">Durée de l'effet</span>
+              {shifting ? (
+                <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                  Le mouvement change de mois. Le MRR de la ligne ne varie qu'entre les deux mois ; tous les
+                  mois suivants gardent le même niveau. Pour changer aussi le montant, enregistrez d'abord le
+                  décalage.
+                </p>
+              ) : (
                 <div className="space-y-1.5">
-                  {SCOPE_OPTIONS.map((option) => (
-                    <label
-                      key={option.value}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors",
-                        form.scope === option.value ? "border-brand bg-brand-tint/50" : "hover:bg-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`${idPrefix}-scope`}
-                        className="mt-1 accent-[var(--brand)]"
-                        checked={form.scope === option.value}
-                        onChange={() => setForm({ ...form, scope: option.value })}
-                      />
-                      <span>
-                        <span className="block font-medium text-ink">{option.label}</span>
-                        <span className="block text-xs text-muted-foreground">{option.hint}</span>
-                      </span>
+                  <span className="text-sm font-medium text-ink">Durée de l'effet</span>
+                  <div className="space-y-1.5">
+                    {SCOPE_OPTIONS.map((option) => (
+                      <label
+                        key={option.value}
+                        className={cn(
+                          "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors",
+                          form.scope === option.value ? "border-brand bg-brand-tint/50" : "hover:bg-muted/60",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name={`${idPrefix}-scope`}
+                          className="mt-1 accent-[var(--brand)]"
+                          checked={form.scope === option.value}
+                          onChange={() => setForm({ ...form, scope: option.value })}
+                        />
+                        <span>
+                          <span className="block font-medium text-ink">{option.label}</span>
+                          <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {form.scope === "period" && (
+                    <label className="mt-2 block space-y-1 text-xs font-medium text-ink-2">
+                      Dernier mois concerné
+                      <select
+                        className={field}
+                        value={form.endMonth}
+                        onChange={(e) => setForm({ ...form, endMonth: e.target.value })}
+                      >
+                        {forecastMonths
+                          .filter((m) => m >= form.month)
+                          .map((m) => (
+                            <option key={m} value={m}>
+                              {frMonth(m, true)}
+                            </option>
+                          ))}
+                      </select>
                     </label>
-                  ))}
+                  )}
                 </div>
-                {form.scope === "period" && (
-                  <label className="mt-2 block space-y-1 text-xs font-medium text-ink-2">
-                    Dernier mois concerné
-                    <select
-                      className={field}
-                      value={form.endMonth}
-                      onChange={(e) => setForm({ ...form, endMonth: e.target.value })}
-                    >
-                      {forecastMonths
-                        .filter((m) => m >= form.month)
-                        .map((m) => (
-                          <option key={m} value={m}>
-                            {frMonth(m, true)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
-              </div>
+              )}
 
               {/* Impact en direct */}
               <section aria-live="polite" className="rounded-lg border bg-card/70 p-3">
@@ -975,7 +1102,14 @@ export function MovementSheet({
                   <p className="mt-1 text-sm text-destructive">{plan.error}</p>
                 ) : plan.plan && impact ? (
                   <div className="mt-2 space-y-2 text-sm">
-                    {impactMonth && (
+                    {shifting && (
+                      <ShiftImpact
+                        months={[form.origMonth, form.month]}
+                        rows={[impactFrom, impactMonth]}
+                        closing={closing}
+                      />
+                    )}
+                    {!shifting && impactMonth && (
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-muted-foreground">MRR de clôture {frMonth(form.month)}</span>
                         <span className="figure flex items-center gap-1.5">
@@ -1027,7 +1161,9 @@ export function MovementSheet({
                   ? "Enregistrement…"
                   : form.mode === "add"
                     ? "Ajouter le mouvement"
-                    : "Enregistrer la modification"}
+                    : shifting
+                      ? "Décaler le mouvement"
+                      : "Enregistrer la modification"}
               </Button>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, max, sql } from "drizzle-orm";
 import type { IsoMonth } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
 import type { Db } from "@/lib/db";
@@ -16,6 +16,7 @@ import {
 import { versionToContent } from "../engine/content";
 import { type ControlResult, checkVersion } from "../engine/controls";
 import type { EditMeta } from "../engine/edit";
+import { extendHorizonWithCarryOver, HorizonError, planLastYearRemoval } from "../engine/horizon";
 import {
   isActualMonth,
   isTempId,
@@ -491,6 +492,146 @@ export async function replaceDraftContent(
     });
     return { versionId: draft.id, revision: updated.revision, number: draft.number };
   });
+}
+
+/**
+ * Ajoute une ou plusieurs années à l'horizon d'un brouillon (budget d'une année future) : report à plat
+ * du dernier mois sur chaque ligne, PS non reportés (voir `engine/horizon.ts`). Les identifiants de lignes
+ * sont conservés ; une seule écriture journalisée « Ajout de l'année 2028 (report de décembre 2027) ».
+ */
+export async function extendHorizon(
+  db: Db,
+  input: { versionId: string; revision: number; targetYear: number; actor: string },
+): Promise<{ versionId: string; revision: number; addedMonths: IsoMonth[]; addedYears: number[] }> {
+  return db.transaction(async (tx) => {
+    const data = await loadVersion(tx, input.versionId);
+    if (!data) throw new MrrError("Version introuvable.", "NOT_FOUND");
+    assertEditableDraft(data, input.revision);
+    let extension: ReturnType<typeof extendHorizonWithCarryOver>;
+    try {
+      extension = extendHorizonWithCarryOver(versionToContent(data), input.targetYear);
+    } catch (error) {
+      if (error instanceof HorizonError) throw new MrrError(error.message);
+      throw error;
+    }
+    const values = data.lines.flatMap((line, index) =>
+      extension.addedMonths.flatMap((month) => {
+        const amount = extension.content.lines[index].values[month];
+        return amount ? [{ lineId: line.id, versionId: data.version.id, month, amount }] : [];
+      }),
+    );
+    await chunks(values, VALUE_BATCH, (chunk) => tx.insert(mrrValue).values(chunk));
+    const revision = await bumpDraft(tx, data, input.revision, input.actor, {
+      horizonEnd: extension.horizon.end,
+    });
+    const years = extension.addedYears;
+    const from = extension.sourceMonth;
+    await journal(tx, {
+      mrrId: data.version.mrrId,
+      versionId: data.version.id,
+      versionNumber: data.version.number,
+      actor: input.actor,
+      kind: "version.horizon",
+      summary:
+        years.length === 1
+          ? `Ajout de l'année ${years[0]} (report de ${monthLong(from)})`
+          : `Ajout des années ${years[0]} à ${years[years.length - 1]} (report de ${monthLong(from)})`,
+      detail: {
+        action: "add-years",
+        from: data.horizon.end,
+        to: extension.horizon.end,
+        years,
+        carriedLines: extension.carriedLines,
+        values: values.length,
+      },
+    });
+    return { versionId: data.version.id, revision, addedMonths: extension.addedMonths, addedYears: years };
+  });
+}
+
+/** Retire la dernière année de l'horizon d'un brouillon si elle est intacte (sinon refus expliqué). */
+export async function removeLastHorizonYear(
+  db: Db,
+  input: { versionId: string; revision: number; actor: string },
+): Promise<{ versionId: string; revision: number; year: number }> {
+  return db.transaction(async (tx) => {
+    const data = await loadVersion(tx, input.versionId);
+    if (!data) throw new MrrError("Version introuvable.", "NOT_FOUND");
+    assertEditableDraft(data, input.revision);
+    const plan = planLastYearRemoval(versionToContent(data), data.closingMonth);
+    if (!plan.ok) throw new MrrError(plan.reason);
+    await tx
+      .delete(mrrValue)
+      .where(and(eq(mrrValue.versionId, data.version.id), gt(mrrValue.month, plan.newEnd)));
+    const revision = await bumpDraft(tx, data, input.revision, input.actor, { horizonEnd: plan.newEnd });
+    await journal(tx, {
+      mrrId: data.version.mrrId,
+      versionId: data.version.id,
+      versionNumber: data.version.number,
+      actor: input.actor,
+      kind: "version.horizon",
+      summary: `Suppression de l'année ${plan.year} (intacte, report de décembre ${plan.year - 1})`,
+      detail: { action: "remove-year", from: data.horizon.end, to: plan.newEnd, year: plan.year },
+    });
+    return { versionId: data.version.id, revision, year: plan.year };
+  });
+}
+
+function assertEditableDraft(data: VersionData, revision: number) {
+  if (data.version.status !== "DRAFT") {
+    throw new MrrError(
+      "Cette version est figée : créez d'abord la version suivante pour modifier l'horizon.",
+      "LOCKED",
+    );
+  }
+  if (data.version.revision !== revision) {
+    throw new MrrError(
+      "Cette version a été modifiée entre-temps (autre onglet ou autre utilisateur) : rechargez la page.",
+      "CONFLICT",
+    );
+  }
+}
+
+async function bumpDraft(
+  tx: Tx,
+  data: VersionData,
+  revision: number,
+  actor: string,
+  set: Partial<typeof mrrVersion.$inferInsert>,
+): Promise<number> {
+  const [updated] = await tx
+    .update(mrrVersion)
+    .set({ ...set, revision: revision + 1, updatedAt: new Date(), updatedBy: actor })
+    .where(
+      and(
+        eq(mrrVersion.id, data.version.id),
+        eq(mrrVersion.revision, revision),
+        eq(mrrVersion.status, "DRAFT"),
+      ),
+    )
+    .returning();
+  if (!updated)
+    throw new MrrError("Cette version a été modifiée entre-temps : rechargez la page.", "CONFLICT");
+  return updated.revision;
+}
+
+const MONTH_NAMES = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+
+function monthLong(month: IsoMonth): string {
+  return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 }
 
 /** Copie une version (quel que soit son statut) en un nouveau brouillon de la même famille. */
@@ -1201,8 +1342,9 @@ export async function movementHistory(
     if (filter.client !== undefined && !same(meta.identity.client, filter.client)) continue;
     if (filter.projectCode !== undefined && !same(meta.identity.projectCode, filter.projectCode)) continue;
     if (filter.product !== undefined && !same(meta.identity.product, filter.product)) continue;
-    if (filter.month && meta.month !== filter.month) continue;
-    if (filter.type && meta.type !== filter.type) continue;
+    // Un décalage figure dans l'historique de ses deux mois (origine et arrivée).
+    if (filter.month && meta.month !== filter.month && meta.toMonth !== filter.month) continue;
+    if (filter.type && meta.type !== filter.type && meta.toType !== filter.type) continue;
     entries.push({
       id: row.id,
       at: row.at.toISOString(),
