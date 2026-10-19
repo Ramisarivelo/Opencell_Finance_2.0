@@ -22,11 +22,13 @@ import {
   createMrr,
   discardDraft,
   duplicateVersion,
+  extendHorizon,
   listChanges,
   listVersions,
   loadVersion,
   type MovementHistoryFilter,
   movementHistory,
+  removeLastHorizonYear,
   renameVersion,
   replaceDraftContent,
   validateVersion,
@@ -659,4 +661,27 @@ export async function mrrCatalog(): Promise<CatalogItem[]> {
     frequency: i.frequency,
     vatPercent: i.vatPercent,
   }));
+}
+
+/** Budget d'une année future : prolonge l'horizon du brouillon jusqu'à décembre de `targetYear`. */
+export async function addMrrYear(versionId: string, revision: number, targetYear: number) {
+  const user = await requireUser();
+  const result = await extendHorizon(await getDb(), {
+    versionId: z.uuid().parse(versionId),
+    revision: z.number().int().positive().parse(revision),
+    targetYear: z.number().int().min(2000).max(2100).parse(targetYear),
+    actor: user.email,
+  });
+  return mrrState(result.versionId);
+}
+
+/** Retire la dernière année ajoutée si elle est intacte (sinon refus avec explication). */
+export async function removeMrrLastYear(versionId: string, revision: number) {
+  const user = await requireUser();
+  const result = await removeLastHorizonYear(await getDb(), {
+    versionId: z.uuid().parse(versionId),
+    revision: z.number().int().positive().parse(revision),
+    actor: user.email,
+  });
+  return mrrState(result.versionId);
 }

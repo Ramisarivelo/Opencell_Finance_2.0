@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { monthRange } from "@/lib/core/dates";
-import { type EditContext, type EditRequest, inversePatch, planEdit, previewImpact } from "./edit";
+import { type EditContext, inversePatch, planEdit, previewImpact } from "./edit";
 import type { MrrLine } from "./model";
 import { MovementOperationError } from "./operations";
 import { computeScenario } from "./scenario";
