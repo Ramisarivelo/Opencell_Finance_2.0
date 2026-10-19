@@ -176,16 +176,19 @@ describe("movementReport (parité movements.py)", () => {
 
   it("ne publie rien pour une saisie invalide", () => {
     const three = rows([100, 120, 150]);
-    for (const source of [
-      rows([100, null, 120]),
-      rows([100, -1]),
-      [...rows([100]), ...rows([100])],
-      [three[0], three[2]],
-    ]) {
+    for (const source of [rows([100, null, 120]), [...rows([100]), ...rows([100])], [three[0], three[2]]]) {
       const { movements, issues } = movementReport(source);
       expect(movements).toEqual([]);
       expect(issues.some((issue) => issue.blocking)).toBe(true);
     }
+  });
+
+  it("un MRR négatif (avoir) est un avertissement, jamais bloquant", () => {
+    const { issues } = movementReport(rows([100, -1]));
+    const negative = issues.filter((issue) => issue.code === "NEGATIVE_MRR");
+    expect(negative).toHaveLength(1);
+    expect(negative[0]).toMatchObject({ severity: "WARNING", blocking: false });
+    expect(issues.some((issue) => issue.blocking)).toBe(false);
   });
 
   it("ne crée pas de mouvement pour une saisie vide ou nulle", () => {

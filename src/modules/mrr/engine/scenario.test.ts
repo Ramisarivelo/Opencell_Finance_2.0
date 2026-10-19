@@ -3,6 +3,7 @@ import { moduleConsolidation } from "./consolidation";
 import { checkVersion } from "./controls";
 import { type EditContext, planEdit, previewImpact } from "./edit";
 import type { MrrLine, PsRow, VersionData } from "./model";
+import { listNegatives, type NegativeAck } from "./negatives";
 import { MovementOperationError } from "./operations";
 import { breakdownSeries, carryOverLines, computeScenario, fiscalYears, yearKpis } from "./scenario";
 
@@ -246,17 +247,54 @@ describe("contrôles et consolidation d'une version", () => {
     expect(checkVersion(data).valid).toBe(true);
   });
 
-  it("bloque doublons, MRR négatif et double comptage PS", () => {
+  it("bloque doublons et double comptage PS ; le MRR négatif n'est qu'un avertissement", () => {
     const report = checkVersion({
       ...data,
       lines: [...lines, line("e", { "2026-04": "-5" }, { client: "Client a", projectCode: "P-a" })],
       ps: [...ps, { ...ps[0], id: "ps3", projectCode: "P-a", product: "Licence" }, { ...ps[1], id: "ps4" }],
     });
     const codes = report.blocking.map((c) => c.code);
-    expect(codes).toEqual(
-      expect.arrayContaining(["DUPLICATE_IDENTITY", "NEGATIVE_MRR", "PS_MRR_OVERLAP", "PS_DUPLICATE"]),
-    );
+    expect(codes).toEqual(expect.arrayContaining(["DUPLICATE_IDENTITY", "PS_MRR_OVERLAP", "PS_DUPLICATE"]));
+    expect(codes).not.toContain("NEGATIVE_MRR");
+    expect(report.controls.find((c) => c.code === "NEGATIVE_MRR")).toMatchObject({
+      blocking: false,
+      count: 1,
+    });
     expect(report.valid).toBe(false);
+  });
+
+  it("un MRR négatif seul ne bloque pas ; confirmé comme avoir, l'avertissement disparaît", () => {
+    const negativeLines = [
+      ...lines,
+      line("e", { "2026-04": "-5" }, { client: "Client e", projectCode: "P-e" }),
+    ];
+    const withNegative = { ...data, lines: negativeLines };
+    const report = checkVersion(withNegative);
+    expect(report.valid).toBe(true);
+    expect(report.controls.find((c) => c.code === "NEGATIVE_MRR")?.count).toBe(1);
+    const items = listNegatives(withNegative);
+    expect(items).toHaveLength(1);
+    const ack: NegativeAck = {
+      id: "a1",
+      scenarioCode: "BC",
+      client: items[0].client,
+      projectCode: items[0].projectCode,
+      product: items[0].product,
+      month: "2026-04",
+      amount: "-5.00",
+      note: null,
+      confirmedBy: "a@b.c",
+      confirmedAt: "2026-01-01T00:00:00.000Z",
+    };
+    expect(
+      checkVersion(withNegative, "fr", [ack]).controls.find((c) => c.code === "NEGATIVE_MRR")?.count,
+    ).toBe(0);
+    // Montant modifié : la confirmation est caduque.
+    const changed = {
+      ...data,
+      lines: negativeLines.map((l) => (l.id === "e" ? { ...l, values: { "2026-04": "-6" } } : l)),
+    };
+    expect(listNegatives(changed, [ack])[0].ack).toBeNull();
   });
 
   it("consolide les revenus annuels", () => {

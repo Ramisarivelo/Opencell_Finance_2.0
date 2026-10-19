@@ -3,21 +3,32 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import type { ControlReport } from "../engine/controls";
+import type { NegativeItem } from "../engine/negatives";
 import { journalText } from "../journal-text";
 import type { ChangeEntry } from "../server/repository";
+import { NegativesPanel } from "./negatives-panel";
 
 /** Contrôles avant validation et journal des modifications de la famille de versions. */
 export function HistoryView({
   controls,
   changes,
+  negatives,
+  editable,
+  busy,
+  onConfirmNegatives,
 }: {
   controls: ControlReport | null;
   changes: ChangeEntry[];
+  negatives: NegativeItem[];
+  editable: boolean;
+  busy: boolean;
+  onConfirmNegatives: (cells: string[], confirm: boolean, note: string | null) => Promise<void>;
 }) {
   const t = useTranslations("mrr");
   const lang = useLocale() === "en" ? "en" : "fr";
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      <NegativesPanel items={negatives} editable={editable} busy={busy} onConfirm={onConfirmNegatives} />
       <section className="glass p-4">
         <h2 className="font-heading text-base font-semibold text-ink">{t("history.controlsTitle")}</h2>
         <p className="mb-2 text-xs text-muted-foreground">{t("history.controlsHint")}</p>

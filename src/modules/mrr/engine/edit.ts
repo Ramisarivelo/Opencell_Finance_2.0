@@ -391,11 +391,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     const values = { ...target.values };
     for (const [month, delta] of net) {
       const next = new D(values[month] ?? "0").plus(delta);
-      if (next.lt(0)) {
-        throw new MovementOperationError(
-          t("edit.errors.negativeMrr", { month: `${month.slice(5)}/${month.slice(0, 4)}` }),
-        );
-      }
+      // Un niveau négatif (avoir) n'est pas refusé : l'aperçu le signale en avertissement.
       if (next.eq(0)) delete values[month];
       else values[month] = next.toFixed(2);
     }
@@ -520,7 +516,6 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   } else {
     const target = parseEditAmount(request.value, lang);
     if (target === null) throw new MovementOperationError(t("edit.errors.levelRequired"));
-    if (target.lt(0)) throw new MovementOperationError(t("edit.errors.levelPositive"));
     const current = new D(line.values[request.month] ?? "0");
     adjust(line.id, target.minus(current));
     const before = line.values[request.month] ?? "0";
@@ -543,6 +538,27 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     ctx.horizon,
     ctx.closingMonth,
   ).codes[0];
+  // Mois devenus négatifs par cette édition (avoir ?) : avertissement, jamais un refus.
+  const negativeMonths = new Set<IsoMonth>();
+  for (const member of afterUniverse) {
+    if (!adjustments.has(member.id)) continue;
+    for (const [month, value] of Object.entries(member.values)) {
+      const was = new D(universe.find((l) => l.id === member.id)?.values[month] ?? "0");
+      if (new D(value).lt(0) && !was.eq(new D(value))) negativeMonths.add(month);
+    }
+  }
+  if (negativeMonths.size) {
+    const sorted = [...negativeMonths].sort();
+    notes.push(
+      t("edit.notes.negativeMrr", {
+        months: `${sorted
+          .slice(0, 3)
+          .map((m) => f.month(m))
+          .join(", ")}${sorted.length > 3 ? " …" : ""}`,
+        count: sorted.length,
+      }),
+    );
+  }
   const newType = afterCode.types[monthIdx];
   const newDelta = afterCode.delta[monthIdx];
   const explain = (type: typeof newType, month: IsoMonth, tense: "will" | "is") =>

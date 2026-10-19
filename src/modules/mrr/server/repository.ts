@@ -8,6 +8,7 @@ import {
   mrr,
   mrrChange,
   mrrLine,
+  mrrNegativeAck,
   mrrPsRow,
   mrrScenario,
   mrrValue,
@@ -29,6 +30,7 @@ import {
   type VersionMeta,
   type VersionStatus,
 } from "../engine/model";
+import { listNegatives, type NegativeAck } from "../engine/negatives";
 import { isFrequency, type MovementType, vatString } from "../engine/schema";
 import { type Lang, mrrT } from "../i18n";
 import type { JournalMsg } from "../journal-text";
@@ -252,6 +254,185 @@ export async function listChanges(db: Executor, mrrId: string, limit = 300): Pro
       msg: detail?.msg ?? null,
       meta: detail?.meta ?? null,
     };
+  });
+}
+
+// ——— MRR négatif : confirmations « avoir » ———
+
+function toAck(row: typeof mrrNegativeAck.$inferSelect): NegativeAck {
+  return {
+    id: row.id,
+    scenarioCode: row.scenarioCode,
+    client: row.client,
+    projectCode: row.projectCode,
+    product: row.product,
+    month: row.month,
+    amount: amountString(row.amount),
+    note: row.note,
+    confirmedBy: row.confirmedBy,
+    confirmedAt: row.confirmedAt.toISOString(),
+  };
+}
+
+export async function loadNegativeAcks(db: Executor, versionId: string): Promise<NegativeAck[]> {
+  const rows = await db.select().from(mrrNegativeAck).where(eq(mrrNegativeAck.versionId, versionId));
+  return rows.map(toAck);
+}
+
+/**
+ * Copie vers la nouvelle version les confirmations encore valables (même cellule négative, même montant) ;
+ * une entrée de journal en garde la trace. Les confirmations caduques ne sont pas reportées.
+ */
+async function carryOverNegativeAcks(
+  tx: Executor,
+  source: VersionData,
+  newVersionId: string,
+  newNumber: number,
+  actor: string,
+) {
+  const acks = await loadNegativeAcks(tx, source.version.id);
+  if (acks.length === 0) return;
+  const valid = listNegatives(source, acks).filter((item) => item.ack);
+  if (valid.length === 0) return;
+  await tx.insert(mrrNegativeAck).values(
+    valid.map((item) => {
+      const ack = item.ack as NegativeAck;
+      return {
+        versionId: newVersionId,
+        scenarioCode: ack.scenarioCode,
+        client: ack.client,
+        projectCode: ack.projectCode,
+        product: ack.product,
+        month: ack.month,
+        amount: ack.amount,
+        note: ack.note,
+        confirmedBy: ack.confirmedBy,
+        confirmedAt: new Date(ack.confirmedAt),
+      };
+    }),
+  );
+  await journal(tx, {
+    mrrId: source.version.mrrId,
+    versionId: newVersionId,
+    versionNumber: newNumber,
+    actor,
+    kind: "negative.carry",
+    summary: `${valid.length} confirmation(s) d'avoir reportée(s) depuis la version v${source.version.number}`,
+    detail: {
+      from: source.version.number,
+      items: valid.map((item) => ({
+        scenario: item.scenarioCode,
+        client: item.client,
+        projectCode: item.projectCode,
+        product: item.product,
+        month: item.month,
+        amount: item.amount,
+      })),
+    },
+    msg: {
+      code: "negative.carry",
+      params: { count: valid.length, from: String(source.version.number) },
+    },
+  });
+}
+
+/**
+ * Confirme (`confirm: true`) ou retire la confirmation (`false`) de cellules négatives d'un brouillon.
+ * `cells` : clés d'identité (`negativeKey`) ; seules les cellules actuellement négatives sont prises en compte.
+ */
+export async function setNegativeAcks(
+  db: Db,
+  input: {
+    versionId: string;
+    cells: string[];
+    confirm: boolean;
+    note?: string | null;
+    actor: string;
+    lang?: Lang;
+  },
+): Promise<{ changed: number }> {
+  const lang = input.lang;
+  return db.transaction(async (tx) => {
+    const data = await loadVersion(tx, input.versionId);
+    if (!data) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (data.version.status !== "DRAFT") throw fail(lang, "negativeAckLocked", {}, "LOCKED");
+    const wanted = new Set(input.cells);
+    const note = input.note?.trim() || null;
+    const items = listNegatives(data, await loadNegativeAcks(tx, data.version.id)).filter((item) =>
+      wanted.has(item.key),
+    );
+    const targets = items.filter((item) => (input.confirm ? !item.ack : item.ack));
+    if (targets.length === 0) return { changed: 0 };
+    for (const item of targets) {
+      await tx
+        .delete(mrrNegativeAck)
+        .where(
+          and(
+            eq(mrrNegativeAck.versionId, data.version.id),
+            eq(mrrNegativeAck.scenarioCode, item.scenarioCode),
+            eq(mrrNegativeAck.client, item.client),
+            eq(mrrNegativeAck.projectCode, item.projectCode),
+            eq(mrrNegativeAck.product, item.product),
+            eq(mrrNegativeAck.month, item.month),
+          ),
+        );
+      if (input.confirm) {
+        await tx.insert(mrrNegativeAck).values({
+          versionId: data.version.id,
+          scenarioCode: item.scenarioCode,
+          client: item.client,
+          projectCode: item.projectCode,
+          product: item.product,
+          month: item.month,
+          amount: item.amount,
+          note,
+          confirmedBy: input.actor,
+        });
+      }
+    }
+    const first = targets[0];
+    const params: Record<string, string | number> = {
+      count: targets.length,
+      client: first.client,
+      code: first.projectCode,
+      product: first.product,
+      month: first.month,
+      amount: first.amount,
+    };
+    await journal(tx, {
+      mrrId: data.version.mrrId,
+      versionId: data.version.id,
+      versionNumber: data.version.number,
+      actor: input.actor,
+      kind: input.confirm ? "negative.confirm" : "negative.unconfirm",
+      summary: `${input.confirm ? "Avoir confirmé" : "Confirmation d'avoir retirée"} : ${targets.length} MRR négatif(s)`,
+      detail: {
+        note,
+        items: targets.map((item) => ({
+          scenario: item.scenarioCode,
+          client: item.client,
+          projectCode: item.projectCode,
+          product: item.product,
+          month: item.month,
+          amount: item.amount,
+        })),
+      },
+      msg: {
+        code: `${input.confirm ? "negative.confirm" : "negative.unconfirm"}${targets.length > 1 ? "Many" : "One"}`,
+        // Les paramètres `…Month` / `…Money` sont mis en forme par `journalText`.
+        params: {
+          count: params.count,
+          client: params.client,
+          code: params.code,
+          product: params.product,
+          itemMonth: params.month,
+          itemMoney: params.amount,
+          scenario: first.scenarioCode,
+          note: note ?? "",
+        },
+      },
+    });
+    return { changed: targets.length };
   });
 }
 
@@ -723,6 +904,7 @@ async function copyToDraft(
   const ids = await insertContent(tx, created.id, versionToContent(source), options.lang);
   const lineMap = new Map(source.lines.map((line, index) => [line.id, ids.lines[index]]));
   const psMap = new Map(source.ps.map((row, index) => [row.id, ids.ps[index]]));
+  await carryOverNegativeAcks(tx, source, created.id, number, actor);
   await journal(tx, {
     mrrId: source.version.mrrId,
     versionId: created.id,
@@ -917,6 +1099,16 @@ export async function applyPatch(
           throw fail(lang, "scenarioCodeExists", { code });
         }
       }
+      const previous = data.scenarios.find((s) => s.id === scenario.id);
+      if (code !== undefined && previous && previous.code !== code) {
+        // Les confirmations d'avoir suivent le code du scénario.
+        await tx
+          .update(mrrNegativeAck)
+          .set({ scenarioCode: code })
+          .where(
+            and(eq(mrrNegativeAck.versionId, versionId), eq(mrrNegativeAck.scenarioCode, previous.code)),
+          );
+      }
       await tx
         .update(mrrScenario)
         .set({
@@ -972,6 +1164,28 @@ export async function applyPatch(
       if (update.frequency !== undefined && !isFrequency(update.frequency)) {
         throw fail(lang, "unknownFrequency");
       }
+      if (identityChanged) {
+        const owner = data.scenarios.find((s) => s.id === line.scenarioId);
+        if (owner) {
+          // Les confirmations d'avoir suivent l'identité de la ligne.
+          await tx
+            .update(mrrNegativeAck)
+            .set({
+              client: update.client?.trim() ?? line.client,
+              projectCode: update.projectCode?.trim() ?? line.projectCode,
+              product: update.product?.trim() ?? line.product,
+            })
+            .where(
+              and(
+                eq(mrrNegativeAck.versionId, versionId),
+                eq(mrrNegativeAck.scenarioCode, owner.code),
+                eq(mrrNegativeAck.client, line.client),
+                eq(mrrNegativeAck.projectCode, line.projectCode),
+                eq(mrrNegativeAck.product, line.product),
+              ),
+            );
+        }
+      }
       await tx
         .update(mrrLine)
         .set({
@@ -1006,7 +1220,8 @@ export async function applyPatch(
       if (isActualMonth(value.month, closing)) {
         throw fail(lang, "monthActualLocked", { month: value.month }, "LOCKED");
       }
-      const amount = assertAmount(value.amount, `MRR ${value.month}`, false, lang);
+      // Un MRR négatif (avoir) est accepté : il apparaît en avertissement dans les contrôles.
+      const amount = assertAmount(value.amount, `MRR ${value.month}`, true, lang);
       before.push({ lineId, month: value.month, amount: lineById.get(lineId)?.values[value.month] ?? "0" });
       await tx.delete(mrrValue).where(and(eq(mrrValue.lineId, lineId), eq(mrrValue.month, value.month)));
       if (!amount.eq(0)) {
@@ -1166,7 +1381,8 @@ export async function validateVersion(
     if (data.version.status !== "DRAFT") throw fail(lang, "onlyDraftValidate", {}, "LOCKED");
     if (data.version.revision !== input.revision) throw fail(lang, "conflictDraft", {}, "CONFLICT");
     if (data.lines.length === 0 && data.ps.length === 0) throw fail(lang, "emptyMrr");
-    const report = checkVersion(data, lang);
+    // Les MRR négatifs non confirmés restent un avertissement : la validation n'est jamais bloquée.
+    const report = checkVersion(data, lang, await loadNegativeAcks(tx, data.version.id));
     if (!report.valid) {
       throw fail(
         lang,

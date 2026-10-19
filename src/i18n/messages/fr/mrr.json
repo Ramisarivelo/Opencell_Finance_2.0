@@ -109,7 +109,7 @@
     },
     "calc": {
       "missingMrr": "MRR vide : renseigner une valeur ou déclarer explicitement zéro.",
-      "negativeMrr": "Le MRR doit être positif ou nul.",
+      "negativeMrr": "MRR négatif : s'agit-il d'un avoir ?",
       "duplicatePeriod": "Deux valeurs existent pour la même série et le même mois.",
       "missingPeriod": "Mois manquant entre {from} et {to}.",
       "emptyMrr": "Aucune ligne MRR fournie.",
@@ -153,7 +153,7 @@
         "DUPLICATE_IDENTITY": "Doublons identité/scénario/mois",
         "MISSING_IDENTITY": "Identité incomplète",
         "INVALID_FREQUENCY": "Périodicité inconnue",
-        "NEGATIVE_MRR": "MRR négatif",
+        "NEGATIVE_MRR": "MRR négatif (avoir ?)",
         "BRIDGE_GAP": "Écart pont non nul",
         "IDENTITY_GAP": "Écart identité non nul",
         "PS_DUPLICATE": "Doublons Professional Services",
@@ -168,7 +168,7 @@
         "DUPLICATE_IDENTITY": "Fusionner ou supprimer la ligne en double.",
         "MISSING_IDENTITY": "Renseigner client, projet et produit.",
         "INVALID_FREQUENCY": "Choisir une périodicité valide.",
-        "NEGATIVE_MRR": "Corriger le montant (MRR ≥ 0).",
+        "NEGATIVE_MRR": "Vérifier s'il s'agit d'un avoir et le confirmer dans l'onglet « Historique et contrôles ». Non bloquant.",
         "BRIDGE_GAP": "Vérifier les mouvements.",
         "IDENTITY_GAP": "Vérifier Carry-over, New et Upsell.",
         "PS_DUPLICATE": "Supprimer la ligne PS en double.",
@@ -277,6 +277,13 @@
       "scenarioDelete": "Scénario supprimé : {label}",
       "psSave": "Ligne Professional Services enregistrée : {label}",
       "psDelete": "Ligne Professional Services supprimée : {label}"
+    },
+    "negative": {
+      "confirmOne": "Avoir confirmé : {client} · {code} · {product}, {itemMonth}, {itemMoney} (scénario {scenario})",
+      "confirmMany": "{count} avoirs confirmés (premier : {client} · {code} · {product}, {itemMonth}, {itemMoney})",
+      "unconfirmOne": "Confirmation d'avoir retirée : {client} · {code} · {product}, {itemMonth}, {itemMoney} (scénario {scenario})",
+      "unconfirmMany": "{count} confirmations d'avoir retirées (première : {client} · {code} · {product}, {itemMonth})",
+      "carry": "{count, plural, one {# confirmation d'avoir reportée} other {# confirmations d'avoir reportées}} depuis la version v{from} (montant inchangé)"
     }
   },
   "repo": {
@@ -320,7 +327,8 @@
       "emptyMrr": "Le MRR ne contient aucune ligne.",
       "validationBlocked": "Validation impossible : {controls}.",
       "onlyDraftDelete": "Seul un brouillon peut être supprimé.",
-      "onlyValidatedArchive": "Seule une version validée peut être archivée."
+      "onlyValidatedArchive": "Seule une version validée peut être archivée.",
+      "negativeAckLocked": "Les confirmations d'avoir ne se modifient que sur un brouillon."
     }
   },
   "actions": {
@@ -375,7 +383,6 @@
       "pickEndMonth": "Choisissez le dernier mois de la période.",
       "outOfHorizonShort": "Mois hors de l'horizon.",
       "invalidScope": "Fin de portée invalide.",
-      "negativeMrr": "L'opération induit un MRR négatif en {month}.",
       "pickToMonth": "Choisissez le mois d'arrivée du mouvement.",
       "shiftSameMonth": "Le mois d'arrivée est le mois actuel : rien à décaler.",
       "shiftOutOfHorizon": "{month} est hors de l'horizon ({start} → {end}).",
@@ -385,7 +392,6 @@
       "amountNonZeroDelete": "Saisissez un montant non nul ; pour supprimer, utilisez delete.",
       "signRule": "New, Reactivation et Upsell sont positifs ; Downsell et Churn négatifs.",
       "levelRequired": "Saisissez un montant (0 pour arrêter la ligne).",
-      "levelPositive": "Le MRR doit être positif ou nul.",
       "noChange": "Aucun changement à enregistrer."
     },
     "notes": {
@@ -400,7 +406,8 @@
       "shiftReclassified": "En {month}, le mouvement {explain} Montant du code : {amount}.",
       "firstActivity": "Première activité du code {code} : {from} → {to}{crossing, select, yes { ; l''année de création passe de {fromYear} à {toYear} (les variations de l''année de création sont des New).} other {.}}",
       "othersRemain": "D'autres lignes du code gardent un écart ce mois-là.",
-      "reclassifiedLater": "Classification recalculée sur les mois suivants ({list})."
+      "reclassifiedLater": "Classification recalculée sur les mois suivants ({list}).",
+      "negativeMrr": "Cela donnera un MRR négatif en {months} — s'agit-il d'un avoir ? À confirmer dans l'onglet « Historique et contrôles »."
     },
     "explain": {
       "will": {
@@ -680,7 +687,41 @@
     "controlsHint": "Une anomalie bloquante empêche de valider la version ; les autres sont des avertissements.",
     "journalTitle": "Journal des modifications",
     "journalHint": "Toutes les versions de ce MRR, de la plus récente à la plus ancienne.",
-    "noChanges": "Aucune modification."
+    "noChanges": "Aucune modification.",
+    "negatives": {
+      "title": "MRR négatifs",
+      "question": "S'agit-il d'un avoir ?",
+      "hint": "Un MRR négatif est un avertissement, jamais un blocage. Confirmez chaque montant qui est un avoir ; la confirmation est caduque si le montant change.",
+      "empty": "Aucun MRR négatif dans cette version.",
+      "allConfirmed": "Tous les MRR négatifs sont confirmés comme avoirs.",
+      "filter": "Filtrer (client, projet, produit, mois)",
+      "show": "Afficher",
+      "showAll": "Tous",
+      "showPending": "À confirmer",
+      "showConfirmed": "Confirmés",
+      "confirm": "Confirmer l'avoir",
+      "confirmAll": "Tout confirmer ({count})",
+      "unconfirm": "Retirer",
+      "note": "Note (facultative)",
+      "confirmedBy": "Confirmé par {who} le {date}",
+      "pending": "À confirmer",
+      "confirmed": "Avoir",
+      "actual": "Réel",
+      "forecast": "Prévision",
+      "readOnly": "Version validée : les confirmations sont en lecture seule.",
+      "done": "{count, plural, one {# avoir confirmé.} other {# avoirs confirmés.}}",
+      "undone": "{count, plural, one {# confirmation retirée.} other {# confirmations retirées.}}",
+      "columns": {
+        "scenario": "Scénario",
+        "client": "Client",
+        "project": "Projet",
+        "product": "Produit",
+        "month": "Mois",
+        "amount": "MRR",
+        "status": "Statut",
+        "actions": "Action"
+      }
+    }
   },
   "versions": {
     "emptyTitle": "Votre premier MRR",
@@ -772,7 +813,8 @@
       "title": "Valider la version v{number} ?",
       "text": "Elle devient la référence de la clôture {month} et peut alimenter la Base de facturation. Une version validée est figée : pour la faire évoluer, vous créerez la version suivante.",
       "notNow": "Pas maintenant",
-      "done": "Version v{number} validée."
+      "done": "Version v{number} validée.",
+      "negativeNotice": "{count, plural, one {# MRR négatif n'est pas confirmé comme avoir.} other {# MRR négatifs ne sont pas confirmés comme avoirs.}} La validation reste possible ; vous pouvez les confirmer dans « Historique et contrôles »."
     },
     "deleteDraftText": "Le brouillon et ses modifications seront supprimés définitivement. Le mois de clôture redevient libre pour un nouveau MRR.",
     "scenarioDialog": {
@@ -786,7 +828,9 @@
     "undo": "Annuler",
     "undone": "Modification annulée.",
     "undoFailed": "Annulation impossible.",
-    "editFailed": "Modification impossible."
+    "editFailed": "Modification impossible.",
+    "negativeBadge": "{count, plural, one {# négatif non confirmé} other {# négatifs non confirmés}}",
+    "negativeBadgeHint": "Ouvrir les contrôles pour confirmer s'il s'agit d'avoirs."
   },
   "addYear": {
     "title": "Budget d'une année future",
