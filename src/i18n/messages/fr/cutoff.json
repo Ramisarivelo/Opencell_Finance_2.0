@@ -30,8 +30,7 @@
     "noEntry": "Le brouillon ne produit aucune écriture.",
     "unbalanced": "L’écriture est déséquilibrée.",
     "saveFirst": "Enregistrez d’abord le brouillon.",
-    "saveToGenerate": "Enregistrez le brouillon pour générer l’écriture.",
-    "saveToValidate": "Enregistrez le brouillon avant de valider."
+    "saveToGenerate": "Enregistrez le brouillon pour générer l’écriture."
   },
   "toast": {
     "saved": "Brouillon enregistré.",
@@ -131,17 +130,16 @@
     "description": "Les PCA sont recalculés automatiquement dans Power BI : cette extraction sert de contrôle. L’objectif est de générer l’écriture PCA du mois de clôture dans Pennylane (section « Écriture Pennylane »).",
     "windowLabel": "Factures émises sur",
     "windows": {
+      "0": "Sans limite",
       "12": "12 mois",
       "24": "24 mois",
       "36": "36 mois (défaut)",
-      "60": "60 mois",
-      "0": "Sans limite"
+      "60": "60 mois"
     },
     "extract": "Extraire les factures clients",
     "extracting": "Extraction en cours…",
     "resume": "Reprendre l’extraction",
     "stop": "Arrêter après ce lot",
-    "clearFirst": "Videz la grille pour relancer une extraction.",
     "progressAria": "Avancement de l’extraction PCA",
     "phase": {
       "listing": "{count, plural, one {# facture listée} other {# factures listées}}",
@@ -172,7 +170,6 @@
     "fromScratch": "Partir de zéro",
     "fromPrevious": "Partir de la FAE précédente",
     "searching": "Recherche…",
-    "gridNotEmpty": "La grille contient déjà des lignes : videz-la pour changer de point de départ.",
     "previousFound": "Dernière FAE avant {month} : {previous} (écriture du {date}).",
     "load": "Charger ces lignes dans la grille",
     "none": "Aucune FAE trouvée dans le grand livre sur les {probed, plural, one {# mois précédent} other {# mois précédents}} : partez de zéro.",
@@ -183,23 +180,24 @@
     "vat": "TVA 44587 : {amount}",
     "ttc": "TTC 4181 : {amount}",
     "requests": "{count} appels Pennylane",
-    "issues": "{count, plural, one {# point} other {# points}} à compléter dans la grille"
+    "issues": "{count, plural, one {# point} other {# points}} à compléter dans la grille",
+    "fromCurrent": "Voir la FAE de cette clôture",
+    "currentNone": "Aucune FAE dans le grand livre Pennylane au {month}."
   },
   "faeValidation": {
-    "title": "Validation de la FAE · accruals Power BI",
-    "description": "La validation écrit les accruals de {month} dans la table <code>fae_accrual</code> de la base, lue par Power BI pour mettre à jour les accruals de Fact_Revenue. Valider à nouveau le même mois remplace la validation précédente (conservée en historique).",
-    "none": "Aucune validation active pour ce mois.",
-    "validated": "Validée",
+    "title": "Accruals Power BI · base de la FAE",
+    "description": "Part des accruals Pennylane de {month} (lignes FAE du grand livre), ajoute la date de facturation et la date de paiement prévue, puis écrit la table <code>fae_accrual</code> lue par Power BI. Disponible quelle que soit la situation de la clôture (brouillon, écriture FAE déjà présente ou non). Régénérer le même mois remplace la génération précédente (conservée en historique).",
+    "none": "Aucune génération active pour ce mois.",
+    "validated": "Générée",
     "by": "par {user} le {when}",
     "rows": "{count, plural, one {# ligne} other {# lignes}}",
     "ht": "HT {amount}",
     "vat": "TVA {amount}",
     "ttc": "TTC {amount}",
-    "revision": "brouillon rév. {revision}",
-    "validate": "Valider la FAE",
-    "validateAgain": "Valider à nouveau la FAE",
-    "toast": "FAE validée : {inserted, plural, one {# accrual écrit} other {# accruals écrits}} pour Power BI{superseded, plural, =0 {.} one { (# ligne précédente remplacée).} other { (# lignes précédentes remplacées).}}",
-    "confirmTitle": "Remplacer la validation de {month} ?",
+    "validate": "Générer la base Power BI",
+    "validateAgain": "Régénérer la base Power BI",
+    "toast": "Base Power BI générée : {inserted, plural, one {# accrual écrit} other {# accruals écrits}}{superseded, plural, =0 {.} one { (# ligne précédente remplacée).} other { (# lignes précédentes remplacées).}}",
+    "confirmTitle": "Remplacer la génération de {month} ?",
     "confirmBody": "Les accruals actuellement actifs ({count, plural, one {# ligne} other {# lignes}}) seront marqués remplacés et Power BI ne lira plus que le nouveau jeu.",
     "replace": "Remplacer",
     "cancel": "Annuler"
@@ -341,9 +339,6 @@
     "companyChanged": "La société Pennylane a changé.",
     "extractionRaced": "Un autre appel a avancé cette extraction. Réessayez.",
     "extractionFailed": "Extraction PCA impossible.",
-    "faeSaveFirst": "Enregistrez le brouillon FAE avant de le valider.",
-    "faeFixBlocking": "Corrigez les contrôles bloquants avant de valider la FAE.",
-    "faeNothing": "Aucune ligne FAE retenue : rien à valider.",
     "cacheMiss": "Détail de la facture {invoice} introuvable dans le cache : relancez l'extraction.",
     "source": "Pennylane : {ref} / ligne {line}",
     "parse": {
@@ -457,6 +452,37 @@
       "periodMissingDetail": "période absente ou ambiguë ({detail})",
       "unpublishable": "{reason} : ligne non publiable",
       "conflict": "période de ligne « {line} » contre abonnement « {rule} »"
+    },
+    "faeNoAccruals": "Aucun accrual FAE dans Pennylane à cette clôture : rien à générer."
+  },
+  "faeAccruals": {
+    "load": "Lire les accruals Pennylane",
+    "reload": "Relire les accruals Pennylane",
+    "export": "Exporter en Excel",
+    "invoiceDate": "Date de facturation par défaut",
+    "resetEdits": "Annuler les dates saisies",
+    "noneFound": "Aucun accrual FAE dans le grand livre Pennylane au {month}.",
+    "noSnapshot": "Aucun instantané Fact_Revenue : délais de paiement et attributs inconnus. Actualisez Fact_Revenue depuis Données.",
+    "delays": "Délai de paiement : moyenne par client sur les factures Pennylane payées ({customers, plural, one {# client} other {# clients}}), moyenne globale {global} j en repli. Date de paiement prévue = date de facturation + délai.",
+    "global": "global",
+    "globalHint": "Aucune facture payée pour ce client : délai moyen global utilisé.",
+    "flags": {
+      "delayGlobal": "{count, plural, one {# ligne sans historique de paiement} other {# lignes sans historique de paiement}} : délai moyen global ({global} j) utilisé.",
+      "delayMissing": "{count, plural, one {# ligne sans délai de paiement connu} other {# lignes sans délai de paiement connu}} : date de paiement prévue à saisir.",
+      "noFactMatch": "{count, plural, one {# ligne absente} other {# lignes absentes}} de Fact_Revenue (client facturé, code court et catégories vides).",
+      "vatMissing": "{count, plural, one {# ligne} other {# lignes}} sans taux de TVA lisible : TVA à 0."
+    },
+    "col": {
+      "customer": "Client",
+      "label": "Libellé",
+      "code": "Code analytique",
+      "period": "Période",
+      "ht": "HT",
+      "vat": "TVA",
+      "ttc": "TTC",
+      "invoiceDate": "Facturation",
+      "delay": "Délai (j)",
+      "expected": "Paiement prévu"
     }
   }
 }

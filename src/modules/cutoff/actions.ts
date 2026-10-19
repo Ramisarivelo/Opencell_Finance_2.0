@@ -22,7 +22,15 @@ import {
 import type { PreparedPublication } from "@/lib/integrations/pennylane/cutoff-publishing";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireUser } from "@/lib/server/session";
-import { activeFaeValidation, buildAccrualRows, replaceFaeAccruals } from "./accruals";
+import {
+  type ActiveFaeValidation,
+  accrualInsertRows,
+  activeFaeValidation,
+  buildPowerBiAccruals,
+  type PowerBiAccrual,
+  paymentDelaysFor,
+  replaceFaeAccruals,
+} from "./accruals";
 import { checkBalance } from "./core/journal";
 import type { ActionCode, Row } from "./core/types";
 import { buildVatReferential } from "./core/vat";
@@ -38,6 +46,8 @@ import {
   runDraft,
   writeGuard,
 } from "./entry";
+import { type AccrualOverride, defaultInvoiceDate } from "./fae/accrual-dates";
+import { accrualGenerationInput } from "./fae/accrual-input";
 
 const actionSchema = z.enum(["PCA", "FAE", "AAE"]);
 const entrySchema = z.enum(["PCA", "FAE"]);
@@ -313,39 +323,91 @@ export async function loadFaeFromLedgerAction(sourceMonth: string): Promise<FaeL
   };
 }
 
-// ------------------------------------------------------------------ FAE : validation → Power BI
+// ------------------------------------------------------------------ FAE : accruals Pennylane → Power BI
+
+export type FaeAccrualsProposal = {
+  month: string;
+  closingDate: string;
+  /** Date de facturation par défaut : fin du mois suivant la clôture. */
+  defaultInvoiceDate: string;
+  accruals: PowerBiAccrual[];
+  issues: string[];
+  requests: number;
+  /** Délais moyens de paiement connus (clients avec au moins un paiement) et moyenne globale. */
+  delays: { customers: number; globalDays: number | null };
+  snapshot: Awaited<ReturnType<typeof loadFactRevenue>>["snapshot"];
+};
+
+/**
+ * Accruals Pennylane de la clôture (lignes FAE du grand livre à la fin du mois), enrichis pour Power BI.
+ * Lecture seule et indépendant du brouillon, de l'écriture FAE et de son éventuelle existence dans Pennylane.
+ */
+async function faeAccrualsFromPennylane(
+  month: string,
+  options: { invoiceDate?: string | null; overrides?: Record<string, AccrualOverride> },
+): Promise<FaeAccrualsProposal> {
+  const { client, error } = pennylane();
+  if (!client) throw new Error(error ?? "Pennylane indisponible.");
+  const closingDate = lastDay(month);
+  const { lines, requests } = await loadFaeLedgerLines(client, closingDate);
+  const { rows, issues } = faeRowsFromLedger(lines);
+  const facts = await loadFactRevenue(await getDb());
+  const accruals = buildPowerBiAccruals({
+    month,
+    rows,
+    facts: facts.lines,
+    invoiceDate: options.invoiceDate,
+    overrides: options.overrides,
+  });
+  const delays = paymentDelaysFor(facts.lines);
+  return {
+    month,
+    closingDate,
+    defaultInvoiceDate: defaultInvoiceDate(month),
+    accruals,
+    issues,
+    requests,
+    delays: { customers: delays.customers, globalDays: delays.globalDays },
+    snapshot: facts.snapshot,
+  };
+}
+
+/** Lit les accruals Pennylane de la clôture et propose les dates de facturation et de paiement prévues. */
+export async function loadFaeAccrualsAction(month: string): Promise<FaeAccrualsProposal> {
+  await requireUser();
+  monthSchema.parse(month);
+  return faeAccrualsFromPennylane(month, {});
+}
 
 export type FaeValidationResult = {
   validationId: string;
   inserted: number;
   superseded: number;
+  /** Génération désormais active pour le mois. */
+  current: ActiveFaeValidation | null;
 };
 
 /**
- * Valide la FAE du mois : écrit les accruals dans `fae_accrual` (lus par Power BI),
- * remplace la validation précédente du même mois. Exige un brouillon enregistré
- * (même révision), sans contrôle bloquant.
+ * Génère la base Power BI (table `fae_accrual`) de la clôture depuis les accruals Pennylane, avec les dates
+ * de facturation et de paiement prévues choisies. Relit Pennylane côté serveur : le navigateur n'envoie que
+ * les dates. Remplace la génération précédente du même mois (conservée en historique).
  */
-export async function validateFaeAction(month: string, revision: number): Promise<FaeValidationResult> {
+export async function generateFaeAccrualsAction(
+  month: string,
+  input: { invoiceDate: string; overrides: Record<string, AccrualOverride> },
+): Promise<FaeValidationResult> {
   const user = await requireUser();
   monthSchema.parse(month);
-  z.number().int().nonnegative().parse(revision);
+  const parsed = accrualGenerationInput.parse(input);
+  const proposal = await faeAccrualsFromPennylane(month, parsed);
+  if (!proposal.accruals.length)
+    throw new Error("Aucun accrual FAE dans Pennylane à cette clôture : rien à générer.");
   const db = await getDb();
-  const draft = await loadDraft(db, "FAE", month);
-  if (draft.revision !== revision || revision === 0) {
-    throw new Error("Enregistrez le brouillon FAE avant de le valider.");
-  }
-  const facts = await loadFactRevenue(db);
-  const run = runDraft("FAE", month, draft, buildVatReferential(facts.lines));
-  if (run.validation.hasBlocking)
-    throw new Error("Corrigez les contrôles bloquants avant de valider la FAE.");
-  const rows = buildAccrualRows({
+  const result = await replaceFaeAccruals(db, {
     month,
-    closingDate: lastDay(month),
-    computed: run.computed,
-    statuses: run.validation.statuses,
-    facts: facts.lines,
+    validatedBy: user.email,
+    draftRevision: 0,
+    rows: accrualInsertRows(month, proposal.accruals),
   });
-  if (!rows.length) throw new Error("Aucune ligne FAE retenue : rien à valider.");
-  return replaceFaeAccruals(db, { month, validatedBy: user.email, draftRevision: draft.revision, rows });
+  return { ...result, current: await activeFaeValidation(db, month) };
 }

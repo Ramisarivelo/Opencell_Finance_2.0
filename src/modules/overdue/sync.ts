@@ -59,6 +59,8 @@ export type SyncRun = {
   updatedSince: string | null;
   dueFrom: IsoDate | null;
   statusFilter: boolean;
+  /** Repli : seul `date` est filtré côté Pennylane (absent dans les anciennes exécutions). */
+  broadFilter?: boolean;
   passes: Pass[];
   pass: number;
   cursor: string | null;
@@ -124,16 +126,25 @@ export async function startRun(
 }
 
 function filterFor(run: SyncRun, kind: Pass): string {
-  if (kind === "updated") return listFilter({ kind: "updated", updatedSince: run.updatedSince as string });
+  const broad = run.broadFilter === true;
+  if (kind === "updated") {
+    return listFilter({
+      kind: "updated",
+      updatedSince: run.updatedSince as string,
+      today: run.asOfDate,
+      broad,
+    });
+  }
   if (kind === "due") {
     return listFilter({
       kind: "due",
       today: run.asOfDate,
       dueFrom: run.dueFrom as IsoDate,
       statusFilter: run.statusFilter,
+      broad,
     });
   }
-  return listFilter({ kind: "all", today: run.asOfDate, statusFilter: run.statusFilter });
+  return listFilter({ kind: "all", today: run.asOfDate, statusFilter: run.statusFilter, broad });
 }
 
 /** Lectures de liste : avance `run` sans écrire en base. Rend la main au budget atteint. */
@@ -168,10 +179,17 @@ async function listPhase(reader: SyncReader, run: SyncRun, budget: SyncBudget): 
           seen,
         );
       } catch (error) {
-        // Filtre `status` refusé : relance sans lui, le contrôle local reste exact.
-        if (run.statusFilter && run.cursor === null && kind !== "updated" && isFilterRejected(error)) {
-          run.statusFilter = false;
-          continue;
+        // Filtre refusé : relance d'abord sans `status`, puis avec le seul champ `date`.
+        // Le contrôle local reste exact.
+        if (run.cursor === null && isFilterRejected(error)) {
+          if (run.statusFilter && kind !== "updated") {
+            run.statusFilter = false;
+            continue;
+          }
+          if (!run.broadFilter) {
+            run.broadFilter = true;
+            continue;
+          }
         }
         throw error;
       }

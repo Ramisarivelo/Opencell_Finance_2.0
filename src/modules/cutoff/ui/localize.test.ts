@@ -96,10 +96,10 @@ describe("messages du cut-off dans les deux langues", () => {
 
   it("accorde les pluriels ICU", () => {
     expect(en("faeValidation.toast", { inserted: 1, superseded: 0 })).toBe(
-      "FAE validated: 1 accrual written for Power BI.",
+      "Power BI base generated: 1 accrual written.",
     );
     expect(fr("faeValidation.toast", { inserted: 3, superseded: 2 })).toBe(
-      "FAE validée : 3 accruals écrits pour Power BI (2 lignes précédentes remplacées).",
+      "Base Power BI générée : 3 accruals écrits (2 lignes précédentes remplacées).",
     );
   });
 });

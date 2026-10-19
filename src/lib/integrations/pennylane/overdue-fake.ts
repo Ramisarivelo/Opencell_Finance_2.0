@@ -123,26 +123,29 @@ export class FakePennylaneBackend {
     this.deletions.push({ id, at: this.stamp() });
   }
 
-  private matches(raw: Raw, clauses: { field: string; operator: string; value: string }[]): boolean {
+  private matches(
+    raw: Raw,
+    clauses: { field: string; operator: string; value: string | string[] }[],
+  ): boolean {
     return clauses.every(({ field, operator, value }) => {
       const actual = raw[field] === undefined || raw[field] === null ? "" : String(raw[field]);
       switch (operator) {
         case "eq":
-          return actual === value;
+          return actual === String(value);
         case "not_eq":
-          return actual !== value;
+          return actual !== String(value);
         case "lt":
-          return actual < value;
+          return actual < String(value);
         case "lteq":
-          return actual <= value;
+          return actual <= String(value);
         case "gt":
-          return actual > value;
+          return actual > String(value);
         case "gteq":
-          return actual >= value;
+          return actual >= String(value);
         case "in":
-          return value.split(",").includes(actual);
+          return (Array.isArray(value) ? value : value.split(",")).includes(actual);
         case "not_in":
-          return !value.split(",").includes(actual);
+          return !(Array.isArray(value) ? value : value.split(",")).includes(actual);
         default:
           throw new Error(`Opérateur inconnu : ${operator}`);
       }
@@ -179,7 +182,7 @@ export class FakePennylaneBackend {
     }
     if (path === "/customer_invoices") {
       const clauses = params.filter
-        ? (JSON.parse(params.filter) as { field: string; operator: string; value: string }[])
+        ? (JSON.parse(params.filter) as { field: string; operator: string; value: string | string[] }[])
         : [];
       if (this.rejectStatusFilter && clauses.some((c) => c.field === "status")) {
         return { status: 400, body: { error: "invalid filter" } };

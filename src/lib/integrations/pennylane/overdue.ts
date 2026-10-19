@@ -30,28 +30,35 @@ type Raw = Record<string, unknown>;
 /** Statuts Pennylane qui sortent une facture des retards (filtre serveur et contrôle local). */
 export const CLOSED_STATUSES = ["paid", "cancelled", "canceled", "draft", "archived", "proforma"] as const;
 
-export type FilterClause = { field: string; operator: string; value: string };
+export type FilterClause = { field: string; operator: string; value: string | string[] };
 
 export type ListFilterOptions =
   /** Synchronisation complète : toutes les factures échues et ouvertes. */
-  | { kind: "all"; today: IsoDate; statusFilter?: boolean }
+  | { kind: "all"; today: IsoDate; statusFilter?: boolean; broad?: boolean }
   /** Factures devenues échues depuis `dueFrom` (sans modification côté Pennylane). */
-  | { kind: "due"; today: IsoDate; dueFrom: IsoDate; statusFilter?: boolean }
+  | { kind: "due"; today: IsoDate; dueFrom: IsoDate; statusFilter?: boolean; broad?: boolean }
   /**
    * Factures modifiées depuis le filigrane, quel que soit leur statut : c'est ce
    * qui révèle un paiement, une annulation ou un report d'échéance à retirer.
    */
-  | { kind: "updated"; updatedSince: string };
+  | { kind: "updated"; updatedSince: string; today?: IsoDate; broad?: boolean };
 
-/** Filtre `filter=` de `GET /customer_invoices` (tableau JSON de clauses). */
+/**
+ * Filtre `filter=` de `GET /customer_invoices` (tableau JSON de clauses).
+ * Mode `broad` (repli si Pennylane refuse `deadline`, `updated_at` ou `status`) : seul
+ * le champ `date` est filtré, le contrôle local fait le tri — plus de lectures, même résultat.
+ */
 export function listFilter(options: ListFilterOptions): string {
+  if (options.broad) {
+    return JSON.stringify(options.today ? [{ field: "date", operator: "lteq", value: options.today }] : []);
+  }
   if (options.kind === "updated") {
     return JSON.stringify([{ field: "updated_at", operator: "gteq", value: options.updatedSince }]);
   }
   const clauses: FilterClause[] = [{ field: "deadline", operator: "lt", value: options.today }];
   if (options.kind === "due") clauses.push({ field: "deadline", operator: "gteq", value: options.dueFrom });
   if (options.statusFilter !== false) {
-    clauses.push({ field: "status", operator: "not_in", value: CLOSED_STATUSES.join(",") });
+    clauses.push({ field: "status", operator: "not_in", value: [...CLOSED_STATUSES] });
   }
   return JSON.stringify(clauses);
 }

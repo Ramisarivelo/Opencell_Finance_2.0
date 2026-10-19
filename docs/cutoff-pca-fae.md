@@ -136,17 +136,25 @@ Pièce : `OPENCELL-<TYPE>-<AAAA-MM>`, libellé : `Opencell <TYPE> <AAAA-MM>`.
 
 ## 3. FAE
 
-La FAE se génère **de zéro** (grille vide) ou **à partir de la FAE précédente** :
+La FAE se génère **de zéro** (grille vide), **à partir de la FAE de la clôture elle-même** (« Voir la FAE de cette clôture » : lecture seule du grand livre à la fin du mois choisi, possible même si l’écriture existe déjà) ou **à partir de la FAE précédente** :
 
 - *Détection* : pour chacun des 36 mois précédant la clôture (six mois à la fois, trois sondes simultanées), un appel `ledger_entry_lines` d’une ligne sur les comptes 4181 / 44587 du journal SIT à la fin de ce mois. La fin de mois la plus récente trouvée est la FAE précédente (on ne sonde pas les mois postérieurs).
 - *Chargement* : les lignes 706 (crédit), 4181 (débit) et 44587 (crédit) de cette date. Une ligne de la grille par crédit 706 : `Client` et période lus dans le libellé « prestation \ période \ client », `Code analytique` = catégorie Destination P&L unique (lue par ligne, en parallèle), `TVA %` = TVA 44587 / HT 706 de la même écriture et du même libellé. Un champ non lisible reste vide avec un motif (« saisie obligatoire avant génération »).
 - Le total HT / TVA / TTC du grand livre est affiché en **contrôle** ; l’utilisateur ajuste ensuite la grille.
 
-Même mécanisme de blocage que le PCA si une FAE existe déjà pour la clôture. La FAE comporte trois blocs d’écriture : crédit des produits (706) avec la catégorie, débit 4181 (TTC), crédit 44587 (TVA, omis si nul).
+Même mécanisme de blocage que le PCA si une FAE existe déjà pour la clôture : **seule la génération de l’écriture est bloquée**. La lecture des données Pennylane (extraction PCA, chargement d’une FAE du grand livre, accruals Power BI) reste possible quelle que soit la clôture, et peut remplacer une grille déjà remplie (le brouillon n’est modifié qu’à l’enregistrement). La FAE comporte trois blocs d’écriture : crédit des produits (706) avec la catégorie, débit 4181 (TTC), crédit 44587 (TVA, omis si nul).
 
-### Validation de la FAE → table `fae_accrual` (Power BI)
+### Accruals Pennylane → table `fae_accrual` (Power BI)
 
-« Valider la FAE » (brouillon enregistré, sans contrôle bloquant) écrit une ligne par ligne retenue dans `fae_accrual`, dans une transaction (verrou consultatif par mois). **Revalider un mois marque les lignes actives précédentes `superseded` (jamais supprimées) et insère le nouveau jeu `active`.** Power BI ne lit que `status = 'active'` :
+La base Power BI se génère **à partir des accruals Pennylane** (les lignes FAE du grand livre à la fin du mois de clôture, lues comme au § 3), **quelle que soit la situation** : brouillon vide ou non enregistré, contrôles bloquants, écriture FAE déjà présente ou absente dans Pennylane. Le gabarit de référence est le classeur `Accruals.xlsx` (feuilles « Accruals - Pennylane » → « Accruals - Powerbi »).
+
+Pour chaque ligne 706 du grand livre :
+
+- client, libellé, code analytique, période, HT et taux de TVA comme au chargement de la grille (TVA = HT × taux, arrondie au centime) ; client facturé, code court, projet et catégories repris de Fact_Revenue (Long code, puis End customer) ;
+- **date de facturation** : par défaut la **fin du mois qui suit la clôture** (clôture 2026-09 → 31/10/2026), modifiable pour toutes les lignes ou ligne par ligne ;
+- **date de paiement prévue** = date de facturation + **délai moyen de paiement du client** (Fact_Revenue, factures Pennylane payées : même règle que la Base de facturation, `computePaymentDelays`), à défaut la moyenne globale (signalée) ; sans historique, vide et à saisir. Modifiable ligne par ligne.
+
+« Générer la base Power BI » relit le grand livre côté serveur (le navigateur n’envoie que les dates) et écrit une ligne par accrual dans `fae_accrual`, dans une transaction (verrou consultatif par mois). **Régénérer un mois marque les lignes actives précédentes `superseded` (jamais supprimées) et insère le nouveau jeu `active`.** « Exporter en Excel » produit les deux feuilles du gabarit. Power BI ne lit que `status = 'active'` :
 
 ```sql
 SELECT * FROM fae_accrual WHERE status = 'active';   -- accruals courants, tous mois
@@ -170,13 +178,16 @@ SELECT * FROM fae_accrual WHERE status = 'active' AND closing_month = '2026-09';
 | `amount_inc_vat` | numeric(18,2) | TTC |
 | `currency` | text | `EUR` |
 | `period_start_date`, `period_end_date` | date | période de prestation de la ligne, si connue |
+| `invoice_date` | date | date de facturation prévue (défaut : fin du mois suivant la clôture) |
+| `payment_delay_days` | integer | délai moyen de paiement du client utilisé (jours), vide si inconnu |
+| `date_payment_expected` | date | date de paiement prévue (facturation + délai, ou saisie) |
 | `account` | text | compte de produit (706) |
-| `source` | text | ligne source (grand livre Pennylane ou vide pour une saisie) |
-| `line_no` | integer | position dans la grille validée (1 = première) |
+| `source` | text | ligne source du grand livre Pennylane (« Pennylane AAAA-MM-JJ / ligne N ») |
+| `line_no` | integer | position dans le jeu généré (1 = première) |
 | `status` | text | `active` ou `superseded` |
 | `validated_by`, `validated_at` | text, timestamptz | utilisateur (e-mail Entra) et horodatage |
 | `superseded_at`, `superseded_by_validation_id` | timestamptz, uuid | renseignés quand une validation ultérieure remplace la ligne |
-| `source_draft_revision` | integer | révision du brouillon `cutoff_draft` (FAE, mois) validé |
+| `source_draft_revision` | integer | 0 : généré depuis le grand livre Pennylane (les validations antérieures portent la révision du brouillon validé) |
 
 Index : `(closing_month, status)` et `validation_id`. Aucune valeur n’est inventée : un attribut Fact_Revenue inconnu reste vide.
 

@@ -32,12 +32,10 @@ type BatchResponse = {
  */
 export function PcaPanel({
   month,
-  hasRows,
   disabled,
   onExtracted,
 }: {
   month: string;
-  hasRows: boolean;
   disabled: boolean;
   onExtracted: (rows: Row[]) => void;
 }) {
@@ -145,11 +143,7 @@ export function PcaPanel({
               </SelectContent>
             </Select>
           </div>
-          <Button
-            variant="secondary"
-            disabled={disabled || running || (hasRows && !resumable)}
-            onClick={extract}
-          >
+          <Button variant="secondary" disabled={disabled || running} onClick={extract}>
             <CloudDownload strokeWidth={1.8} />
             {running ? t("pca.extracting") : resumable ? t("pca.resume") : t("pca.extract")}
           </Button>
@@ -163,9 +157,6 @@ export function PcaPanel({
               <Square strokeWidth={1.8} />
               {t("pca.stop")}
             </Button>
-          )}
-          {hasRows && !resumable && !running && (
-            <span className="text-sm text-muted-foreground">{t("pca.clearFirst")}</span>
           )}
         </div>
         {(running || progress) && progress && !summary && (

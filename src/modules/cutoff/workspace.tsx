@@ -18,8 +18,8 @@ import { checkBalance } from "./core/journal";
 import { ACTION_CODES, type ActionCode, type Row } from "./core/types";
 import { engines } from "./engines";
 import { EntryPanel } from "./ui/entry-panel";
+import { FaeAccrualsCard } from "./ui/fae-accruals";
 import { FaePanel } from "./ui/fae-panel";
-import { FaeValidationCard } from "./ui/fae-validation";
 import { CutoffGrid } from "./ui/grid";
 import { localizeMessage, problemMessage } from "./ui/localize";
 import { PcaPanel } from "./ui/pca-panel";
@@ -36,7 +36,6 @@ export function CutoffWorkspace() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
   const engine = engines[action];
 
   async function run(fn: () => Promise<void>) {
@@ -51,7 +50,7 @@ export function CutoffWorkspace() {
     }
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` relance volontairement le chargement.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: le chargement ne dépend que de l'action et du mois (`t` est stable).
   useEffect(() => {
     let active = true;
     setState(null);
@@ -75,7 +74,7 @@ export function CutoffWorkspace() {
     return () => {
       active = false;
     };
-  }, [action, month, reload]);
+  }, [action, month]);
 
   const context = { month, closingDate: lastDay(month), vat: state?.vat };
   let calculationError = "";
@@ -185,7 +184,6 @@ export function CutoffWorkspace() {
         <PcaPanel
           key={month}
           month={month}
-          hasRows={rows.length > 0}
           disabled={busy || dirty || !state}
           onExtracted={(extracted) => {
             setRows(extracted);
@@ -347,16 +345,8 @@ export function CutoffWorkspace() {
           generateHint={entryHint}
         />
       )}
-      {action === "FAE" && (
-        <FaeValidationCard
-          month={month}
-          revision={state?.revision ?? 0}
-          dirty={dirty}
-          canValidate={!validation.hasBlocking && journal.lines.length > 0 && (state?.revision ?? 0) > 0}
-          hint={entryHint}
-          current={state?.faeValidation ?? null}
-          onValidated={() => setReload((n) => n + 1)}
-        />
+      {action === "FAE" && state && (
+        <FaeAccrualsCard key={`accruals-${month}`} month={month} current={state.faeValidation} />
       )}
       <details className="glass overflow-auto p-4">
         <summary className="cursor-pointer">{t("preview.summary", { count: journal.lines.length })}</summary>
