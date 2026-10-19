@@ -159,6 +159,7 @@ export function CutoffWorkspace() {
           <div className="ml-auto flex flex-wrap items-center gap-3">
             <Input
               aria-label={t("closingMonth")}
+              lang={f.lang}
               className="w-44"
               type="month"
               value={month}

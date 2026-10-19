@@ -207,3 +207,13 @@ Jeu de données : 120 factures clients (annuelles, semestrielles, trimestrielles
 - PCA : un HT négatif (avoir) est refusé à la publication (montants comptables positifs, comme avant) ; le sens inverse reste à définir avec la comptabilité.
 - AAE : pas de publication Pennylane (export Excel et simulation locale seulement).
 - Une extraction de plusieurs milliers de factures est limitée par le débit Pennylane, pas par le serveur.
+
+## 7. Langues de l’interface (anglais par défaut, français)
+
+Les textes du module sont dans `src/i18n/messages/{en,fr}/cutoff.json` (espace de noms `cutoff`). Principes :
+
+- **Contrôles** : les moteurs gardent leur message français et émettent un `code` (P1…, V1…, A1…) et des `params` ; l’interface affiche `validation.<code>` dans la langue choisie (`ui/localize.ts`, `problemMessage`).
+- **Phrases libres des intégrations** (erreurs Pennylane, motifs de quarantaine, avertissements d’analytique, lignes du grand livre) : stockées et testées en français, traduites à l’affichage par motif connu (`localizeMessage`, `localizeReason`) ; un texte inconnu reste en français plutôt que d’être perdu.
+- **Blocages de l’existant** : `EntryCheck.blockers` (code + paramètres) en plus de `messages` (français).
+- **Non traduit, volontairement** : libellés d’écriture, numéros de pièce (`OPENCELL-PCA-2026-09`), libellés « PCA m », codes journal, numéros de compte, catégories analytiques, charge utile JSON, noms de feuilles (`<TYPE>_Input`, `<TYPE>_Ecriture`) et en-têtes des exports Excel, clés métier des colonnes (`Montant HT`…) qui identifient les données du brouillon. Seul l’en-tête affiché dans la grille est traduit (`columns.*`).
+- Montants, dates et mois suivent la langue via `useFormat()`.

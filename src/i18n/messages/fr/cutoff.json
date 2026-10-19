@@ -206,7 +206,7 @@
   },
   "entry": {
     "title": "Écriture Pennylane · {type}",
-    "description": "Contrôle de l’existant, génération de l’écriture de {month} puis publication. Journal SIT, compte {accounts}.",
+    "description": "Contrôle de l’existant, génération de l’écriture pour {month} puis publication. Journal SIT, compte {accounts}.",
     "checking": "Contrôle des écritures existantes dans Pennylane…",
     "noneFound": "Aucune écriture {type} trouvée dans Pennylane pour {month} ({requests} appels).",
     "interruptedTitle": "Publication interrompue",
