@@ -5,11 +5,8 @@ import type { InvoiceReference } from "../engine/reference/invoice-reference";
 import type { ManualCompletion } from "../engine/reference/manual";
 
 /**
- * Passerelle entre l'interface et le moteur. Les options `paymentDelayMode` et `scenarios`
- * sont ajoutées au moteur par ailleurs : on les transmet telles quelles, et le filtre par
- * scénario est ré-appliqué ici (idempotent) pour que l'interface reste correcte avec un moteur
- * qui ne les connaît pas encore.
- * TODO : retirer `restrictToScenarios` quand le moteur filtre lui-même les scénarios.
+ * Passerelle entre l'interface et le moteur : transmet le mode de délai de règlement et les scénarios
+ * retenus. Le filtre par scénario est ré-appliqué ici (idempotent) par précaution.
  */
 export type BillingGenerateOptions = {
   closing: string;
@@ -58,7 +55,7 @@ export function generateBilling(
     allowIncomplete: !options.strict,
     paymentDelayMode: options.paymentDelayMode,
     scenarios: options.scenarios,
-  } as Parameters<typeof generateForecast>[1]);
+  });
   return restrictToScenarios(raw, options.scenarios);
 }
 
