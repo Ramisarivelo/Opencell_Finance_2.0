@@ -78,6 +78,7 @@
     "done": "terminée",
     "lockedSr": "verrouillée",
     "locked": "Terminez d’abord l’étape {step} : {title}.",
+    "progress": "Étape {current} sur {total} : {title}",
     "back": "Retour",
     "next": "Suivant",
     "source": {

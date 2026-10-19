@@ -49,7 +49,6 @@ export function assignIds(forecasts: Record<string, ForecastRow[]>) {
   for (const rows of Object.values(forecasts)) {
     const seen = new Map<string, number>();
     for (const row of rows) {
-      if (ids.has(row)) continue;
       const base = `${row.scenario}|${row.decisionId}`;
       const n = seen.get(base) ?? 0;
       seen.set(base, n + 1);

@@ -222,7 +222,7 @@ export function Stepper({ steps }: { steps: StepDef[] }) {
                       index + 1
                     )}
                   </span>
-                  <span className={cn("min-w-0 flex-col", current ? "flex" : "hidden sm:flex")}>
+                  <span className="hidden min-w-0 flex-col sm:flex">
                     <span className="truncate text-[13px] font-semibold">{t(`steps.${step.id}.title`)}</span>
                     <span className="hidden truncate text-xs text-muted-foreground md:block">
                       {step.status ?? t(`steps.${step.id}.short`)}
@@ -236,6 +236,13 @@ export function Stepper({ steps }: { steps: StepDef[] }) {
             );
           })}
         </ol>
+        <p className="truncate px-4 pt-0.5 pb-2.5 text-xs text-muted-foreground sm:hidden">
+          {t("steps.progress", {
+            current: STEP_IDS.indexOf(active) + 1,
+            total: STEP_IDS.length,
+            title: t(`steps.${active}.title`),
+          })}
+        </p>
         <div className="absolute inset-x-0 bottom-0 h-[3px] bg-border/70" aria-hidden>
           <div ref={fillRef} className="h-full origin-left scale-x-[0.02] bg-brand will-change-transform" />
         </div>

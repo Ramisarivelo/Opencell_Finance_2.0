@@ -78,6 +78,7 @@
     "done": "completed",
     "lockedSr": "locked",
     "locked": "Complete step {step} first: {title}.",
+    "progress": "Step {current} of {total}: {title}",
     "back": "Back",
     "next": "Next",
     "source": {

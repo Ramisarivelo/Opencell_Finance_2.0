@@ -85,6 +85,15 @@ describe("explorateur : édition", () => {
     expect(Object.keys(pruneEdits(edits, { BC: [a] }))).toEqual([rowId(a)]);
   });
 
+  it("distingue les lignes d'une même décision", () => {
+    const twin = row({});
+    const forecasts = { BC: [a, twin] };
+    const items = explorerItems(forecasts, {});
+    expect(new Set(items.map((i) => i.id)).size).toBe(2);
+    const edits = setCell({}, twin, "note", "x");
+    expect(effectiveForecasts(forecasts, edits).BC.map((r) => r.note)).toEqual([null, "x"]);
+  });
+
   it("filtre, trie et totalise", () => {
     const items = explorerItems({ BC: [a], MC: [b] }, {});
     const none = { scenario: "", customer: "", status: "", month: "" };
