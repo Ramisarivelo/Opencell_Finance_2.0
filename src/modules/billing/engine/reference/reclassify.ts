@@ -138,8 +138,14 @@ export function resolveLineProfile(
   const values = manual[key]?.values ?? null;
   const fields = {} as Record<ProfileField, Resolved>;
   const sameProduct = match === "code+sub" || match === "customer+sub" ? invoices[0] : null;
+  // Client facturé et TVA : facture la plus récente du CODE PROJET, quelle que soit la sous-catégorie
+  // (ils suivent le contrat, pas le produit) ; à défaut, valeurs habituelles du client.
+  const codeLevel = code ? reference.byCode[code] : undefined;
+  const hint = reference.customerHints[norm(input.customer)];
   for (const field of FIELDS) {
-    const fromInvoice = pick(invoices, field, sameProduct);
+    const contractLevel = field === "billableCustomer" || field === "vatRate";
+    let fromInvoice = pick(contractLevel && codeLevel ? [codeLevel, ...invoices] : invoices, field, sameProduct);
+    if (fromInvoice === null && contractLevel) fromInvoice = hint?.[field] ?? null;
     if (fromInvoice !== null) {
       fields[field] = { value: fromInvoice, source: "invoice" };
       continue;

@@ -84,6 +84,11 @@ function inferenceParams(detail: InferenceDetail | null | undefined): Record<str
 
 const frDay = (date: IsoDate) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
+/** Projet du MRR (« - » = absent). */
+function mrrProject(name: string | null): Resolved {
+  return name && name !== "-" ? { value: name, source: "mrr" } : { value: null, source: null };
+}
+
 /** Équivalent de `add_months` : même jour, borné à la fin du mois. */
 export function addMonthsToDate(date: IsoDate, count: number): IsoDate {
   const { year, month, day } = parts(date);
@@ -299,7 +304,7 @@ class Builder {
     const label = profile.fields.endCustomer.value ?? name;
     const vat = profile.fields.vatRate.value;
     const billable = profile.fields.billableCustomer.value;
-    if (!profile.match && !profile.manual) {
+    if (!profile.match && !profile.manual && !(vat !== null && billable)) {
       issues.push(
         issue(
           "CUSTOMER_UNKNOWN",
@@ -422,7 +427,8 @@ class Builder {
       accrualDate: start,
       periodStartDate: start,
       periodEndDate: end,
-      paymentTerms: cust.profile.fields.paymentTerms.value,
+      // Les conditions de paiement ne sont jamais reprises des factures : colonne laissée vide (validé).
+      paymentTerms: null,
       dueDate: null,
       paymentStatus: "Unpaid",
       datePaid: null,
@@ -440,7 +446,6 @@ class Builder {
     const fieldSources: ForecastRow["fieldSources"] = {
       billableCustomer: cust.profile.fields.billableCustomer.source,
       vatRate: cust.profile.fields.vatRate.source,
-      paymentTerms: cust.profile.fields.paymentTerms.source,
       paymentDelay: delay.source,
     };
     for (const [key, resolved] of Object.entries(input.fields) as [ColumnKey, Resolved][]) {
@@ -486,9 +491,10 @@ class Builder {
       const { regimes, issues: lineIssues } = this.resolve(line, profile);
       const reference = this.customerTerms(profile, line.customer, line.projectCode);
       // Deal status : celui du MRR (v2), sinon celui des factures, sinon la saisie.
+      // Le Deal status des factures n'est pas repris (statut historique) : vide si le MRR ne le porte pas.
       const deal: Resolved = line.dealStatus
         ? { value: line.dealStatus, source: "mrr" }
-        : profile.fields.dealStatus;
+        : { value: profile.manual?.dealStatus ?? null, source: profile.manual?.dealStatus ? "manual" : null };
       for (const month of horizon) {
         let vatRate = reference.vatRate;
         let custIssues = reference.issues;
@@ -590,10 +596,9 @@ class Builder {
               line.projectCode ? line.projectCode.split("-")[0] : null,
             ),
             longCode: { value: line.projectCode, source: line.projectCode ? "mrr" : null } as Resolved,
-            project: withFallback(
-              profile.fields.project,
-              line.projectName && line.projectName !== "-" ? line.projectName : null,
-            ),
+            // Projet : celui du MRR ; absent (« - »), la colonne reste vide (le nom de projet des factures
+            // est souvent un nom générique ou obsolète).
+            project: mrrProject(line.projectName),
             revenueCategory: withFallback(profile.fields.revenueCategory, null, "License"),
             revenueSubCategory: withFallback(
               profile.fields.revenueSubCategory,
