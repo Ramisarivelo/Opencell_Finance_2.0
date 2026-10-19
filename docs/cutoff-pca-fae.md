@@ -154,11 +154,11 @@ Pour chaque ligne 706 du grand livre :
 - **date de facturation** : par défaut la **fin du mois qui suit la clôture** (clôture 2026-09 → 31/10/2026), modifiable pour toutes les lignes ou ligne par ligne ;
 - **date de paiement prévue** = date de facturation + **délai moyen de paiement du client** (Fact_Revenue, factures Pennylane payées : même règle que la Base de facturation, `computePaymentDelays`), à défaut la moyenne globale (signalée) ; sans historique, vide et à saisir. Modifiable ligne par ligne.
 
-« Générer la base Power BI » relit le grand livre côté serveur (le navigateur n’envoie que les dates) et écrit une ligne par accrual dans `fae_accrual`, dans une transaction (verrou consultatif par mois). **Régénérer un mois marque les lignes actives précédentes `superseded` (jamais supprimées) et insère le nouveau jeu `active`.** « Exporter en Excel » produit les deux feuilles du gabarit. Power BI ne lit que `status = 'active'` :
+« Générer la base Power BI » relit le grand livre côté serveur (le navigateur n’envoie que les dates) et écrit une ligne par accrual dans `fae_accrual`, dans une transaction (verrou consultatif par mois). **Régénérer un mois marque les lignes actives précédentes `superseded` (jamais supprimées) et insère le nouveau jeu `active`.** « Exporter en Excel » produit les deux feuilles du gabarit. Power BI lit la vue **`fae_accrual_active`** (`status = 'active'`, colonnes ci-dessous sans `status`, `superseded_at` ni `superseded_by_validation_id`). Le rôle Power BI n’a aucun droit sur la table `fae_accrual` elle-même (voir `docs/facturation-powerbi.md`) :
 
 ```sql
-SELECT * FROM fae_accrual WHERE status = 'active';   -- accruals courants, tous mois
-SELECT * FROM fae_accrual WHERE status = 'active' AND closing_month = '2026-09';
+SELECT * FROM fae_accrual_active;                              -- accruals courants, tous mois
+SELECT * FROM fae_accrual_active WHERE closing_month = '2026-09';
 ```
 
 | Colonne | Type | Signification |

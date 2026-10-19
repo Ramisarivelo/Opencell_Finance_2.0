@@ -29,6 +29,8 @@ CREATE ROLE powerbi_reader LOGIN PASSWORD '<mot de passe long généré>';
 GRANT CONNECT ON DATABASE neondb TO powerbi_reader;       -- adapter le nom de la base
 GRANT USAGE ON SCHEMA public TO powerbi_reader;
 GRANT SELECT ON billing_revenue_active TO powerbi_reader;  -- la vue uniquement
+-- Retards et FAE : toujours via des vues (migration 0008), jamais les tables brutes
+GRANT SELECT ON overdue_payment_date_powerbi, overdue_correction_powerbi, fae_accrual_active TO powerbi_reader;
 -- Les tables sous-jacentes n'ont pas besoin d'être lisibles : la vue appartient au propriétaire de la migration.
 ```
 

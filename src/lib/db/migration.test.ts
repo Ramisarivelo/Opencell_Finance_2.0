@@ -25,6 +25,19 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
     // La vue de lecture Power BI existe après les migrations et se lit sans erreur.
     const view = await client.query("SELECT count(*)::int AS n FROM billing_revenue_active");
     expect((view.rows[0] as { n: number }).n).toBe(0);
+    // Vues des retards et de la FAE : lisibles par Power BI (rôle sans droit sur les tables).
+    for (const name of ["overdue_correction_powerbi", "overdue_payment_date_powerbi", "fae_accrual_active"]) {
+      const result = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
+      expect((result.rows[0] as { n: number }).n).toBe(0);
+    }
+    await client.query(
+      `INSERT INTO fae_accrual (validation_id, closing_month, accrual_date, base_amount_ex_vat, amount_vat,
+         amount_inc_vat, line_no, status, validated_by, source_draft_revision)
+       VALUES (gen_random_uuid(), '2026-09', '2026-09-30', 1, 0, 1, 1, 'active', 'a@b.c', 0),
+              (gen_random_uuid(), '2026-09', '2026-09-30', 2, 0, 2, 2, 'superseded', 'a@b.c', 0)`,
+    );
+    const active = await client.query("SELECT line_no FROM fae_accrual_active");
+    expect(active.rows).toEqual([{ line_no: 1 }]);
   } finally {
     await client.close();
   }
