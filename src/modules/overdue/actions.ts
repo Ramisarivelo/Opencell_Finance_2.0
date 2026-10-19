@@ -1,9 +1,11 @@
 "use server";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { todayParis } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/server/session";
 import { fixtureBackend, overdueFixtureEnabled, overdueSetup, resetFixtureBackend } from "./config";
+import { errorText } from "./errors";
 import { loadOverdueView } from "./queries";
 import { loadInvoiceHistory, ValidationConflict, validatePaymentDates } from "./validation";
 
@@ -35,8 +37,9 @@ export type ValidateOutcome =
 /** Valide des dates attendues : écriture immédiate dans la table lue par Power BI. */
 export async function validateOverdue(items: z.input<typeof itemSchema>[]): Promise<ValidateOutcome> {
   const user = await requireUser();
+  const t = await getTranslations("overdue");
   const setup = overdueSetup();
-  if (!setup.companyId) return { ok: false, conflict: false, error: "Pennylane n'est pas configuré." };
+  if (!setup.companyId) return { ok: false, conflict: false, error: t("errors.notConfigured") };
   try {
     const parsed = z.array(itemSchema).min(1).max(2000).parse(items);
     const result = await validatePaymentDates(await getDb(), {
@@ -51,11 +54,11 @@ export async function validateOverdue(items: z.input<typeof itemSchema>[]): Prom
       paymentRows: result.paymentRows,
     };
   } catch (error) {
-    if (error instanceof ValidationConflict) return { ok: false, conflict: true, error: error.message };
+    // Texte produit dans la langue de l'utilisateur ; les autres erreurs restent génériques.
     return {
       ok: false,
-      conflict: false,
-      error: error instanceof Error ? error.message : "Validation impossible.",
+      conflict: error instanceof ValidationConflict,
+      error: errorText(t, error, t("errors.validationFailed")),
     };
   }
 }

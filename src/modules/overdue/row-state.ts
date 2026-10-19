@@ -168,20 +168,43 @@ export function summarize(rows: OverdueRow[]): Summary {
   };
 }
 
-/** L'indicateur de fraîcheur « mis à jour il y a … ». */
-export function syncAgeLabel(lastSyncAt: string | null, nowMs: number): string {
-  if (!lastSyncAt) return "jamais synchronisé";
+export type SyncAge = { kind: "never" | "now" | "minutes" | "hours" | "days"; count: number };
+
+/** Fraîcheur de la synchronisation, sans texte : l'interface la traduit (`sync.age.<kind>`). */
+export function syncAge(lastSyncAt: string | null, nowMs: number): SyncAge {
+  if (!lastSyncAt) return { kind: "never", count: 0 };
   const seconds = Math.max(0, Math.round((nowMs - Date.parse(lastSyncAt)) / 1000));
-  if (seconds < 45) return "mis à jour à l’instant";
+  if (seconds < 45) return { kind: "now", count: 0 };
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `mis à jour il y a ${minutes} min`;
+  if (minutes < 60) return { kind: "minutes", count: minutes };
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `mis à jour il y a ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return `mis à jour il y a ${days} ${days > 1 ? "jours" : "jour"}`;
+  if (hours < 24) return { kind: "hours", count: hours };
+  return { kind: "days", count: Math.floor(hours / 24) };
+}
+
+/** Indicateur « mis à jour il y a … » en français (l'interface traduit `syncAge`). */
+export function syncAgeLabel(lastSyncAt: string | null, nowMs: number): string {
+  const { kind, count } = syncAge(lastSyncAt, nowMs);
+  if (kind === "never") return "jamais synchronisé";
+  if (kind === "now") return "mis à jour à l’instant";
+  if (kind === "minutes") return `mis à jour il y a ${count} min`;
+  if (kind === "hours") return `mis à jour il y a ${count} h`;
+  return `mis à jour il y a ${count} ${count > 1 ? "jours" : "jour"}`;
 }
 
 /** Une synchronisation incrémentale est due : jamais faite ou plus ancienne que `FRESH_MS`. */
 export function refreshDue(lastSyncAt: string | null, nowMs: number): boolean {
   return !lastSyncAt || nowMs - Date.parse(lastSyncAt) > FRESH_MS;
 }
+
+/** Clés de messages des libellés (les valeurs internes restent les codes français stockés/testés). */
+export const SEGMENT_KEY: Record<Segment, "todo" | "processed" | "all"> = {
+  "À traiter": "todo",
+  Traité: "processed",
+  Toutes: "all",
+};
+export const TREATMENT_KEY: Record<Treatment, "todo" | "processed"> = {
+  "À traiter": "todo",
+  Traité: "processed",
+};
+export const bucketKey = (bucket: AgingBucket) => `b${AGING_BUCKETS.indexOf(bucket) + 1}` as const;

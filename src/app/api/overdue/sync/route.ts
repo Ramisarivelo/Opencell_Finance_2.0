@@ -1,8 +1,10 @@
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { todayParis } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/server/session";
 import { createReader, overdueSetup } from "@/modules/overdue/config";
+import { errorText } from "@/modules/overdue/errors";
 import { refreshDue } from "@/modules/overdue/row-state";
 import { syncOnce } from "@/modules/overdue/sync";
 import { getSyncState, SyncConflict } from "@/modules/overdue/sync-store";
@@ -24,12 +26,18 @@ const bodySchema = z.object({
  */
 export async function POST(request: Request) {
   const user = await requireUser();
+  const t = await getTranslations("overdue");
   if (request.headers.get("origin") !== new URL(request.url).origin)
-    return Response.json({ error: "Origine refusée." }, { status: 403 });
+    return Response.json({ error: t("errors.originRefused") }, { status: 403 });
   try {
     const input = bodySchema.parse(await request.json().catch(() => ({})));
     const setup = overdueSetup();
-    if (!setup.companyId) throw new Error(setup.error ?? "Pennylane n'est pas configuré.");
+    if (!setup.companyId)
+      throw new Error(
+        setup.errorCode === "credentials"
+          ? t("errors.credentials")
+          : (setup.error ?? t("errors.notConfigured")),
+      );
     const db = await getDb();
     if (input.auto && !input.resume) {
       const state = await getSyncState(db, setup.companyId);
@@ -58,7 +66,7 @@ export async function POST(request: Request) {
   } catch (e) {
     if (e instanceof SyncConflict) return Response.json({ conflict: true, complete: false });
     return Response.json(
-      { error: e instanceof Error ? e.message : "Synchronisation impossible." },
+      { error: errorText(t, e, e instanceof Error && e.message ? e.message : t("errors.syncFailed")) },
       { status: 400 },
     );
   }
