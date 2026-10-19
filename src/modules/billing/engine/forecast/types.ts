@@ -58,6 +58,8 @@ export type SourceRef = {
 export type EngineIssue = {
   code: string;
   message: string;
+  /** Paramètres du message (mois/dates ISO, nombres) pour le rendu dans la langue de l'interface. */
+  params?: Record<string, string | number>;
   blocking: boolean;
   severity: IssueSeverity;
   scenario: string | null;

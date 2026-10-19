@@ -44,7 +44,14 @@ export type InvoiceProfile = {
   anchorDate: IsoDate | null;
   /** Explication de la déduction, affichée dans les alertes et l'interface. */
   inference: string | null;
+  /** Même explication, structurée (dates ISO, mois) pour être rendue dans la langue de l'interface. */
+  inferenceDetail?: InferenceDetail | null;
 };
+
+export type InferenceDetail =
+  | { kind: "period"; start: IsoDate; end: IsoDate; months: number }
+  | { kind: "gap"; from: string; to: string; gap: number }
+  | { kind: "last"; date: IsoDate };
 
 export type PaymentDelays = {
   /** Délai moyen en jours par End customer normalisé (`norm`). */
@@ -134,10 +141,11 @@ const frDate = (value: IsoDate) => `${value.slice(8, 10)}/${value.slice(5, 7)}/$
  */
 export function inferBilling(
   lines: FactRevenueLine[],
-): Pick<InvoiceProfile, "inferredMode" | "anchorDate" | "inference"> {
+): Pick<InvoiceProfile, "inferredMode" | "anchorDate" | "inference" | "inferenceDetail"> {
   let inferredMode: string | null = null;
   let anchorDate: IsoDate | null = null;
   let inference: string | null = null;
+  let inferenceDetail: InferenceDetail | null = null;
   const withPeriod = lines.find(
     (line) => line.periodStartDate && line.periodEndDate && line.periodEndDate >= line.periodStartDate,
   );
@@ -149,6 +157,12 @@ export function inferBilling(
       inference =
         `période facturée du ${frDate(withPeriod.periodStartDate)} au ${frDate(withPeriod.periodEndDate)} ` +
         `(${months} mois)`;
+      inferenceDetail = {
+        kind: "period",
+        start: withPeriod.periodStartDate,
+        end: withPeriod.periodEndDate,
+        months,
+      };
     }
   }
   if (!inferredMode) {
@@ -169,15 +183,19 @@ export function inferBilling(
         const last = lines.find((line) => line.invoiceDate && monthOf(line.invoiceDate) === months[0]);
         anchorDate = last?.periodStartDate ?? last?.invoiceDate ?? null;
         inference = `factures de ${months[1].slice(5)}/${months[1].slice(0, 4)} et ${months[0].slice(5)}/${months[0].slice(0, 4)} (${gap} mois d'écart)`;
+        inferenceDetail = { kind: "gap", from: months[1], to: months[0], gap };
       }
     }
   }
   if (!anchorDate) {
     const first = lines.find((line) => line.periodStartDate || line.invoiceDate);
     anchorDate = first?.periodStartDate ?? first?.invoiceDate ?? null;
-    if (anchorDate && !inference) inference = `dernière facture du ${frDate(anchorDate)}`;
+    if (anchorDate && !inference) {
+      inference = `dernière facture du ${frDate(anchorDate)}`;
+      inferenceDetail = { kind: "last", date: anchorDate };
+    }
   }
-  return { inferredMode, anchorDate, inference };
+  return { inferredMode, anchorDate, inference, inferenceDetail };
 }
 
 function profile(lines: FactRevenueLine[], withInference: boolean): InvoiceProfile {
@@ -186,7 +204,7 @@ function profile(lines: FactRevenueLine[], withInference: boolean): InvoiceProfi
   const subCategories = [...new Set(sorted.map((l) => l.revenueSubCategory).filter((s): s is string => !!s))];
   const inferred = withInference
     ? inferBilling(sorted)
-    : { inferredMode: null, anchorDate: null, inference: null };
+    : { inferredMode: null, anchorDate: null, inference: null, inferenceDetail: null };
   return {
     invoiceCount: new Set(sorted.map((l) => l.invoiceId)).size,
     latestInvoiceDate: sorted[0]?.invoiceDate ?? null,

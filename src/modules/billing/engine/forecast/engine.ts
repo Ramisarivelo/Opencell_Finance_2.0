@@ -12,7 +12,7 @@ import {
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import { frequency } from "../frequency";
-import type { InvoiceReference } from "../reference/invoice-reference";
+import type { InferenceDetail, InvoiceReference } from "../reference/invoice-reference";
 import type { ManualCompletion } from "../reference/manual";
 import {
   type FieldSource,
@@ -72,6 +72,16 @@ const monthIndex = (month: IsoMonth) => {
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const yearOf = (month: IsoMonth) => Number(month.slice(0, 4));
 const frMonth = (month: IsoMonth) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+/** Paramètres du message ANCHOR_FROM_INVOICES : l'explication de la déduction, sans texte localisé. */
+function inferenceParams(detail: InferenceDetail | null | undefined): Record<string, string | number> {
+  if (!detail) return { inferenceKind: "none" };
+  if (detail.kind === "period")
+    return { inferenceKind: "period", start: detail.start, end: detail.end, months: detail.months };
+  if (detail.kind === "gap")
+    return { inferenceKind: "gap", fromMonth: detail.from, toMonth: detail.to, gap: detail.gap };
+  return { inferenceKind: "last", lastDate: detail.date };
+}
+
 const frDay = (date: IsoDate) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 /** Équivalent de `add_months` : même jour, borné à la fin du mois. */
@@ -90,12 +100,14 @@ function issue(
     scenario?: string | null;
     refs?: SourceRef[];
     severity?: IssueSeverity;
+    params?: Record<string, string | number>;
   } = {},
 ): EngineIssue {
   const blocking = options.blocking ?? false;
   return {
     code,
     message,
+    ...(options.params ? { params: options.params } : {}),
     blocking,
     scenario: options.scenario ?? null,
     severity: options.severity ?? (blocking ? "ERROR" : "WARNING"),
@@ -293,7 +305,7 @@ class Builder {
           "CUSTOMER_UNKNOWN",
           `${name}${code ? ` / ${code}` : ""} : aucune facture Fact_Revenue ni saisie pour cette ligne ` +
             "(TVA, client facturé et délai inconnus). À compléter dans « Points à compléter ».",
-          { blocking, scenario: this.sc.code },
+          { blocking, scenario: this.sc.code, params: { name: code ? `${name} / ${code}` : name } },
         ),
       );
     } else {
@@ -302,6 +314,7 @@ class Builder {
           issue("VAT_MISSING", `${label} : taux de TVA absent des factures et de la saisie.`, {
             blocking,
             scenario: this.sc.code,
+            params: { label },
           }),
         );
       }
@@ -310,6 +323,7 @@ class Builder {
           issue("BILLABLE_MISSING", `${label} : client facturé absent des factures et de la saisie.`, {
             blocking,
             scenario: this.sc.code,
+            params: { label },
           }),
         );
       }
@@ -347,7 +361,7 @@ class Builder {
           issue(
             "DELAY_FROM_HISTORY",
             `${label} : aucune facture payée pour ce client, délai moyen global utilisé (${globalDays} j).`,
-            { scenario: this.sc.code },
+            { scenario: this.sc.code, params: { label, days: Number(globalDays) } },
           ),
         ],
       };
@@ -361,6 +375,7 @@ class Builder {
           `${label} : délai de paiement inconnu, date de paiement prévue laissée vide.`,
           {
             scenario: this.sc.code,
+            params: { label },
           },
         ),
       ],
@@ -509,7 +524,15 @@ class Builder {
           const blocked = issue(
             "UNKNOWN_BILLING_MODE",
             `${line.customer} / ${line.subCategory} : mode de facturation inconnu (${line.billingMode === null ? "vide" : `'${line.billingMode}'`}).`,
-            { blocking: true, scenario: sc.code, refs: baseRefs },
+            {
+              blocking: true,
+              scenario: sc.code,
+              refs: baseRefs,
+              params: {
+                label: `${line.customer} / ${line.subCategory}`,
+                mode: line.billingMode ?? "",
+              },
+            },
           );
           this.decide({ ...decision, status: "BLOCKED", issues: [blocked], refs: baseRefs });
           continue;
@@ -548,7 +571,14 @@ class Builder {
                 "RESIDUAL_MRR",
                 `${line.customer} / ${line.subCategory} : résidu de MRR (${total.toFixed(2).replace(".", ",")} € sur ` +
                   `${frMonth(month)}) généré ; à vérifier dans le MRR.`,
-                { scenario: sc.code },
+                {
+                  scenario: sc.code,
+                  params: {
+                    label: `${line.customer} / ${line.subCategory}`,
+                    amount: total.toFixed(2),
+                    month,
+                  },
+                },
               ),
             ];
           }
@@ -619,7 +649,7 @@ class Builder {
           "DEAL_STATUS_MISSING",
           `Deal status absent du MRR v6 et des factures : colonne laissée vide sur ${missingDeal} facture(s) de ` +
             "licence. Le compléter dans « Points à compléter ».",
-          { scenario: sc.code },
+          { scenario: sc.code, params: { count: missingDeal } },
         ),
       );
     }
@@ -641,7 +671,14 @@ class Builder {
             "START_DATE_MISSING",
             `Ligne n°${line.lineNumber} ${line.customer} / ${line.projectCode} / ${line.subCategory} ${regime.mode} : ` +
               `Start date à compléter dans la v6 ; 1er mois de MRR (${firstLabel}) utilisé en secours.`,
-            { scenario: this.sc.code },
+            {
+              scenario: this.sc.code,
+              params: {
+                line: line.lineNumber ?? "",
+                label: `${line.customer} / ${line.projectCode} / ${line.subCategory} ${regime.mode}`,
+                month: first ?? "",
+              },
+            },
           ),
         );
       } else {
@@ -650,7 +687,10 @@ class Builder {
             "ANCHOR_FIRST_MRR_MONTH",
             `${line.customer} / ${line.subCategory} ${regime.mode} sans date de début de facturation : ` +
               `1er mois de MRR (${firstLabel}) utilisé.`,
-            { scenario: this.sc.code },
+            {
+              scenario: this.sc.code,
+              params: { label: `${line.customer} / ${line.subCategory} ${regime.mode}`, month: first ?? "" },
+            },
           ),
         );
       }
@@ -662,7 +702,16 @@ class Builder {
             "ANCHOR_FROM_INVOICES",
             `${line.customer} / ${line.projectCode} / ${line.subCategory} : ${regime.mode}, ancrage au ` +
               `${frDay(regime.anchor)} déduit des factures (${profile.lineInvoice.inference}).`,
-            { scenario: this.sc.code, severity: "INFO" },
+            {
+              scenario: this.sc.code,
+              severity: "INFO",
+              params: {
+                label: `${line.customer} / ${line.projectCode} / ${line.subCategory}`,
+                mode: regime.mode,
+                date: regime.anchor,
+                ...inferenceParams(profile.lineInvoice.inferenceDetail),
+              },
+            },
           ),
         );
       }
@@ -697,7 +746,7 @@ class Builder {
               issue(
                 "SERVICE_UNKNOWN",
                 `${customer} : aucune facture de services Fact_Revenue pour ce client (code et projet inconnus).`,
-                { scenario: this.sc.code },
+                { scenario: this.sc.code, params: { name: customer } },
               ),
             ]
           : [];

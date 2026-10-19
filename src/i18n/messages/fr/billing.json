@@ -1,1 +1,148 @@
-{}
+{
+  "header": {
+    "title": "Base de facturation",
+    "description": "MRR validé ou classeur importé, rapproché des factures Fact_Revenue.",
+    "refresh": "Actualiser les références"
+  },
+  "source": {
+    "versionLabel": "Version MRR validée",
+    "versionAria": "Version validée",
+    "select": "Sélectionner",
+    "importLabel": "Ou importer MRR.xlsx",
+    "closingLabel": "Mois de clôture",
+    "none": "Aucune source sélectionnée",
+    "facts": "{count, plural, one {# ligne Fact_Revenue} other {# lignes Fact_Revenue}}",
+    "factsMissing": "Actualisez Fact_Revenue depuis Sources de données."
+  },
+  "kpi": {
+    "rows": "Lignes générées",
+    "blocking": "Anomalies bloquantes",
+    "toComplete": "Compléments à saisir"
+  },
+  "export": {
+    "strict": "Exiger des lignes complètes avant export",
+    "button": "Exporter Revenue.xlsx"
+  },
+  "scenarios": {
+    "title": "Scénarios",
+    "rows": "{count, plural, one {# ligne} other {# lignes}}",
+    "exVat": "{amount} HT",
+    "complete": "Complet",
+    "incomplete": "À compléter"
+  },
+  "completion": {
+    "title": "Points à compléter — réutilisés automatiquement",
+    "noCode": "Sans code",
+    "available": "Complément disponible",
+    "action": "Compléter"
+  },
+  "checks": {
+    "summary": "Contrôles et décisions ({count})"
+  },
+  "status": {
+    "READY": "Prêt",
+    "INCOMPLETE": "À compléter",
+    "BLOCKED": "Bloqué",
+    "NOT_DUE": "Non échu",
+    "NO_AMOUNT": "Sans montant"
+  },
+  "dialog": {
+    "title": "Complément de facturation",
+    "description": "{customer} · {project}. Les données des factures réelles restent prioritaires.",
+    "notSet": "Non renseigné",
+    "vatPlaceholder": "0.2 pour 20 %",
+    "save": "Enregistrer dans Neon"
+  },
+  "fields": {
+    "billableCustomer": "Client facturé",
+    "vatRate": "Taux de TVA",
+    "paymentDelayDays": "Délai de paiement (j)",
+    "revenueCategory": "Revenue category",
+    "revenueSubCategory": "Revenue sub-category",
+    "dealStatus": "Deal status",
+    "billingMode": "Périodicité",
+    "anchorDate": "Date d'ancrage"
+  },
+  "modes": {
+    "Monthly": "Monthly",
+    "Quarterly": "Quarterly",
+    "Semi-annual": "Semi-annual",
+    "Annual": "Annual"
+  },
+  "errors": {
+    "completionStale": "Complément modifié entre-temps : rechargez les données.",
+    "computation": "Échec du calcul du forecast : {detail}"
+  },
+  "issues": {
+    "CUSTOMER_UNKNOWN": "{name} : aucune facture Fact_Revenue ni saisie pour cette ligne (TVA, client facturé et délai inconnus). À compléter dans « Points à compléter ».",
+    "VAT_MISSING": "{label} : taux de TVA absent des factures et de la saisie.",
+    "BILLABLE_MISSING": "{label} : client facturé absent des factures et de la saisie.",
+    "DELAY_FROM_HISTORY": "{label} : aucune facture payée pour ce client, délai moyen global utilisé ({days} j).",
+    "DELAY_MISSING": "{label} : délai de paiement inconnu, date de paiement prévue laissée vide.",
+    "UNKNOWN_BILLING_MODE": "{label} : mode de facturation inconnu ({mode, select, none {(vide)} other {« {mode} »}}).",
+    "RESIDUAL_MRR": "{label} : résidu de MRR ({amount} € sur {month}) généré ; à vérifier dans le MRR.",
+    "DEAL_STATUS_MISSING": "Deal status absent du MRR v6 et des factures : colonne laissée vide sur {count} facture(s) de licence. Le compléter dans « Points à compléter ».",
+    "START_DATE_MISSING": "Ligne n°{line} {label} : Start date à compléter dans la v6 ; 1er mois de MRR ({month}) utilisé en secours.",
+    "ANCHOR_FIRST_MRR_MONTH": "{label} sans date de début de facturation : 1er mois de MRR ({month}) utilisé.",
+    "ANCHOR_FROM_INVOICES": "{label} : {mode}, ancrage au {date} déduit des factures ({inferenceKind, select, period {période facturée du {start} au {end} ({months} mois)} gap {factures de {fromMonth} et {toMonth} ({gap} mois d'écart)} last {dernière facture du {lastDate}} other {—}}).",
+    "SERVICE_UNKNOWN": "{name} : aucune facture de services Fact_Revenue pour ce client (code et projet inconnus).",
+    "INVALID_EXTENSION": "Format non pris en charge : un fichier .xlsx est attendu.",
+    "FILE_UNREADABLE": "Le fichier est vide ou dépasse la limite de 30 Mo.",
+    "INVALID_WORKBOOK": "Classeur XLSX illisible, endommagé ou chiffré.",
+    "NO_DATA": "Aucune donnée à facturer.",
+    "NO_PERIODS": "Aucune colonne mensuelle valide trouvée.",
+    "MISSING_SCENARIO": "Feuille de scénario absente.",
+    "DUPLICATE_SCENARIO": "Plusieurs feuilles correspondent au même scénario.",
+    "MISSING_RECAP": "Feuille Recap absente ; les détails restent lisibles.",
+    "IGNORED_SHEET": "Feuille non reconnue comme scénario MRR, non importée.",
+    "UNKNOWN_SCENARIO_SHEET": "Feuille ayant la structure d'une feuille de scénario mais dont le nom n'est pas dans la table des scénarios : aucun scénario n'est affecté automatiquement. Renommer la feuille ou compléter la table.",
+    "SCENARIO_TABLE": "Table des scénarios illisible.",
+    "SCENARIO_CONFLICT": "Le scénario du titre A1 diffère du nom de feuille.",
+    "DUPLICATE_COLUMN": "Colonne ambiguë.",
+    "MISSING_COLUMN": "Colonne obligatoire absente.",
+    "MISSING_OPTIONAL_COLUMN": "Colonne descriptive absente.",
+    "DUPLICATE_PERIOD": "Plusieurs colonnes représentent le même mois ; colonnes conservées.",
+    "UNSORTED_PERIODS": "Colonnes mensuelles désordonnées ; observations triées en mémoire.",
+    "INVALID_PERIOD_HEADER": "En-tête non reconnu ou mois invalide : date au premier jour du mois attendue.",
+    "UNKNOWN_BLOCK": "Titre de bloc/mouvement non reconnu ; détails conservés.",
+    "EMPTY_OR_MISSING_BLOCK": "Bloc de détail absent ou vide.",
+    "BLOCK_SIZE_MISMATCH": "Un bloc n'a pas les mêmes n° de ligne que Closing.",
+    "BLOCK_ALIGNMENT_MISMATCH": "Un champ diffère entre un bloc et Opening. Vérifier le contrat et harmoniser ce champ dans les blocs, puis réimporter le MRR.",
+    "EXCEL_ERROR": "La cellule contient une erreur Excel.",
+    "MISSING_VALUE": "Valeur obligatoire absente.",
+    "MISSING_AMOUNT": "Montant mensuel absent ou invalide ; aucune conversion en zéro.",
+    "INVALID_AMOUNT": "Montant mensuel absent ou invalide ; aucune conversion en zéro.",
+    "INVALID_DATE": "Date invalide (formats acceptés : date Excel, AAAA-MM-JJ ou JJ/MM/AAAA).",
+    "INVALID_IDENTIFIER": "Identifiant ou libellé invalide.",
+    "UNKNOWN_BILLING_MODE_SOURCE": "Périodicité inconnue ; valeur conservée.",
+    "DEAL_STATUS": "Statut commercial absent ou non reconnu ; aucune exclusion appliquée.",
+    "MISSING_PROJECT_NAME": "Nom du projet absent ; code projet conservé.",
+    "MISSING_RENEWAL_DATE": "Date de renouvellement absente pour une ligne Annual.",
+    "MISSING_START_DATE": "Start date absente dans le MRR ; à compléter (à défaut, date des factures Fact_Revenue ou 1er mois de MRR).",
+    "UNUSUAL_SIGN": "RULE_TO_VALIDATE : signe opposé au mouvement indiqué ; valeur conservée.",
+    "NEGATIVE_CLOSING": "RULE_TO_VALIDATE : Closing négatif ; valeur conservée.",
+    "AMBIGUOUS_BUSINESS_KEY": "Clé répétée ; lignes conservées. Ne pas fusionner sans validation du contrat.",
+    "DUPLICATE_DIMENSIONS": "Clé répétée ; lignes conservées. Ne pas fusionner sans validation du contrat.",
+    "DUPLICATE_LINE_NUMBER": "Un même n° de ligne est attribué à plusieurs lignes du MRR. Lignes rapprochées par ordre dans chaque bloc (identité contrôlée) ; corriger la numérotation dans le MRR.",
+    "PROBABLE_DUPLICATE": "Doublon probable de saisie : plusieurs lignes portent le même mouvement et le même montant le même mois.",
+    "TEMPORARY_TRANSFER": "Transfert temporaire ou saisie en double à vérifier : mouvements en miroir sur deux lignes.",
+    "ROLLFORWARD": "Opening + mouvements ≠ Closing.",
+    "SUMMARY_CLOSING": "Somme des Closing détaillés ≠ synthèse Closing MRR.",
+    "SERVICES_TOTAL": "Lignes de services ≠ Total NON RECURRING REVENUE.",
+    "CUSTOMER_REVENUE": "REVENUE BY CUSTOMER ≠ licences + services.",
+    "CLOSING_AMBIGUOUS": "Le Summary ne distingue pas plusieurs mois (Closing MRR et mouvements YTD identiques) : le dernier est retenu. À corriger dans « Mois de clôture » si besoin.",
+    "CLOSING_UNKNOWN": "Mois de clôture inconnu : le préciser (paramètre ou interface) avant la génération.",
+    "CLOSING_FROM_FILENAME": "Mois de clôture lu dans le nom du fichier : le Summary n'a pas permis de le confirmer. À vérifier.",
+    "CLOSING_MONTH_CONFLICT": "Les préfixes AAMM des feuilles scénario diffèrent : mois de clôture à préciser.",
+    "CLOSING_SOURCE_CONFLICT": "Le nom du fichier et le Summary indiquent des mois de clôture différents : le mois du Summary est retenu.",
+    "SUMMARY_CLOSING_INCONCLUSIVE": "Le Net MRR « YTD » du Summary ne correspond au Closing MRR total d'aucun mois (ou les scénarios divergent) : mois de clôture non déduit du Summary.",
+    "CACHED_FORMULAS": "Les formules sont lues via leurs résultats Excel enregistrés ; fraîcheur non certifiée et aucun recalcul effectué.",
+    "MISSING_FORMULA_CACHE": "Résultat Excel absent : recalculer et enregistrer le classeur dans Excel avant import.",
+    "UNMAPPED_COLUMN_DATA": "Valeur présente sous un en-tête vide ; conservée dans raw_data, non interprétée.",
+    "NO_DATA_SOURCE": "Aucune ligne de détail MRR exploitable trouvée.",
+    "CLOSING_UNKNOWN_SOURCE": "Mois de clôture introuvable (ni Summary, ni feuilles AAMM, ni date AAAAMMJJ dans le nom du fichier) : le préciser avant la génération.",
+    "INVALID_INPUT": "Le MRR doit être validé avant génération.",
+    "INVALID_CLOSING": "Mois de clôture illisible : {value}.",
+    "FACT_REVENUE_MISSING": "Aucune facture Fact_Revenue disponible : TVA, client facturé, délais de paiement et reclassement restent vides. Actualiser les factures avant de générer."
+  }
+}
