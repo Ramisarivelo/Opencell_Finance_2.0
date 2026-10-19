@@ -22,6 +22,7 @@ import {
   withFallback,
 } from "../reference/reclassify";
 import { MOVEMENTS, type Movement, type MrrLine, type ScenarioData } from "./model";
+import { isNegativeAllowedCustomer, NEGATIVE_MRR_CODE } from "./negative-mrr";
 import type { ColumnKey, Decision, DecisionStatus, EngineIssue, ForecastRow, SourceRef } from "./types";
 
 /**
@@ -62,6 +63,8 @@ export type EngineContext = {
   reference: InvoiceReference;
   manual: Record<string, ManualCompletion>;
   allowIncomplete: boolean;
+  /** Délai de paiement : moyenne du client (défaut, repli sur la moyenne globale) ou moyenne globale seule. */
+  paymentDelayMode?: "customer" | "global";
 };
 
 const cents = (value: Dec) => value.toDecimalPlaces(2, D.ROUND_HALF_UP);
@@ -374,13 +377,18 @@ class Builder {
   ): { days: number | null; source: FieldSource | null; issues: EngineIssue[] } {
     const { lookup, globalDays } = this.ctx.reference.delays;
     const label = names[0] ?? "";
-    for (const name of names) {
-      const days = lookup[norm(name)];
-      if (days !== undefined) return { days, source: "invoice", issues: [] };
-    }
+    const globalMode = this.ctx.paymentDelayMode === "global";
     const manual = profile.manual?.paymentDelayDays;
+    if (!globalMode) {
+      for (const name of names) {
+        const days = lookup[norm(name)];
+        if (days !== undefined) return { days, source: "invoice", issues: [] };
+      }
+    }
     if (typeof manual === "number" && Number.isFinite(manual))
       return { days: manual, source: "manual", issues: [] };
+    // Mode « moyenne globale » : choix explicite, donc sans alerte.
+    if (globalMode && globalDays !== null) return { days: globalDays, source: "invoice", issues: [] };
     if (globalDays !== null) {
       return {
         days: globalDays,
@@ -545,6 +553,21 @@ class Builder {
         const decision = { key, customer: line.customer, projectCode: line.projectCode, period: month };
         if (total.abs().lt(EPS)) {
           this.decide({ ...decision, status: "NO_AMOUNT", issues: [], refs: baseRefs });
+          continue;
+        }
+        // MRR négatif sur un mois futur : bloquant, sauf clients NBN / NBI (avoirs prévisionnels attendus).
+        if (total.lt(EPS.neg()) && !isNegativeAllowedCustomer(line.customer)) {
+          const blocked = issue(
+            NEGATIVE_MRR_CODE,
+            `${line.customer} / ${line.subCategory} : MRR négatif (${total.toFixed(2).replace(".", ",")} €) sur ${frMonth(month)}, mois postérieur à la clôture.`,
+            {
+              blocking: true,
+              scenario: sc.code,
+              refs: baseRefs,
+              params: { label: `${line.customer} / ${line.subCategory}`, amount: total.toFixed(2), month },
+            },
+          );
+          this.decide({ ...decision, status: "BLOCKED", issues: [blocked], refs: baseRefs });
           continue;
         }
         const regime = regimes.length ? regimes[regimes.length - 1] : null;
