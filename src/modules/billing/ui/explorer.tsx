@@ -19,6 +19,7 @@ import {
   queryItems,
   resetCell,
   resetRow,
+  rowId,
   type Sort,
   setCell,
   totalExVat,
@@ -33,10 +34,8 @@ const DEFAULT_COLUMNS: ColumnKey[] = [
   "baseAmountExVat",
   "vatRate",
   "amountIncVat",
-  "dueDate",
   "datePaymentExpected",
   "paymentStatus",
-  "dealStatus",
   "note",
 ];
 const MONEY_TOTALS: ColumnKey[] = ["baseAmountExVat", "amountVat", "amountIncVat"];
@@ -74,8 +73,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
   const shown = rows.slice(safePage * PAGE, (safePage + 1) * PAGE);
   const originals = useMemo(() => {
     const map = new Map<string, ForecastRow>();
-    for (const [, list] of Object.entries(forecasts))
-      for (const row of list) map.set(`${row.scenario}|${row.decisionId}`, row);
+    for (const [, list] of Object.entries(forecasts)) for (const row of list) map.set(rowId(row), row);
     return map;
   }, [forecasts]);
   const scenarios = Object.keys(forecasts);
@@ -84,7 +82,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
       [...new Set(items.map((i) => i.row.periodStartDate?.slice(0, 7)).filter(Boolean))].sort() as string[],
     [items],
   );
-  const visible = REVENUE_COLUMNS.filter((c) => columns.includes(c.key));
+  const visible = columns.flatMap((key) => REVENUE_COLUMNS.filter((c) => c.key === key));
   const diff = useMemo(
     () => ({
       rows: Object.keys(edits).length,
@@ -223,13 +221,13 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
           <thead>
             <tr>
               <th
-                className="sticky top-0 left-0 z-20 w-9 border-b bg-card px-2 py-2 backdrop-blur"
+                className="sticky top-0 left-0 z-20 w-9 border-b bg-background px-2 py-2 backdrop-blur"
                 aria-label={t("explorer.row")}
               />
-              <th className="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
+              <th className="sticky top-0 z-10 border-b bg-background px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
                 {t("explorer.scenario")}
               </th>
-              <th className="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
+              <th className="sticky top-0 z-10 border-b bg-background px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
                 {t("explorer.statusCol")}
               </th>
               {visible.map((c) => {
@@ -239,7 +237,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                   <th
                     key={c.key}
                     aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : "none"}
-                    className="sticky top-0 z-10 border-b bg-card px-3 py-2 backdrop-blur"
+                    className="sticky top-0 z-10 border-b bg-background px-3 py-2 backdrop-blur"
                   >
                     <button
                       type="button"
@@ -275,7 +273,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
               const rowEdits = edits[item.id];
               return (
                 <tr key={item.id} className="group/row hover:bg-accent/40">
-                  <td className="sticky left-0 z-10 border-b bg-card px-2 py-1.5">
+                  <td className="sticky left-0 z-10 border-b bg-background px-2 py-1.5">
                     {rowEdits && (
                       <button
                         type="button"
@@ -404,10 +402,10 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
           </tbody>
           <tfoot>
             <tr>
-              <td className="sticky bottom-0 left-0 z-20 border-t bg-card" />
+              <td className="sticky bottom-0 left-0 z-20 border-t bg-background" />
               <td
                 colSpan={2}
-                className="sticky bottom-0 z-10 border-t bg-card px-3 py-2 text-xs font-semibold text-muted-foreground"
+                className="sticky bottom-0 z-10 border-t bg-background px-3 py-2 text-xs font-semibold text-muted-foreground"
               >
                 {t("explorer.totals")}
               </td>
@@ -415,7 +413,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                 <td
                   key={c.key}
                   className={cn(
-                    "sticky bottom-0 z-10 border-t bg-card px-3 py-2 text-right text-sm font-semibold text-ink",
+                    "sticky bottom-0 z-10 border-t bg-background px-3 py-2 text-right text-sm font-semibold text-ink",
                     "figure",
                   )}
                 >

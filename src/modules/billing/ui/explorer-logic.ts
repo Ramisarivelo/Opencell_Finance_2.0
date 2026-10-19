@@ -37,8 +37,26 @@ function safeDecimal(value: string) {
   }
 }
 
-export const rowId = (row: Pick<ForecastRow, "scenario" | "decisionId">) =>
-  `${row.scenario}|${row.decisionId}`;
+const ids = new WeakMap<ForecastRow, string>();
+
+/** Identifiant stable d'une ligne : scénario + décision + rang (une décision peut produire plusieurs lignes). */
+export function rowId(row: Pick<ForecastRow, "scenario" | "decisionId">): string {
+  return ids.get(row as ForecastRow) ?? `${row.scenario}|${row.decisionId}|0`;
+}
+
+/** Numérote les lignes d'un résultat (idempotent). */
+export function assignIds(forecasts: Record<string, ForecastRow[]>) {
+  for (const rows of Object.values(forecasts)) {
+    const seen = new Map<string, number>();
+    for (const row of rows) {
+      if (ids.has(row)) continue;
+      const base = `${row.scenario}|${row.decisionId}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      ids.set(row, `${base}|${n}`);
+    }
+  }
+}
 
 /** Valide et normalise la saisie d'une cellule (chaîne vide = vide). */
 export function validateCell(key: ColumnKey, raw: string, row?: ForecastRow): CellResult {
@@ -73,6 +91,8 @@ export function validateCell(key: ColumnKey, raw: string, row?: ForecastRow): Ce
 export function applyEdits(row: ForecastRow, edits: CellEdits | undefined): ForecastRow {
   if (!edits) return row;
   const next = { ...row, ...edits } as ForecastRow;
+  const id = ids.get(row);
+  if (id) ids.set(next, id);
   const rate = toDecimal(next.vatRate);
   const base = toDecimal(next.baseAmountExVat);
   if (base !== null && rate !== null && ("baseAmountExVat" in edits || "vatRate" in edits)) {
@@ -124,6 +144,7 @@ export function diffCount(edits: Edits): { rows: number; cells: number } {
 
 /** Ne garde que les modifications dont la ligne existe encore après une régénération. */
 export function pruneEdits(edits: Edits, forecasts: Record<string, ForecastRow[]>): Edits {
+  assignIds(forecasts);
   const alive = new Set(Object.values(forecasts).flatMap((rows) => rows.map(rowId)));
   return Object.fromEntries(Object.entries(edits).filter(([id]) => alive.has(id)));
 }
@@ -144,6 +165,7 @@ export function effectiveForecasts(
 export type ExplorerItem = { id: string; scenario: string; row: ForecastRow };
 
 export function explorerItems(forecasts: Record<string, ForecastRow[]>, edits: Edits): ExplorerItem[] {
+  assignIds(forecasts);
   return Object.entries(forecasts).flatMap(([scenario, rows]) =>
     rows.map((row) => ({ id: rowId(row), scenario, row: applyEdits(row, edits[rowId(row)]) })),
   );

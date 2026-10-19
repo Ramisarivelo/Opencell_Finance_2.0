@@ -181,8 +181,11 @@ export function Stepper({ steps }: { steps: StepDef[] }) {
   }, []);
 
   return (
-    <div ref={rootRef} className="relative">
-      <nav aria-label={t("steps.nav")} className="glass sticky top-[3.75rem] z-20 mb-2 overflow-hidden">
+    <div ref={rootRef} className="relative pb-24">
+      <nav
+        aria-label={t("steps.nav")}
+        className="glass sticky top-[3.75rem] z-20 mb-2 overflow-hidden bg-background/[0.985]"
+      >
         <ol className="grid grid-cols-4">
           {steps.map((step, index) => {
             const current = active === step.id;
@@ -246,7 +249,7 @@ export function Stepper({ steps }: { steps: StepDef[] }) {
             id={sectionId(step.id)}
             aria-labelledby={`${sectionId(step.id)}-title`}
             data-locked={step.locked || undefined}
-            className="scroll-mt-[8.25rem] py-8 md:min-h-[calc(100dvh-9rem)]"
+            className="scroll-mt-[8.25rem] py-8"
           >
             <div data-parallax className="mb-5">
               <h2
