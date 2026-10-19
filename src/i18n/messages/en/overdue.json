@@ -38,7 +38,7 @@
     "todo": "To process",
     "nothingToProcess": "Nothing to process",
     "processed": "Processed",
-    "processedContext": "Expected date validated, read by Power BI",
+    "processedContext": "Date validated, read by Power BI",
     "toFix": "Dates to fix",
     "toFixContext": "Expected date before the current month"
   },
