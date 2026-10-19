@@ -2,7 +2,7 @@
 
 Quand le réseau bloque le port PostgreSQL **5432** (le connecteur « PostgreSQL » de Power BI Desktop expire alors, même sur `SELECT current_user`), Power BI peut lire les mêmes données par HTTPS avec le connecteur **Web**.
 
-`GET https://opencell-finance.vercel.app/api/powerbi/data/<jeu>` renvoie une page de lignes en JSON. Lecture seule, liste blanche de vues.
+`GET https://<domaine>/api/powerbi/data/<jeu>` renvoie une page de lignes en JSON. Lecture seule, liste blanche de vues.
 
 | Jeu (`<jeu>`) | Vue lue | Contenu |
 | --- | --- | --- |
@@ -19,6 +19,12 @@ Quand le réseau bloque le port PostgreSQL **5432** (le connecteur « PostgreSQL
 - Rotation : changer la variable dans Vercel, redéployer, puis mettre à jour le paramètre `Jeton` dans Power BI.
 - Le premier appel de chaque lecture (`offset=0`) est tracé dans `audit_log` (acteur `powerbi-export`).
 
+## Domaine à utiliser
+
+Utiliser le **domaine de production** par lequel on ouvre l'application (domaine personnalisé), pas une adresse `*.vercel.app` de déploiement ou d'alias : avec « Vercel Authentication » (protection des déploiements), celles-ci répondent par une redirection (HTTP 302) vers la connexion Vercel, que Power BI ne peut pas suivre.
+
+Si le domaine de production est lui aussi protégé, créer dans Vercel (Settings → Deployment Protection → **Protection Bypass for Automation**) un secret, et l'envoyer dans l'en-tête `x-vercel-protection-bypass` : ajouter `#"x-vercel-protection-bypass" = Contournement` aux `Headers` de la requête ci-dessous (paramètre texte `Contournement`).
+
 ## Réponse
 
 ```json
@@ -31,7 +37,7 @@ Quand le réseau bloque le port PostgreSQL **5432** (le connecteur « PostgreSQL
 
 ## Requête Power Query (Power BI Desktop et service)
 
-Créer d'abord un **paramètre** `Jeton` (texte) pour ne pas écrire le jeton dans la requête, puis **Obtenir les données → Requête vide → Éditeur avancé** :
+Créer d'abord deux **paramètres** texte : `Jeton` (pour ne pas écrire le jeton dans la requête) et `Domaine` (adresse de production, par exemple `https://finance.exemple.com`, sans `/` final), puis **Obtenir les données → Requête vide → Éditeur avancé** :
 
 ```m
 let
@@ -39,7 +45,7 @@ let
     Page = (offset as number) =>
         Json.Document(
             Web.Contents(
-                "https://opencell-finance.vercel.app",
+                Domaine,
                 [
                     RelativePath = "api/powerbi/data/" & Jeu,
                     Query = [offset = Text.From(offset)],
