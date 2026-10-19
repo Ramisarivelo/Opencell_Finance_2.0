@@ -1,5 +1,5 @@
 import { signIn } from "@/auth";
-import { AppTile } from "@/components/shell/app-tile";
+import { OpencellLogo } from "@/components/shell/opencell-logo";
 import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "Connexion" };
@@ -23,9 +23,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="grid min-h-dvh place-items-center px-4">
       <div className="glass w-full max-w-sm p-8">
         <div className="mb-8 flex items-center gap-3">
-          <AppTile className="size-11" />
           <div>
-            <div className="font-heading text-lg font-bold text-ink">Opencell Finance</div>
+            <OpencellLogo className="h-6" />
+            <div className="mt-1.5 font-heading text-lg font-bold text-ink">Finance</div>
             <div className="text-[13px] text-muted-foreground">
               MRR · Facturation · Clôture · Recouvrement
             </div>

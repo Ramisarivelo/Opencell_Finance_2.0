@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type ModuleEntry, SECTIONS } from "@/modules/registry";
-import { AppTile } from "./app-tile";
+import { OpencellLogo, OpencellMark } from "./opencell-logo";
 
 const ICONS: Record<ModuleEntry["icon"], LucideIcon> = {
   "chart-line": ChartLine,
@@ -63,11 +63,12 @@ export function AppSidebar() {
       )}
     >
       <div className={cn("flex h-14 items-center gap-2.5 px-3.5", collapsed && "justify-center px-0")}>
-        <AppTile />
-        {!collapsed && (
+        {collapsed ? (
+          <OpencellMark />
+        ) : (
           <div className="min-w-0 leading-tight">
-            <div className="truncate font-heading text-[15px] font-bold text-ink">Opencell</div>
-            <div className="truncate text-xs text-muted-foreground">Finance</div>
+            <OpencellLogo className="h-[18px]" />
+            <div className="mt-1 truncate text-xs text-muted-foreground">Finance</div>
           </div>
         )}
       </div>
