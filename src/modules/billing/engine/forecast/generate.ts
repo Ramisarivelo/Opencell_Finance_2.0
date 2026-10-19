@@ -167,6 +167,7 @@ export function generateForecast(
           generatedIssue(item.code, item.message, item.severity, {
             scenario: code,
             sourceRefs: decision.sourceRefs,
+            ...(item.params ? { params: item.params } : {}),
           }),
         );
       }
@@ -179,7 +180,12 @@ export function generateForecast(
         : item.severity === "INFO"
           ? result.infos
           : result.warnings;
-      target.push(generatedIssue(item.code, item.message, item.severity, { scenario: code }));
+      target.push(
+        generatedIssue(item.code, item.message, item.severity, {
+          scenario: code,
+          ...(item.params ? { params: item.params } : {}),
+        }),
+      );
     }
     result.metadata.scenarios[code] = {
       decisions: decisions.length,
