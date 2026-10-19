@@ -42,7 +42,7 @@ const mrrOf = (lines: MrrLine[], id: string, month: string) =>
 const bridge = (lines: MrrLine[], month: string) =>
   computeScenario(lines, horizon, closingMonth).monthly.find((b) => b.month === month);
 
-function shift(lines: MrrLine[], from: string, to: string, type: EditRequest extends never ? never : string) {
+function shift(lines: MrrLine[], from: string, to: string, type: string) {
   return planEdit(ctx(lines), {
     kind: "movement",
     action: "shift",
@@ -80,7 +80,12 @@ describe("décalage d'un mouvement dans le temps", () => {
     expect(bridge(out, "2026-06")?.upsell.toFixed(2)).toBe("0.00");
     expect(bridge(out, "2026-08")?.upsell.toFixed(2)).toBe("500.00");
     expect(plan.summary).toMatch(/^Décalage de l'Upsell de juin à août 2026/);
-    expect(plan.meta).toMatchObject({ action: "shift", month: "2026-06", toMonth: "2026-08", type: "Upsell" });
+    expect(plan.meta).toMatchObject({
+      action: "shift",
+      month: "2026-06",
+      toMonth: "2026-08",
+      type: "Upsell",
+    });
     // Valeurs touchées : uniquement juin et juillet.
     expect(plan.patch.values?.map((v) => v.month).sort()).toEqual(["2026-06", "2026-07"]);
   });

@@ -392,37 +392,37 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
       meta = {
         kind: "movement",
         action: "shift",
-        type: oldType,
+        type: oldType as MovementType,
         identity: identityOf(line),
         month: request.month,
         toMonth,
-        toType: oldType,
+        toType: oldType as MovementType,
         endMonth: null,
         scope: "future",
         before: oldDelta.toFixed(2),
         after: oldDelta.toFixed(2),
       };
     } else {
-    const verb = request.action === "add" ? "ajouté" : request.action === "modify" ? "modifié" : "supprimé";
-    const shownType = request.action === "add" ? request.type : oldType;
-    const amountText =
-      request.action === "add"
-        ? signedMoney(amount ?? ZERO)
-        : request.action === "modify"
-          ? `${signedMoney(oldDelta)} → ${signedMoney(amount ?? ZERO)}`
-          : signedMoney(oldDelta);
-    summary = `${shownType} ${verb} — ${describeLine(line)}, ${frMonth(request.month)} : ${amountText} (${SCOPE_LABELS[request.scope]})`;
-    meta = {
-      kind: "movement",
-      action: request.action,
-      type: request.type,
-      identity: identityOf(line),
-      month: request.month,
-      endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
-      scope: request.scope,
-      before: request.action === "add" ? null : oldDelta.toFixed(2),
-      after: request.action === "cancel" ? null : (amount ?? ZERO).toFixed(2),
-    };
+      const verb = request.action === "add" ? "ajouté" : request.action === "modify" ? "modifié" : "supprimé";
+      const shownType = request.action === "add" ? request.type : oldType;
+      const amountText =
+        request.action === "add"
+          ? signedMoney(amount ?? ZERO)
+          : request.action === "modify"
+            ? `${signedMoney(oldDelta)} → ${signedMoney(amount ?? ZERO)}`
+            : signedMoney(oldDelta);
+      summary = `${shownType} ${verb} — ${describeLine(line)}, ${frMonth(request.month)} : ${amountText} (${SCOPE_LABELS[request.scope]})`;
+      meta = {
+        kind: "movement",
+        action: request.action,
+        type: request.type,
+        identity: identityOf(line),
+        month: request.month,
+        endMonth: request.scope === "period" ? (request.endMonth ?? null) : null,
+        scope: request.scope,
+        before: request.action === "add" ? null : oldDelta.toFixed(2),
+        after: request.action === "cancel" ? null : (amount ?? ZERO).toFixed(2),
+      };
     }
   } else {
     let target: Dec | null;
