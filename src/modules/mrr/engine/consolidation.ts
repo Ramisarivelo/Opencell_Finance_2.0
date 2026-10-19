@@ -115,7 +115,7 @@ export function consolidate(
   psRows: PsInputRow[] = [],
   mapping: Record<string, string | null> = {},
 ): Consolidation {
-  const mrr = mrrRows.map(normalizeRow);
+  const mrr = mrrRows.map((row) => normalizeRow(row));
   const ps = psRows.map(normalizePsRow);
   const controls: ConsolidationControl[] = [];
   const blocked = new Set<string>();

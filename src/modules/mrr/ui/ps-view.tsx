@@ -1,6 +1,7 @@
 "use client";
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -24,9 +25,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addMonths, monthRange } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import type { PsRow, VersionData } from "../engine/model";
-import { eur, LockedMark, ProjectText } from "./format";
+import { LockedMark, ProjectText, useMrrFormat } from "./format";
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
@@ -57,6 +57,8 @@ export function PsView({
   onSave: (input: PsInput) => Promise<boolean>;
   onDelete: (row: PsRow) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr");
+  const { f, eur } = useMrrFormat();
   const [editing, setEditing] = useState<PsInput | null>(null);
   const [removing, setRemoving] = useState<PsRow | null>(null);
   const forecast = monthRange(addMonths(data.closingMonth, 1), data.horizon.end);
@@ -73,27 +75,24 @@ export function PsView({
     <section className="glass p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-base font-semibold text-ink">Professional Services</h2>
-          <p className="text-xs text-muted-foreground">
-            Prestations non récurrentes (montants HT). Les mois réels viennent des factures et restent
-            verrouillés.
-          </p>
+          <h2 className="font-heading text-base font-semibold text-ink">{t("ps.title")}</h2>
+          <p className="text-xs text-muted-foreground">{t("ps.hint")}</p>
         </div>
         <Button variant="outline" onClick={() => setEditing(blank)} disabled={!editable || busy}>
-          <Plus aria-hidden /> Ajouter une prestation
+          <Plus aria-hidden /> {t("ps.add")}
         </Button>
       </div>
       <div className="overflow-x-auto">
         <Table className="min-w-[760px]">
           <TableHeader>
             <TableRow>
-              <TableHead>Client</TableHead>
-              <TableHead>Projet</TableHead>
-              <TableHead>Produit</TableHead>
-              <TableHead>Mois</TableHead>
-              <TableHead className="text-right">Montant HT</TableHead>
+              <TableHead>{t("ps.client")}</TableHead>
+              <TableHead>{t("ps.project")}</TableHead>
+              <TableHead>{t("ps.product")}</TableHead>
+              <TableHead>{t("ps.month")}</TableHead>
+              <TableHead className="text-right">{t("ps.amountExVat")}</TableHead>
               <TableHead className="w-44 text-right">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("ps.actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -105,11 +104,11 @@ export function PsView({
                   <ProjectText code={p.projectCode} name={p.projectName} />
                 </TableCell>
                 <TableCell className="text-xs text-ink-2">{p.product ?? "—"}</TableCell>
-                <TableCell className="whitespace-nowrap">{frMonth(p.month)}</TableCell>
+                <TableCell className="whitespace-nowrap">{f.month(p.month)}</TableCell>
                 <TableCell className="figure text-right">{eur(p.amount)}</TableCell>
                 <TableCell className="text-right">
                   {p.month <= data.closingMonth ? (
-                    <LockedMark>Réel verrouillé</LockedMark>
+                    <LockedMark>{t("shared.actualLocked")}</LockedMark>
                   ) : (
                     <span className="inline-flex gap-1">
                       <Button
@@ -129,7 +128,7 @@ export function PsView({
                           })
                         }
                       >
-                        <Pencil aria-hidden /> Modifier
+                        <Pencil aria-hidden /> {t("shared.edit")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -138,7 +137,7 @@ export function PsView({
                         disabled={!editable || busy}
                         onClick={() => setRemoving(p)}
                       >
-                        <Trash2 aria-hidden /> Supprimer
+                        <Trash2 aria-hidden /> {t("shared.delete")}
                       </Button>
                     </span>
                   )}
@@ -148,7 +147,7 @@ export function PsView({
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
-                  Aucune prestation dans ce scénario.
+                  {t("ps.empty")}
                 </TableCell>
               </TableRow>
             )}
@@ -161,22 +160,15 @@ export function PsView({
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="font-heading text-lg font-semibold text-ink">
-                {editing.id ? "Modifier la prestation" : "Ajouter une prestation"}
+                {editing.id ? t("ps.dialog.editTitle") : t("ps.add")}
               </DialogTitle>
-              <DialogDescription>Montant hors taxes, sur un mois de prévision.</DialogDescription>
+              <DialogDescription>{t("ps.dialog.description")}</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  ["client", "Client *"],
-                  ["projectCode", "Code projet *"],
-                  ["projectName", "Nom du projet"],
-                  ["product", "Produit *"],
-                ] as const
-              ).map(([key, label]) => (
+              {(["client", "projectCode", "projectName", "product"] as const).map((key) => (
                 <div key={key} className="space-y-1">
                   <label htmlFor={`mrr-ps-${key}`} className="text-xs font-medium text-ink-2">
-                    {label}
+                    {t(`ps.dialog.fields.${key}`)}
                   </label>
                   <Input
                     id={`mrr-ps-${key}`}
@@ -186,7 +178,7 @@ export function PsView({
                 </div>
               ))}
               <label className="space-y-1 text-xs font-medium text-ink-2">
-                Mois
+                {t("ps.month")}
                 <select
                   className={field}
                   value={editing.month}
@@ -194,14 +186,14 @@ export function PsView({
                 >
                   {forecast.map((m) => (
                     <option key={m} value={m}>
-                      {frMonth(m, true)}
+                      {f.month(m, true)}
                     </option>
                   ))}
                 </select>
               </label>
               <div className="space-y-1">
                 <label htmlFor="mrr-ps-amount" className="text-xs font-medium text-ink-2">
-                  Montant HT (€)
+                  {t("ps.dialog.amountLabel")}
                 </label>
                 <Input
                   id="mrr-ps-amount"
@@ -212,7 +204,7 @@ export function PsView({
                 />
               </div>
               <label className="space-y-1 text-xs font-medium text-ink-2">
-                TVA
+                {t("ps.dialog.vat")}
                 <select
                   className={field}
                   value={editing.vatPercent ?? ""}
@@ -223,15 +215,15 @@ export function PsView({
                     })
                   }
                 >
-                  <option value="">À compléter</option>
-                  <option value="0">0 %</option>
-                  <option value="20">20 %</option>
+                  <option value="">{t("ps.dialog.vatToComplete")}</option>
+                  <option value="0">{f.percent(0, 0)}</option>
+                  <option value="20">{f.percent(0.2, 0)}</option>
                 </select>
               </label>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditing(null)} disabled={busy}>
-                Annuler
+                {t("shared.cancel")}
               </Button>
               <Button
                 disabled={
@@ -246,7 +238,7 @@ export function PsView({
                     setEditing(null);
                 }}
               >
-                Enregistrer
+                {t("shared.save")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -256,13 +248,13 @@ export function PsView({
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer cette prestation ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("ps.remove.title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {removing && `${removing.client} · ${frMonth(removing.month, true)} · ${eur(removing.amount)}`}
+              {removing && `${removing.client} · ${f.month(removing.month, true)} · ${eur(removing.amount)}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Conserver</AlertDialogCancel>
+            <AlertDialogCancel>{t("shared.keep")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={async () => {
@@ -270,7 +262,7 @@ export function PsView({
                 setRemoving(null);
               }}
             >
-              Supprimer
+              {t("shared.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

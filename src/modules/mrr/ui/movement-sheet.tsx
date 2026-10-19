@@ -11,6 +11,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
   AlertDialog,
@@ -27,23 +28,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { D, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
 import { type EditRequest, type ImpactRow, type NewLineDraft, planEdit, previewImpact } from "../engine/edit";
 import type { MrrLine, Scenario, VersionData } from "../engine/model";
 import type { ScenarioComputation } from "../engine/scenario";
-import {
-  FREQUENCIES,
-  FREQUENCY_LABELS,
-  MOVEMENT_TYPES,
-  type MovementType,
-  movementSign,
-} from "../engine/schema";
+import { FREQUENCIES, MOVEMENT_TYPES, type MovementType, movementSign } from "../engine/schema";
+import { journalText } from "../journal-text";
 import { type CatalogItem, mrrMovementHistory } from "../server/actions";
 import type { MovementHistoryEntry } from "../server/repository";
 import { MOVEMENT_DOT } from "./charts";
-import { eur, int, LockedMark, ProjectText, signClass, signedEur } from "./format";
+import { LockedMark, ProjectText, signClass, useMrrFormat } from "./format";
 import { catalogKeyOf, LinePicker, type PickerOption, type PickerValue } from "./line-picker";
 
 /**
@@ -54,23 +49,7 @@ import { catalogKeyOf, LinePicker, type PickerOption, type PickerValue } from ".
 
 export type SheetTarget = { type: MovementType | "all"; month: IsoMonth | null };
 
-const TYPE_HELP: Record<MovementType, string> = {
-  New: "Code projet créé dans l'année : toute variation de son MRR durant l'année civile de première activation est un New (règle DAX).",
-  Reactivation: "Reprise d'un code projet à 0 le mois précédent, après son année de création.",
-  Upsell: "Augmentation du MRR d'un code projet déjà actif.",
-  Downsell: "Baisse du MRR d'un code projet qui reste actif.",
-  Churn: "Arrêt complet : le MRR du code projet retombe à zéro.",
-};
-
-const SCOPE_OPTIONS = [
-  {
-    value: "future",
-    label: "À partir de ce mois, jusqu'à la fin de l'horizon",
-    hint: "Recommandé : le MRR reste à ce niveau.",
-  },
-  { value: "month", label: "Ce mois uniquement", hint: "Le mois suivant revient au niveau précédent." },
-  { value: "period", label: "Sur une période", hint: "Jusqu'au mois choisi (inclus)." },
-] as const;
+const SCOPES = ["future", "month", "period"] as const;
 
 type Form = {
   mode: "add" | "modify";
@@ -83,6 +62,8 @@ type Form = {
   /** Modification : mois d'origine du mouvement (différent de `month` = décalage). */
   origMonth: IsoMonth;
   amount: string;
+  /** Modification : montant d'origine (absolu), pour savoir si le montant change en même temps que le mois. */
+  origAmount: string;
   scope: "future" | "month" | "period";
   endMonth: IsoMonth;
 };
@@ -147,7 +128,7 @@ const SHIFT_METRICS = [
   ["upsell", "Upsell"],
   ["downsell", "Downsell"],
   ["churn", "Churn"],
-  ["closing", "MRR de clôture"],
+  ["closing", null],
 ] as const;
 
 /** Avant / après du pont pour les deux mois d'un décalage (origine puis arrivée). */
@@ -159,6 +140,8 @@ function ShiftImpact({
   rows: [ImpactRow | undefined, ImpactRow | undefined];
   closing: IsoMonth;
 }) {
+  const t = useTranslations("mrr");
+  const { eur, f } = useMrrFormat();
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {months.map((month, index) => {
@@ -167,16 +150,18 @@ function ShiftImpact({
         return (
           <div key={month} className="rounded-md bg-muted/50 px-3 py-2">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-semibold text-ink">{frMonth(month, true)}</span>
-              <span className="text-[11px] text-muted-foreground">{index === 0 ? "départ" : "arrivée"}</span>
+              <span className="text-xs font-semibold text-ink">{f.month(month, true)}</span>
+              <span className="text-[11px] text-muted-foreground">
+                {index === 0 ? t("sheet.impact.from") : t("sheet.impact.to")}
+              </span>
             </div>
             {changed.length === 0 ? (
-              <p className="mt-1 text-xs text-muted-foreground">Pont inchangé.</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("sheet.impact.unchanged")}</p>
             ) : (
               <ul className="mt-1 space-y-0.5">
                 {changed.map(([key, label]) => (
                   <li key={key} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-muted-foreground">{label}</span>
+                    <span className="text-muted-foreground">{label ?? t("sheet.metrics.closing")}</span>
                     <span className="figure flex items-center gap-1">
                       {eur(row?.before[key] ?? 0)}
                       <ArrowRight className="size-3 text-muted-foreground" aria-hidden />
@@ -185,7 +170,7 @@ function ShiftImpact({
                   </li>
                 ))}
                 {row?.after.closing.eq(row.before.closing) && (
-                  <li className="text-xs text-muted-foreground">MRR de clôture inchangé.</li>
+                  <li className="text-xs text-muted-foreground">{t("sheet.impact.closingUnchanged")}</li>
                 )}
               </ul>
             )}
@@ -197,19 +182,19 @@ function ShiftImpact({
 }
 
 function verbOf(entry: MovementHistoryEntry): {
-  label: string;
+  key: "undo" | "shift" | "add" | "cancel" | "modify" | "level";
   tone: "success" | "info" | "danger" | "warning";
 } {
-  if (entry.kind === "mrr.undo") return { label: "Annulation", tone: "warning" };
+  if (entry.kind === "mrr.undo") return { key: "undo", tone: "warning" };
   const meta = entry.meta;
   if (meta?.kind === "movement") {
-    if (meta.action === "shift") return { label: "Décalage", tone: "warning" };
-    if (meta.action === "add") return { label: "Ajout", tone: "success" };
-    if (meta.action === "cancel") return { label: "Suppression", tone: "danger" };
-    return { label: "Modification", tone: "info" };
+    if (meta.action === "shift") return { key: "shift", tone: "warning" };
+    if (meta.action === "add") return { key: "add", tone: "success" };
+    if (meta.action === "cancel") return { key: "cancel", tone: "danger" };
+    return { key: "modify", tone: "info" };
   }
-  if (meta?.kind === "level") return { label: "Niveau de MRR", tone: "info" };
-  return { label: "Modification", tone: "info" };
+  if (meta?.kind === "level") return { key: "level", tone: "info" };
+  return { key: "modify", tone: "info" };
 }
 
 function HistoryTimeline({
@@ -221,15 +206,18 @@ function HistoryTimeline({
   loading: boolean;
   error: string;
 }) {
+  const t = useTranslations("mrr");
+  const locale = useLocale();
+  const lang = locale === "fr" ? "fr" : "en";
+  const { eur, signedEur, f } = useMrrFormat();
   if (loading)
-    return <p className="py-6 text-center text-sm text-muted-foreground">Chargement de l'historique…</p>;
+    return <p className="py-6 text-center text-sm text-muted-foreground">{t("sheet.history.loading")}</p>;
   if (error) return <p className="py-6 text-center text-sm text-destructive">{error}</p>;
   if (!entries?.length)
     return (
       <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
         <History className="mx-auto mb-2 size-5" aria-hidden strokeWidth={1.8} />
-        Aucune modification enregistrée pour ce mouvement. Les mouvements issus des factures ou de l'import
-        n'ont pas d'historique de saisie.
+        {t("sheet.history.empty")}
       </div>
     );
   return (
@@ -244,26 +232,37 @@ function HistoryTimeline({
               aria-hidden
             />
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={verb.tone}>{verb.label}</Badge>
+              <Badge variant={verb.tone}>{t(`sheet.verb.${verb.key}`)}</Badge>
               {meta?.type && <Badge variant="outline">{meta.type}</Badge>}
               {entry.versionNumber !== null && <Badge variant="secondary">v{entry.versionNumber}</Badge>}
               <time className="text-xs text-muted-foreground" dateTime={entry.at}>
-                {new Date(entry.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
+                {new Date(entry.at).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
               </time>
             </div>
             <p className="mt-1 text-sm text-ink">{entry.actor}</p>
             {meta?.action === "shift" && meta.month && meta.toMonth ? (
               <p className="figure mt-0.5 flex flex-wrap items-center gap-1.5 text-sm">
                 <span className="text-muted-foreground">
-                  {frMonth(entry.kind === "mrr.undo" ? meta.toMonth : meta.month)}
+                  {f.month(entry.kind === "mrr.undo" ? meta.toMonth : meta.month)}
                 </span>
                 <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
                 <span className="font-medium">
-                  {frMonth(entry.kind === "mrr.undo" ? meta.month : meta.toMonth)}
+                  {f.month(entry.kind === "mrr.undo" ? meta.month : meta.toMonth)}
                 </span>
-                <span className={cn("text-xs", signClass(meta.after ?? 0))}>
-                  ({meta.after ? signedEur(meta.after) : "—"})
-                </span>
+                {meta.before != null && meta.after != null && !new D(meta.before).eq(new D(meta.after)) ? (
+                  <span className="text-xs">
+                    <span className="text-muted-foreground">({signedEur(meta.before)}</span>{" "}
+                    <ArrowRight className="inline size-3 text-muted-foreground" aria-hidden />{" "}
+                    <span className={signClass(meta.after)}>{signedEur(meta.after)})</span>
+                  </span>
+                ) : (
+                  <span className={cn("text-xs", signClass(meta.after ?? 0))}>
+                    ({meta.after ? signedEur(meta.after) : "—"})
+                  </span>
+                )}
               </p>
             ) : (
               meta &&
@@ -272,12 +271,14 @@ function HistoryTimeline({
                   <span className="text-muted-foreground">{meta.before ? eur(meta.before) : "—"}</span>
                   <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
                   <span className={cn("font-medium", signClass(meta.after ?? 0))}>
-                    {meta.after ? eur(meta.after) : "supprimé"}
+                    {meta.after ? eur(meta.after) : t("sheet.history.deleted")}
                   </span>
                 </p>
               )
             )}
-            <p className="mt-0.5 text-xs text-muted-foreground">{entry.summary}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {journalText({ kind: entry.kind, summary: entry.summary, meta: entry.meta }, lang)}
+            </p>
           </li>
         );
       })}
@@ -318,6 +319,10 @@ export function MovementSheet({
   onSave: (request: EditRequest) => Promise<boolean>;
   busy: boolean;
 }) {
+  const t = useTranslations("mrr");
+  const locale = useLocale();
+  const lang = locale === "fr" ? "fr" : "en";
+  const { eur, signedEur, f } = useMrrFormat();
   const closing = data.closingMonth;
   const idPrefix = useId();
   const forecastMonths = useMemo(
@@ -365,6 +370,7 @@ export function MovementSheet({
       month,
       origMonth: month,
       amount: "",
+      origAmount: "",
       scope: "future",
       endMonth: forecastMonths[forecastMonths.length - 1] ?? month,
     });
@@ -380,6 +386,7 @@ export function MovementSheet({
       month: m.month,
       origMonth: m.month,
       amount: m.amount.abs().toFixed(2).replace(/\.00$/, ""),
+      origAmount: m.amount.abs().toFixed(2).replace(/\.00$/, ""),
       scope: "future",
       endMonth: forecastMonths[forecastMonths.length - 1] ?? m.month,
     });
@@ -396,7 +403,7 @@ export function MovementSheet({
         filter,
         entries: null,
         loading: false,
-        error: e instanceof Error ? e.message : "Historique indisponible.",
+        error: e instanceof Error ? e.message : t("sheet.history.unavailable"),
       });
     }
   }
@@ -432,6 +439,14 @@ export function MovementSheet({
       : (form?.draft ?? emptyDraft);
 
   const shifting = form !== null && form.mode === "modify" && form.month !== form.origMonth;
+  const amountEdited = (() => {
+    if (!form || form.amount.trim() === "") return false;
+    try {
+      return !new D(form.amount.trim()).eq(new D(form.origAmount || "0"));
+    } catch {
+      return false;
+    }
+  })();
   const request: EditRequest | null = (() => {
     if (!form || !form.picked) return null;
     const sign = form.sign;
@@ -444,6 +459,8 @@ export function MovementSheet({
         lineId: form.picked.kind === "line" ? form.picked.lineId : null,
         month: form.origMonth,
         toMonth: form.month,
+        // Décalage ET nouveau montant dans la même édition (vide = montant inchangé).
+        amount: raw === "" ? null : sign === -1 ? `-${raw}` : raw,
         scope: "future",
         endMonth: null,
       } as EditRequest;
@@ -469,18 +486,18 @@ export function MovementSheet({
     )
       return {
         plan: null,
-        error: "Renseignez le client, le code projet et le produit de la nouvelle ligne.",
+        error: t("sheet.form.newLineRequired"),
       };
     try {
       return {
         plan: planEdit(
-          { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: closing },
+          { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: closing, lang },
           request,
         ),
         error: "",
       };
     } catch (e) {
-      return { plan: null, error: e instanceof Error ? e.message : "Saisie incomplète." };
+      return { plan: null, error: e instanceof Error ? e.message : t("sheet.incomplete") };
     }
   })();
 
@@ -505,7 +522,7 @@ export function MovementSheet({
   const needsAmount = form !== null && form.amount.trim() === "";
   const amountError =
     form && form.amount.trim() !== "" && !/^\d+([.,]\d{1,2})?$/.test(form.amount.trim())
-      ? "Saisissez un montant positif (deux décimales au plus)."
+      ? t("sheet.form.amountError")
       : "";
 
   async function submit() {
@@ -533,7 +550,7 @@ export function MovementSheet({
     if (!confirm) return null;
     try {
       const p = planEdit(
-        { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: closing },
+        { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: closing, lang },
         {
           kind: "movement",
           action: "cancel",
@@ -549,17 +566,17 @@ export function MovementSheet({
         ...previewImpact(computed.monthly, lines, p.afterLines, p.changedLineIds, data.horizon, closing),
       };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : "Suppression impossible.", rows: [], yearEnds: [] };
+      return { error: e instanceof Error ? e.message : t("sheet.delete.failed"), rows: [], yearEnds: [] };
     }
-  }, [confirm, lines, scenario.id, data.horizon, closing, computed.monthly]);
+  }, [confirm, lines, scenario.id, data.horizon, closing, computed.monthly, lang, t]);
 
   const typeItems = [
-    { value: "all" as const, label: "Tous" },
-    ...MOVEMENT_TYPES.map((t) => ({ value: t, label: t, dot: MOVEMENT_DOT[t] })),
+    { value: "all" as const, label: t("sheet.list.all") },
+    ...MOVEMENT_TYPES.map((type) => ({ value: type, label: type, dot: MOVEMENT_DOT[type] })),
   ];
   const monthIndex = target.month ? allMonths.indexOf(target.month) : -1;
-  const title = target.type === "all" ? "Mouvements du MRR" : `${target.type}`;
-  const periodLabel = target.month ? frMonth(target.month, true) : `année ${year}`;
+  const title = target.type === "all" ? t("sheet.title.list") : `${target.type}`;
+  const periodLabel = target.month ? f.month(target.month, true) : t("sheet.periodYear", { year });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -571,10 +588,10 @@ export function MovementSheet({
           <SheetTitle className="font-heading text-lg font-semibold text-ink">
             {form
               ? form.mode === "add"
-                ? "Ajouter un mouvement"
-                : "Modifier le mouvement"
+                ? t("sheet.title.add")
+                : t("sheet.title.modify")
               : history
-                ? "Historique"
+                ? t("sheet.history.title")
                 : title}
           </SheetTitle>
           <SheetDescription id={`${idPrefix}-desc`} className="text-xs">
@@ -587,7 +604,7 @@ export function MovementSheet({
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex items-center gap-2 border-b px-4 py-2.5">
               <Button variant="ghost" size="sm" onClick={() => setHistory(null)}>
-                <ArrowLeft aria-hidden /> Retour à la liste
+                <ArrowLeft aria-hidden /> {t("sheet.history.back")}
               </Button>
               <span className="min-w-0 truncate text-sm font-medium text-ink">{history.title}</span>
             </div>
@@ -603,7 +620,7 @@ export function MovementSheet({
             <div className="space-y-3 border-b px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Segmented
-                  label="Type de mouvement"
+                  label={t("sheet.list.typeLabel")}
                   value={target.type}
                   onChange={(type) => onTargetChange({ ...target, type })}
                   items={typeItems}
@@ -613,30 +630,30 @@ export function MovementSheet({
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label="Mois précédent"
+                  aria-label={t("sheet.list.prevMonth")}
                   disabled={monthIndex <= 0}
                   onClick={() => onTargetChange({ ...target, month: allMonths[monthIndex - 1] })}
                 >
                   <ChevronLeft aria-hidden />
                 </Button>
                 <select
-                  aria-label="Mois"
+                  aria-label={t("sheet.list.monthLabel")}
                   className={cn(field, "w-auto min-w-44")}
                   value={target.month ?? ""}
                   onChange={(e) => onTargetChange({ ...target, month: e.target.value || null })}
                 >
-                  <option value="">Toute l'année {year}</option>
+                  <option value="">{t("sheet.list.wholeYear", { year })}</option>
                   {allMonths.map((m) => (
                     <option key={m} value={m}>
-                      {frMonth(m, true)}
-                      {m <= closing ? " (réel)" : ""}
+                      {f.month(m, true)}
+                      {m <= closing ? t("sheet.list.actualSuffix") : ""}
                     </option>
                   ))}
                 </select>
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  aria-label="Mois suivant"
+                  aria-label={t("sheet.list.nextMonth")}
                   disabled={monthIndex < 0 || monthIndex >= allMonths.length - 1}
                   onClick={() => onTargetChange({ ...target, month: allMonths[monthIndex + 1] })}
                 >
@@ -648,7 +665,9 @@ export function MovementSheet({
                     size="sm"
                     onClick={() =>
                       openHistory(
-                        `${target.type === "all" ? "Tous les mouvements" : target.type} · ${periodLabel}`,
+                        target.type === "all"
+                          ? t("sheet.history.allMovements", { period: periodLabel })
+                          : `${target.type} · ${periodLabel}`,
                         {
                           ...(target.month ? { month: target.month } : {}),
                           ...(target.type !== "all" ? { type: target.type } : {}),
@@ -656,12 +675,12 @@ export function MovementSheet({
                       )
                     }
                   >
-                    <History aria-hidden /> Historique
+                    <History aria-hidden /> {t("sheet.list.historyButton")}
                   </Button>
                 </div>
               </div>
               {target.type !== "all" && (
-                <p className="text-xs text-muted-foreground">{TYPE_HELP[target.type]}</p>
+                <p className="text-xs text-muted-foreground">{t(`sheet.typeHelp.${target.type}`)}</p>
               )}
             </div>
 
@@ -670,12 +689,12 @@ export function MovementSheet({
                 <LockKeyhole className="size-4 shrink-0" aria-hidden strokeWidth={1.8} />
                 <span className="min-w-0 flex-1">
                   {readOnly === "validated"
-                    ? `La version v${data.version.number} est validée : elle est figée.`
-                    : "Version archivée : lecture seule."}
+                    ? t("sheet.readonly.validated", { number: data.version.number })
+                    : t("sheet.readonly.archived")}
                 </span>
                 {readOnly === "validated" && (
                   <Button size="sm" variant="outline" onClick={onCreateVersion} disabled={busy}>
-                    Créer la version v{data.version.number + 1} pour modifier
+                    {t("sheet.readonly.createVersion", { number: data.version.number + 1 })}
                   </Button>
                 )}
               </div>
@@ -684,9 +703,10 @@ export function MovementSheet({
               <div className="mx-4 mt-3 flex items-start gap-3 rounded-lg bg-info-tint px-3 py-2.5 text-sm text-info">
                 <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden strokeWidth={1.8} />
                 <span>
-                  {frMonth(target.month, true)} est un mois réel (jusqu'à la clôture {frMonth(closing)}) : les
-                  chiffres viennent des factures et ne se modifient pas ici. Choisissez un mois de prévision
-                  pour saisir un mouvement.
+                  {t("sheet.readonly.actualMonth", {
+                    month: f.month(target.month, true),
+                    closing: f.month(closing),
+                  })}
                 </span>
               </div>
             )}
@@ -695,16 +715,23 @@ export function MovementSheet({
               {visible.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-8 text-center">
                   <p className="text-sm font-medium text-ink">
-                    {target.type === "all" ? "Aucun mouvement" : `Aucun ${target.type}`}{" "}
-                    {target.month ? `en ${frMonth(target.month, true)}` : `en ${year}`}
+                    {target.month
+                      ? t("sheet.empty.month", {
+                          kind: target.type === "all" ? "all" : "type",
+                          type: target.type,
+                          month: f.month(target.month, true),
+                        })
+                      : t("sheet.empty.year", {
+                          kind: target.type === "all" ? "all" : "type",
+                          type: target.type,
+                          year,
+                        })}
                   </p>
                   {canEdit && (
                     <>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Ajoutez-en un : le pont du MRR se met à jour immédiatement.
-                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">{t("sheet.empty.hint")}</p>
                       <Button className="mt-4" onClick={() => openAdd(target.type)} disabled={busy}>
-                        <Plus aria-hidden /> Ajouter un mouvement
+                        <Plus aria-hidden /> {t("sheet.empty.add")}
                       </Button>
                     </>
                   )}
@@ -727,22 +754,22 @@ export function MovementSheet({
                               </span>
                               <Badge variant="outline">{m.type}</Badge>
                               {(target.month === null || target.type === "all") && (
-                                <span className="text-xs text-muted-foreground">{frMonth(m.month)}</span>
+                                <span className="text-xs text-muted-foreground">{f.month(m.month)}</span>
                               )}
-                              {m.actual && <LockedMark>Réel</LockedMark>}
+                              {m.actual && <LockedMark>{t("sheet.list.actualBadge")}</LockedMark>}
                             </div>
                             <div className="truncate text-xs text-muted-foreground">
                               {m.client || "—"}
                               {m.product ? ` · ${m.product}` : ""}
                             </div>
                             <div className="figure mt-1 text-xs text-muted-foreground">
-                              MRR du code : {eur(m.previousMrr)}{" "}
+                              {t("sheet.list.codeMrr")} {eur(m.previousMrr)}{" "}
                               <ArrowRight className="inline size-3" aria-hidden /> {eur(m.mrrAfter)}
                             </div>
                             {m.bySubCategory.length > 0 && (
                               <details className="mt-1.5 text-xs">
                                 <summary className="cursor-pointer text-brand-text">
-                                  Détail par sous-catégorie ({m.bySubCategory.length})
+                                  {t("sheet.list.subCategories", { count: m.bySubCategory.length })}
                                 </summary>
                                 <ul className="mt-1 space-y-0.5 rounded-md bg-muted/50 px-2 py-1.5">
                                   {m.bySubCategory.map((d) => (
@@ -771,7 +798,7 @@ export function MovementSheet({
                           {canEdit && !m.actual && (
                             <>
                               <Button variant="ghost" size="sm" onClick={() => openModify(m)} disabled={busy}>
-                                <Pencil aria-hidden /> Modifier
+                                <Pencil aria-hidden /> {t("sheet.list.edit")}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -780,7 +807,7 @@ export function MovementSheet({
                                 onClick={() => setConfirm(m)}
                                 disabled={busy}
                               >
-                                <Trash2 aria-hidden /> Supprimer
+                                <Trash2 aria-hidden /> {t("sheet.list.delete")}
                               </Button>
                             </>
                           )}
@@ -788,14 +815,14 @@ export function MovementSheet({
                             variant="ghost"
                             size="sm"
                             onClick={() =>
-                              openHistory(`${m.projectCode} · ${m.type} · ${frMonth(m.month)}`, {
+                              openHistory(`${m.projectCode} · ${m.type} · ${f.month(m.month)}`, {
                                 projectCode: m.projectCode,
                                 month: m.month,
                                 type: m.type,
                               })
                             }
                           >
-                            <History aria-hidden /> Historique
+                            <History aria-hidden /> {t("sheet.list.historyButton")}
                           </Button>
                         </div>
                       </li>
@@ -807,13 +834,13 @@ export function MovementSheet({
             <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-card/60 px-4 py-3">
               <div className="text-sm">
                 <span className="text-muted-foreground">
-                  {visible.length} mouvement{visible.length > 1 ? "s" : ""} ·{" "}
+                  {t("sheet.list.count", { count: visible.length })} ·{" "}
                 </span>
                 <span className={cn("figure font-medium", signClass(total))}>{signedEur(total)}</span>
               </div>
               {canEdit && visible.length > 0 && (
                 <Button onClick={() => openAdd(target.type)} disabled={busy}>
-                  <Plus aria-hidden /> Ajouter un mouvement
+                  <Plus aria-hidden /> {t("sheet.empty.add")}
                 </Button>
               )}
             </div>
@@ -827,25 +854,29 @@ export function MovementSheet({
               {form.mode === "add" && (
                 <div className="space-y-1.5">
                   <span className="text-sm font-medium text-ink" id={`${idPrefix}-type`}>
-                    Type de mouvement
+                    {t("sheet.form.type")}
                   </span>
                   <div>
                     <Segmented
-                      label="Type de mouvement"
+                      label={t("sheet.form.type")}
                       value={form.type}
                       onChange={(type) =>
                         setForm({ ...form, type, sign: movementSign(type), picked: null, amount: "" })
                       }
-                      items={MOVEMENT_TYPES.map((t) => ({ value: t, label: t, dot: MOVEMENT_DOT[t] }))}
+                      items={MOVEMENT_TYPES.map((type) => ({
+                        value: type,
+                        label: type,
+                        dot: MOVEMENT_DOT[type],
+                      }))}
                     />
                   </div>
-                  <p className="text-xs text-muted-foreground">{TYPE_HELP[form.type]}</p>
+                  <p className="text-xs text-muted-foreground">{t(`sheet.typeHelp.${form.type}`)}</p>
                 </div>
               )}
 
               <div className="space-y-1.5">
                 <label htmlFor={`${idPrefix}-line`} className="text-sm font-medium text-ink">
-                  Client, projet et produit
+                  {t("sheet.form.line")}
                 </label>
                 {form.mode === "add" ? (
                   <LinePicker
@@ -869,8 +900,10 @@ export function MovementSheet({
                 )}
                 {selectedLine && form.mode === "add" && (
                   <p className="text-xs text-muted-foreground">
-                    MRR du mois précédent : {eur(prevMrrOf(selectedLine, form.month))} ·{" "}
-                    {FREQUENCY_LABELS[selectedLine.frequency]}
+                    {t("sheet.form.prevMrr", {
+                      amount: eur(prevMrrOf(selectedLine, form.month)),
+                      frequency: t(`sheet.frequency.${selectedLine.frequency}`),
+                    })}
                   </p>
                 )}
               </div>
@@ -878,14 +911,14 @@ export function MovementSheet({
               {form.picked?.kind === "new" && (
                 <fieldset className="grid grid-cols-2 gap-3 rounded-lg border bg-card/60 p-3">
                   <legend className="px-1 text-xs font-medium text-muted-foreground">
-                    {catalogItem ? "Ligne connue de Fact_Revenue" : "Nouvelle ligne"} · modifiable
+                    {catalogItem ? t("sheet.form.legendKnown") : t("sheet.form.legendNew")}
                   </legend>
                   {(
                     [
-                      ["client", "Client *", 2],
-                      ["projectCode", "Code projet (Long code) *", 1],
-                      ["projectName", "Nom du projet", 1],
-                      ["product", "Produit / sous-catégorie *", 2],
+                      ["client", t("sheet.form.client"), 2],
+                      ["projectCode", t("sheet.form.projectCode"), 1],
+                      ["projectName", t("sheet.form.projectName"), 1],
+                      ["product", t("sheet.form.product"), 2],
                     ] as const
                   ).map(([key, label, span]) => (
                     <div key={key} className={cn("space-y-1", span === 2 && "col-span-2")}>
@@ -900,7 +933,7 @@ export function MovementSheet({
                     </div>
                   ))}
                   <label className="space-y-1 text-xs font-medium text-ink-2">
-                    Fréquence de facturation
+                    {t("sheet.form.frequency")}
                     <select
                       className={field}
                       value={draft.frequency}
@@ -911,15 +944,15 @@ export function MovementSheet({
                         })
                       }
                     >
-                      {FREQUENCIES.map((f) => (
-                        <option key={f} value={f}>
-                          {FREQUENCY_LABELS[f]}
+                      {FREQUENCIES.map((frequency) => (
+                        <option key={frequency} value={frequency}>
+                          {t(`sheet.frequency.${frequency}`)}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="space-y-1 text-xs font-medium text-ink-2">
-                    TVA
+                    {t("sheet.form.vat")}
                     <select
                       className={field}
                       value={draft.vatPercent ?? ""}
@@ -933,9 +966,9 @@ export function MovementSheet({
                         })
                       }
                     >
-                      <option value="">À compléter</option>
-                      <option value="0">0 %</option>
-                      <option value="20">20 %</option>
+                      <option value="">{t("sheet.form.vatUnknown")}</option>
+                      <option value="0">{t("sheet.form.vatValue", { value: 0 })}</option>
+                      <option value="20">{t("sheet.form.vatValue", { value: 20 })}</option>
                     </select>
                   </label>
                 </fieldset>
@@ -944,14 +977,14 @@ export function MovementSheet({
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label htmlFor={`${idPrefix}-month`} className="text-sm font-medium text-ink">
-                    {form.mode === "modify" ? "Mois du mouvement" : "Mois d'effet"}
+                    {form.mode === "modify" ? t("sheet.form.monthModify") : t("sheet.form.monthAdd")}
                   </label>
                   <div className="flex items-center gap-1.5">
                     {form.mode === "modify" && (
                       <Button
                         variant="outline"
                         size="icon-sm"
-                        aria-label="Décaler d'un mois plus tôt"
+                        aria-label={t("sheet.form.earlier")}
                         disabled={forecastMonths.indexOf(form.month) <= 0}
                         onClick={() => setForm({ ...form, month: addMonths(form.month, -1) })}
                       >
@@ -966,8 +999,10 @@ export function MovementSheet({
                     >
                       {forecastMonths.map((m) => (
                         <option key={m} value={m}>
-                          {frMonth(m, true)}
-                          {form.mode === "modify" && m === form.origMonth ? " (actuel)" : ""}
+                          {f.month(m, true)}
+                          {form.mode === "modify" && m === form.origMonth
+                            ? t("sheet.form.currentSuffix")
+                            : ""}
                         </option>
                       ))}
                     </select>
@@ -975,7 +1010,7 @@ export function MovementSheet({
                       <Button
                         variant="outline"
                         size="icon-sm"
-                        aria-label="Décaler d'un mois plus tard"
+                        aria-label={t("sheet.form.later")}
                         disabled={forecastMonths.indexOf(form.month) >= forecastMonths.length - 1}
                         onClick={() => setForm({ ...form, month: addMonths(form.month, 1) })}
                       >
@@ -985,14 +1020,25 @@ export function MovementSheet({
                   </div>
                   {shifting && (
                     <p className="text-xs text-brand-text">
-                      Décalage : {frMonth(form.origMonth)} → {frMonth(form.month)}, le montant reste
-                      identique.
+                      {amountEdited
+                        ? t("sheet.form.shiftAndAmount", {
+                            from: f.month(form.origMonth),
+                            to: f.month(form.month),
+                            before: signedEur(form.sign === -1 ? `-${form.origAmount}` : form.origAmount),
+                            after: signedEur(
+                              form.sign === -1 ? `-${form.amount.trim()}` : form.amount.trim(),
+                            ),
+                          })
+                        : t("sheet.form.shiftOnly", {
+                            from: f.month(form.origMonth),
+                            to: f.month(form.month),
+                          })}
                     </p>
                   )}
                 </div>
                 <div className="space-y-1">
                   <label htmlFor={`${idPrefix}-amount`} className="text-sm font-medium text-ink">
-                    Montant mensuel
+                    {t("sheet.form.amount")}
                   </label>
                   <div className="relative">
                     <span
@@ -1010,7 +1056,6 @@ export function MovementSheet({
                       className="figure pr-8 pl-7 text-right"
                       placeholder="0"
                       value={form.amount}
-                      disabled={shifting}
                       aria-invalid={amountError !== ""}
                       onChange={(e) => setForm({ ...form, amount: e.target.value.replace(",", ".") })}
                     />
@@ -1029,7 +1074,7 @@ export function MovementSheet({
                         })
                       }
                     >
-                      Arrêt total ({eur(prevMrrOf(selectedLine, form.month))})
+                      {t("sheet.form.fullStop", { amount: eur(prevMrrOf(selectedLine, form.month)) })}
                     </button>
                   )}
                   {amountError && <p className="text-xs text-destructive">{amountError}</p>}
@@ -1038,39 +1083,41 @@ export function MovementSheet({
 
               {shifting ? (
                 <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                  Le mouvement change de mois. Le MRR de la ligne ne varie qu'entre les deux mois ; tous les
-                  mois suivants gardent le même niveau. Pour changer aussi le montant, enregistrez d'abord le
-                  décalage.
+                  {t("sheet.form.shiftHelp")}
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  <span className="text-sm font-medium text-ink">Durée de l'effet</span>
+                  <span className="text-sm font-medium text-ink">{t("sheet.scope.title")}</span>
                   <div className="space-y-1.5">
-                    {SCOPE_OPTIONS.map((option) => (
+                    {SCOPES.map((option) => (
                       <label
-                        key={option.value}
+                        key={option}
                         className={cn(
                           "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors",
-                          form.scope === option.value ? "border-brand bg-brand-tint/50" : "hover:bg-muted/60",
+                          form.scope === option ? "border-brand bg-brand-tint/50" : "hover:bg-muted/60",
                         )}
                       >
                         <input
                           type="radio"
                           name={`${idPrefix}-scope`}
                           className="mt-1 accent-[var(--brand)]"
-                          checked={form.scope === option.value}
-                          onChange={() => setForm({ ...form, scope: option.value })}
+                          checked={form.scope === option}
+                          onChange={() => setForm({ ...form, scope: option })}
                         />
                         <span>
-                          <span className="block font-medium text-ink">{option.label}</span>
-                          <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                          <span className="block font-medium text-ink">
+                            {t(`sheet.scope.${option}.label`)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t(`sheet.scope.${option}.hint`)}
+                          </span>
                         </span>
                       </label>
                     ))}
                   </div>
                   {form.scope === "period" && (
                     <label className="mt-2 block space-y-1 text-xs font-medium text-ink-2">
-                      Dernier mois concerné
+                      {t("sheet.scope.lastMonth")}
                       <select
                         className={field}
                         value={form.endMonth}
@@ -1080,7 +1127,7 @@ export function MovementSheet({
                           .filter((m) => m >= form.month)
                           .map((m) => (
                             <option key={m} value={m}>
-                              {frMonth(m, true)}
+                              {f.month(m, true)}
                             </option>
                           ))}
                       </select>
@@ -1091,12 +1138,10 @@ export function MovementSheet({
 
               {/* Impact en direct */}
               <section aria-live="polite" className="rounded-lg border bg-card/70 p-3">
-                <h3 className="text-sm font-semibold text-ink">Impact sur le pont du MRR</h3>
+                <h3 className="text-sm font-semibold text-ink">{t("sheet.impact.title")}</h3>
                 {(needsAmount || !form.picked) && !plan.plan ? (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {form.picked
-                      ? "Saisissez un montant pour voir l'impact."
-                      : "Choisissez d'abord la ligne concernée."}
+                    {form.picked ? t("sheet.impact.enterAmount") : t("sheet.impact.pickLine")}
                   </p>
                 ) : plan.error ? (
                   <p className="mt-1 text-sm text-destructive">{plan.error}</p>
@@ -1111,7 +1156,9 @@ export function MovementSheet({
                     )}
                     {!shifting && impactMonth && (
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">MRR de clôture {frMonth(form.month)}</span>
+                        <span className="text-muted-foreground">
+                          {t("sheet.impact.closingOf", { month: f.month(form.month) })}
+                        </span>
                         <span className="figure flex items-center gap-1.5">
                           {eur(impactMonth.before.closing)}{" "}
                           <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
@@ -1129,7 +1176,9 @@ export function MovementSheet({
                     )}
                     {impact.yearEnds.slice(0, 3).map((y) => (
                       <div key={y.year} className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">MRR fin {y.year}</span>
+                        <span className="text-muted-foreground">
+                          {t("sheet.impact.yearEnd", { year: y.year })}
+                        </span>
                         <span className="figure flex items-center gap-1.5">
                           {eur(y.before)}{" "}
                           <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
@@ -1146,7 +1195,7 @@ export function MovementSheet({
                       </p>
                     ))}
                     <p className="text-xs text-muted-foreground">
-                      {int(impact.rows.length)} mois du pont modifié(s).
+                      {t("sheet.impact.bridgeMonths", { count: impact.rows.length })}
                     </p>
                   </div>
                 ) : null}
@@ -1154,16 +1203,18 @@ export function MovementSheet({
             </div>
             <div className="flex items-center justify-end gap-2 border-t bg-card/60 px-4 py-3">
               <Button variant="outline" onClick={() => setForm(null)} disabled={busy}>
-                Annuler
+                {t("sheet.form.cancel")}
               </Button>
               <Button onClick={submit} disabled={busy || !plan.plan || amountError !== ""}>
                 {busy
-                  ? "Enregistrement…"
+                  ? t("sheet.form.saving")
                   : form.mode === "add"
-                    ? "Ajouter le mouvement"
+                    ? t("sheet.form.submitAdd")
                     : shifting
-                      ? "Décaler le mouvement"
-                      : "Enregistrer la modification"}
+                      ? amountEdited
+                        ? t("sheet.form.submitShiftAmount")
+                        : t("sheet.form.submitShift")
+                      : t("sheet.form.submitModify")}
               </Button>
             </div>
           </div>
@@ -1173,12 +1224,16 @@ export function MovementSheet({
       <AlertDialog open={confirm !== null} onOpenChange={(next) => !next && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce mouvement ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("sheet.delete.title")}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm && (
                 <>
-                  {confirm.type} de {signedEur(confirm.amount)} pour le code {confirm.projectCode} en{" "}
-                  {frMonth(confirm.month, true)}.
+                  {t("sheet.delete.description", {
+                    type: confirm.type,
+                    amount: signedEur(confirm.amount),
+                    code: confirm.projectCode,
+                    month: f.month(confirm.month, true),
+                  })}
                 </>
               )}
             </AlertDialogDescription>
@@ -1189,31 +1244,30 @@ export function MovementSheet({
                 <p className="text-destructive">{deleteImpact.error}</p>
               ) : (
                 <>
-                  <p className="text-muted-foreground">Le pont du MRR sera recalculé :</p>
+                  <p className="text-muted-foreground">{t("sheet.delete.recalculated")}</p>
                   {deleteImpact.yearEnds.slice(0, 2).map((y) => (
                     <p key={y.year} className="mt-1">
-                      MRR fin {y.year} : <span className="figure">{eur(y.before)}</span> →{" "}
+                      {t("sheet.delete.yearEnd", { year: y.year })}{" "}
+                      <span className="figure">{eur(y.before)}</span> →{" "}
                       <span className="figure font-medium">{eur(y.after)}</span>{" "}
                       <span className={`figure ${signClass(y.after.minus(y.before))}`}>
                         ({signedEur(y.after.minus(y.before))})
                       </span>
                     </p>
                   ))}
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Vous pourrez annuler juste après (bouton « Annuler »).
-                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t("sheet.delete.undoHint")}</p>
                 </>
               )}
             </div>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel>Conserver</AlertDialogCancel>
+            <AlertDialogCancel>{t("sheet.delete.keep")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               disabled={!!deleteImpact?.error}
               onClick={confirmDelete}
             >
-              Supprimer le mouvement
+              {t("sheet.delete.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

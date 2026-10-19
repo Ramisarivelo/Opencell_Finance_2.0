@@ -30,6 +30,8 @@ import {
   type VersionStatus,
 } from "../engine/model";
 import { isFrequency, type MovementType, vatString } from "../engine/schema";
+import { type Lang, mrrT } from "../i18n";
+import type { JournalMsg } from "../journal-text";
 
 /**
  * Persistance du module MRR (Neon / PGlite) : versions, contenu, journal.
@@ -51,6 +53,17 @@ export class MrrError extends Error {
     super(message);
     this.name = "MrrError";
   }
+}
+
+/** Erreur du dépôt dans la langue demandée (clé `repo.err.<clé>`) ; le français reste la langue par défaut. */
+function fail(
+  lang: Lang | undefined,
+  key: string,
+  params: Record<string, string | number> = {},
+  code: MrrError["code"] = "INVALID",
+  details: ControlResult[] = [],
+): MrrError {
+  return new MrrError(mrrT(lang ?? "fr")(`repo.err.${key}`, params), code, details);
 }
 
 export type MrrSummary = {
@@ -81,6 +94,10 @@ export type ChangeEntry = {
   summary: string;
   versionId: string | null;
   versionNumber: number | null;
+  /** Message structuré du journal (`detail.msg`), rendu par `journalText` ; null pour les anciennes entrées. */
+  msg: JournalMsg | null;
+  /** Métadonnées d'une édition (`detail.meta`) pour `mrr.edit` / `mrr.undo`. */
+  meta: EditMeta | null;
 };
 
 const VALUE_BATCH = 4000;
@@ -222,15 +239,20 @@ export async function listChanges(db: Executor, mrrId: string, limit = 300): Pro
     .where(eq(mrrChange.mrrId, mrrId))
     .orderBy(desc(mrrChange.at))
     .limit(limit);
-  return rows.map((row) => ({
-    id: row.id,
-    at: row.at.toISOString(),
-    actor: row.actor,
-    kind: row.kind,
-    summary: row.summary,
-    versionId: row.versionId,
-    versionNumber: row.versionNumber,
-  }));
+  return rows.map((row) => {
+    const detail = row.detail as { msg?: JournalMsg | null; meta?: EditMeta | null } | null;
+    return {
+      id: row.id,
+      at: row.at.toISOString(),
+      actor: row.actor,
+      kind: row.kind,
+      summary: row.summary,
+      versionId: row.versionId,
+      versionNumber: row.versionNumber,
+      msg: detail?.msg ?? null,
+      meta: detail?.meta ?? null,
+    };
+  });
 }
 
 // ——— Écriture du contenu ———
@@ -242,7 +264,12 @@ type ContentIds = {
 };
 
 /** Insère scénarios, lignes, valeurs et PS ; renvoie la correspondance clé → identifiant. */
-async function insertContent(tx: Executor, versionId: string, content: MrrContent): Promise<ContentIds> {
+async function insertContent(
+  tx: Executor,
+  versionId: string,
+  content: MrrContent,
+  lang?: Lang,
+): Promise<ContentIds> {
   const scenarios = new Map<string, string>();
   for (const [position, scenario] of content.scenarios.entries()) {
     const [row] = await tx
@@ -259,7 +286,7 @@ async function insertContent(tx: Executor, versionId: string, content: MrrConten
       .values(
         chunk.map((line) => {
           const scenarioId = scenarios.get(line.scenarioKey);
-          if (!scenarioId) throw new MrrError(`Scénario inconnu pour la ligne ${line.client}.`);
+          if (!scenarioId) throw fail(lang, "unknownScenarioLine", { client: line.client });
           const position = positions.get(scenarioId) ?? 0;
           positions.set(scenarioId, position + 1);
           return {
@@ -296,7 +323,7 @@ async function insertContent(tx: Executor, versionId: string, content: MrrConten
   await chunks(values, VALUE_BATCH, (chunk) => tx.insert(mrrValue).values(chunk));
   const ps = content.ps.map((row) => {
     const scenarioId = scenarios.get(row.scenarioKey);
-    if (!scenarioId) throw new MrrError(`Scénario inconnu pour la ligne PS ${row.client}.`);
+    if (!scenarioId) throw fail(lang, "unknownScenarioPs", { client: row.client });
     return {
       versionId,
       scenarioId,
@@ -330,17 +357,26 @@ async function journal(
     kind: string;
     summary: string;
     detail?: unknown;
+    /** Message structuré (code `journal.<code>` + paramètres), fusionné dans `detail.msg`. */
+    msg?: JournalMsg | null;
   },
 ) {
-  await tx.insert(mrrChange).values({ ...entry, detail: entry.detail ?? null });
+  const { msg, detail, ...rest } = entry;
+  const base = detail ?? null;
+  const merged = msg
+    ? base !== null && typeof base === "object" && !Array.isArray(base)
+      ? { ...base, msg }
+      : { value: base, msg }
+    : base;
+  await tx.insert(mrrChange).values({ ...rest, detail: merged });
 }
 
-function checkContent(content: MrrContent) {
+function checkContent(content: MrrContent, lang?: Lang) {
   if (!/^\d{4}-\d{2}$/.test(content.horizon.start) || !/^\d{4}-\d{2}$/.test(content.horizon.end)) {
-    throw new MrrError("Horizon invalide.");
+    throw fail(lang, "badHorizon");
   }
-  if (content.horizon.end < content.horizon.start) throw new MrrError("Horizon invalide.");
-  if (content.scenarios.length === 0) throw new MrrError("Au moins un scénario est nécessaire.");
+  if (content.horizon.end < content.horizon.start) throw fail(lang, "badHorizon");
+  if (content.scenarios.length === 0) throw fail(lang, "needScenario");
 }
 
 async function nextNumber(tx: Executor, mrrId: string): Promise<number> {
@@ -378,10 +414,14 @@ export async function createMrr(
     summary: string;
     label?: string | null;
     detail?: unknown;
+    /** Message structuré du journal (`journal.<code>`), en plus du résumé français. */
+    msg?: JournalMsg | null;
+    lang?: Lang;
   },
 ): Promise<{ mrrId: string; versionId: string; number: number }> {
-  checkContent(input.content);
-  if (!/^\d{4}-\d{2}$/.test(input.closingMonth)) throw new MrrError("Mois de clôture invalide.");
+  const lang = input.lang;
+  checkContent(input.content, lang);
+  if (!/^\d{4}-\d{2}$/.test(input.closingMonth)) throw fail(lang, "badClosing");
   return db.transaction(async (tx) => {
     let owner = await findMrrByClosing(tx, input.closingMonth);
     if (!owner) {
@@ -408,7 +448,7 @@ export async function createMrr(
         updatedBy: input.actor,
       })
       .returning();
-    await insertContent(tx, version.id, input.content);
+    await insertContent(tx, version.id, input.content, lang);
     await journal(tx, {
       mrrId: owner.id,
       versionId: version.id,
@@ -417,6 +457,7 @@ export async function createMrr(
       kind: "mrr.create",
       summary: input.summary,
       detail: input.detail,
+      msg: input.msg,
     });
     await tx.insert(auditLog).values({
       actor: input.actor,
@@ -448,19 +489,22 @@ export async function replaceDraftContent(
     kind: string;
     summary: string;
     detail?: unknown;
+    msg?: JournalMsg | null;
+    lang?: Lang;
   },
 ): Promise<{ versionId: string; revision: number; number: number }> {
-  checkContent(input.content);
+  const lang = input.lang;
+  checkContent(input.content, lang);
   return db.transaction(async (tx) => {
     const [draft] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
-    if (!draft) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (draft.status !== "DRAFT") throw new MrrError("Une version validée ou archivée est figée.", "LOCKED");
+    if (!draft) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (draft.status !== "DRAFT") throw fail(lang, "frozen", {}, "LOCKED");
     if (
       input.expectedRevision !== undefined &&
       input.expectedRevision !== null &&
       draft.revision !== input.expectedRevision
     ) {
-      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
+      throw fail(lang, "conflictDraft", {}, "CONFLICT");
     }
     await tx.delete(mrrScenario).where(eq(mrrScenario.versionId, draft.id));
     const [updated] = await tx
@@ -478,9 +522,8 @@ export async function replaceDraftContent(
       })
       .where(and(eq(mrrVersion.id, draft.id), eq(mrrVersion.revision, draft.revision)))
       .returning();
-    if (!updated)
-      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
-    await insertContent(tx, draft.id, input.content);
+    if (!updated) throw fail(lang, "conflictDraft", {}, "CONFLICT");
+    await insertContent(tx, draft.id, input.content, lang);
     await journal(tx, {
       mrrId: draft.mrrId,
       versionId: draft.id,
@@ -489,6 +532,7 @@ export async function replaceDraftContent(
       kind: input.kind,
       summary: input.summary,
       detail: input.detail,
+      msg: input.msg,
     });
     return { versionId: draft.id, revision: updated.revision, number: draft.number };
   });
@@ -501,15 +545,16 @@ export async function replaceDraftContent(
  */
 export async function extendHorizon(
   db: Db,
-  input: { versionId: string; revision: number; targetYear: number; actor: string },
+  input: { versionId: string; revision: number; targetYear: number; actor: string; lang?: Lang },
 ): Promise<{ versionId: string; revision: number; addedMonths: IsoMonth[]; addedYears: number[] }> {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const data = await loadVersion(tx, input.versionId);
-    if (!data) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    assertEditableDraft(data, input.revision);
+    if (!data) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    assertEditableDraft(data, input.revision, lang);
     let extension: ReturnType<typeof extendHorizonWithCarryOver>;
     try {
-      extension = extendHorizonWithCarryOver(versionToContent(data), input.targetYear);
+      extension = extendHorizonWithCarryOver(versionToContent(data), input.targetYear, lang);
     } catch (error) {
       if (error instanceof HorizonError) throw new MrrError(error.message);
       throw error;
@@ -544,6 +589,13 @@ export async function extendHorizon(
         carriedLines: extension.carriedLines,
         values: values.length,
       },
+      msg:
+        years.length === 1
+          ? { code: "version.horizonAdd", params: { year: String(years[0]), fromMonth: from } }
+          : {
+              code: "version.horizonAddRange",
+              params: { first: String(years[0]), last: String(years[years.length - 1]), fromMonth: from },
+            },
     });
     return { versionId: data.version.id, revision, addedMonths: extension.addedMonths, addedYears: years };
   });
@@ -552,18 +604,26 @@ export async function extendHorizon(
 /** Retire la dernière année de l'horizon d'un brouillon si elle est intacte (sinon refus expliqué). */
 export async function removeLastHorizonYear(
   db: Db,
-  input: { versionId: string; revision: number; actor: string },
+  input: { versionId: string; revision: number; actor: string; lang?: Lang },
 ): Promise<{ versionId: string; revision: number; year: number }> {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const data = await loadVersion(tx, input.versionId);
-    if (!data) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    assertEditableDraft(data, input.revision);
-    const plan = planLastYearRemoval(versionToContent(data), data.closingMonth);
+    if (!data) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    assertEditableDraft(data, input.revision, lang);
+    const plan = planLastYearRemoval(versionToContent(data), data.closingMonth, lang);
     if (!plan.ok) throw new MrrError(plan.reason);
     await tx
       .delete(mrrValue)
       .where(and(eq(mrrValue.versionId, data.version.id), gt(mrrValue.month, plan.newEnd)));
-    const revision = await bumpDraft(tx, data, input.revision, input.actor, { horizonEnd: plan.newEnd });
+    const revision = await bumpDraft(
+      tx,
+      data,
+      input.revision,
+      input.actor,
+      { horizonEnd: plan.newEnd },
+      lang,
+    );
     await journal(tx, {
       mrrId: data.version.mrrId,
       versionId: data.version.id,
@@ -572,24 +632,18 @@ export async function removeLastHorizonYear(
       kind: "version.horizon",
       summary: `Suppression de l'année ${plan.year} (intacte, report de décembre ${plan.year - 1})`,
       detail: { action: "remove-year", from: data.horizon.end, to: plan.newEnd, year: plan.year },
+      msg: {
+        code: "version.horizonRemove",
+        params: { year: String(plan.year), previousYear: String(plan.year - 1) },
+      },
     });
     return { versionId: data.version.id, revision, year: plan.year };
   });
 }
 
-function assertEditableDraft(data: VersionData, revision: number) {
-  if (data.version.status !== "DRAFT") {
-    throw new MrrError(
-      "Cette version est figée : créez d'abord la version suivante pour modifier l'horizon.",
-      "LOCKED",
-    );
-  }
-  if (data.version.revision !== revision) {
-    throw new MrrError(
-      "Cette version a été modifiée entre-temps (autre onglet ou autre utilisateur) : rechargez la page.",
-      "CONFLICT",
-    );
-  }
+function assertEditableDraft(data: VersionData, revision: number, lang?: Lang) {
+  if (data.version.status !== "DRAFT") throw fail(lang, "frozenHorizon", {}, "LOCKED");
+  if (data.version.revision !== revision) throw fail(lang, "conflictVersionTab", {}, "CONFLICT");
 }
 
 async function bumpDraft(
@@ -598,6 +652,7 @@ async function bumpDraft(
   revision: number,
   actor: string,
   set: Partial<typeof mrrVersion.$inferInsert>,
+  lang?: Lang,
 ): Promise<number> {
   const [updated] = await tx
     .update(mrrVersion)
@@ -610,8 +665,7 @@ async function bumpDraft(
       ),
     )
     .returning();
-  if (!updated)
-    throw new MrrError("Cette version a été modifiée entre-temps : rechargez la page.", "CONFLICT");
+  if (!updated) throw fail(lang, "conflictVersion", {}, "CONFLICT");
   return updated.revision;
 }
 
@@ -639,7 +693,13 @@ async function copyToDraft(
   tx: Tx,
   source: VersionData,
   actor: string,
-  options: { label?: string | null; summary?: string; kind?: string } = {},
+  options: {
+    label?: string | null;
+    summary?: string;
+    kind?: string;
+    msg?: JournalMsg | null;
+    lang?: Lang;
+  } = {},
 ) {
   const number = await nextNumber(tx, source.version.mrrId);
   const [created] = await tx
@@ -660,7 +720,7 @@ async function copyToDraft(
       updatedBy: actor,
     })
     .returning();
-  const ids = await insertContent(tx, created.id, versionToContent(source));
+  const ids = await insertContent(tx, created.id, versionToContent(source), options.lang);
   const lineMap = new Map(source.lines.map((line, index) => [line.id, ids.lines[index]]));
   const psMap = new Map(source.ps.map((row, index) => [row.id, ids.ps[index]]));
   await journal(tx, {
@@ -670,6 +730,11 @@ async function copyToDraft(
     actor,
     kind: options.kind ?? "version.draft",
     summary: options.summary ?? `Brouillon v${number} créé depuis la version v${source.version.number}`,
+    msg:
+      options.msg ??
+      (options.summary
+        ? null
+        : { code: "version.draft", params: { number: String(number), from: String(source.version.number) } }),
   });
   return { version: created, scenarioMap: ids.scenarios, lineMap, psMap };
 }
@@ -677,12 +742,13 @@ async function copyToDraft(
 /** « Nouvelle version à partir de vN » ou « Dupliquer » : nouveau brouillon vN+1 copié depuis une version. */
 export async function duplicateVersion(
   db: Db,
-  input: { versionId: string; actor: string; label?: string | null },
+  input: { versionId: string; actor: string; label?: string | null; lang?: Lang },
 ): Promise<{ versionId: string; number: number }> {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const source = await loadVersion(tx, input.versionId);
-    if (!source) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    const copy = await copyToDraft(tx, source, input.actor, { label: input.label });
+    if (!source) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    const copy = await copyToDraft(tx, source, input.actor, { label: input.label, lang });
     return { versionId: copy.version.id, number: copy.version.number };
   });
 }
@@ -690,12 +756,13 @@ export async function duplicateVersion(
 /** Libellé libre d'une version (brouillon ou validée ; ne change pas son contenu). */
 export async function renameVersion(
   db: Db,
-  input: { versionId: string; label: string | null; actor: string },
+  input: { versionId: string; label: string | null; actor: string; lang?: Lang },
 ) {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const [version] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
-    if (!version) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (version.status === "ARCHIVED") throw new MrrError("Version archivée : lecture seule.", "LOCKED");
+    if (!version) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (version.status === "ARCHIVED") throw fail(lang, "archivedReadOnly", {}, "LOCKED");
     const label = input.label?.trim() || null;
     await tx.update(mrrVersion).set({ label }).where(eq(mrrVersion.id, version.id));
     await journal(tx, {
@@ -708,6 +775,9 @@ export async function renameVersion(
         ? `Version v${version.number} renommée « ${label} »`
         : `Libellé de v${version.number} retiré`,
       detail: { before: version.label, after: label },
+      msg: label
+        ? { code: "version.rename", params: { number: String(version.number), label } }
+        : { code: "version.unlabel", params: { number: String(version.number) } },
     });
   });
 }
@@ -756,15 +826,15 @@ export type PatchResult = {
   ids: Record<string, string>;
 };
 
-function assertAmount(value: string, label: string, allowNegative = false) {
+function assertAmount(value: string, label: string, allowNegative = false, lang?: Lang) {
   let amount: InstanceType<typeof D>;
   try {
     amount = new D(value);
   } catch {
-    throw new MrrError(`${label} : montant illisible.`);
+    throw fail(lang, "amountUnreadable", { label });
   }
-  if (!amount.isFinite()) throw new MrrError(`${label} : montant illisible.`);
-  if (!allowNegative && amount.lt(0)) throw new MrrError(`${label} : le MRR doit être positif ou nul.`);
+  if (!amount.isFinite()) throw fail(lang, "amountUnreadable", { label });
+  if (!allowNegative && amount.lt(0)) throw fail(lang, "amountNegative", { label });
   return amount;
 }
 
@@ -780,20 +850,17 @@ export async function applyPatch(
     summary: string;
     /** Métadonnées structurées (mouvement, identité, avant / après) pour l'historique. */
     meta?: unknown;
+    /** Message structuré du journal (`journal.<code>`), en plus du résumé français. */
+    msg?: JournalMsg | null;
+    lang?: Lang;
   },
 ): Promise<PatchResult> {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const source = await loadVersion(tx, input.versionId);
-    if (!source) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (source.version.status === "ARCHIVED") {
-      throw new MrrError("Version archivée : lecture seule.", "LOCKED");
-    }
-    if (source.version.revision !== input.revision) {
-      throw new MrrError(
-        "Cette version a été modifiée entre-temps (autre onglet ou autre utilisateur) : rechargez la page.",
-        "CONFLICT",
-      );
-    }
+    if (!source) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (source.version.status === "ARCHIVED") throw fail(lang, "archivedReadOnly", {}, "LOCKED");
+    if (source.version.revision !== input.revision) throw fail(lang, "conflictVersionTab", {}, "CONFLICT");
     let patch = input.patch;
     let versionId = source.version.id;
     let versionNumber = source.version.number;
@@ -802,7 +869,7 @@ export async function applyPatch(
     let data = source;
     const ids: Record<string, string> = {};
     if (source.version.status === "VALIDATED") {
-      const copy = await copyToDraft(tx, source, input.actor);
+      const copy = await copyToDraft(tx, source, input.actor, { lang });
       patch = remapPatch(patch, copy);
       versionId = copy.version.id;
       versionNumber = copy.version.number;
@@ -825,9 +892,9 @@ export async function applyPatch(
     // Scénarios
     for (const scenario of patch.scenarios?.create ?? []) {
       const code = scenario.code.trim().toUpperCase();
-      if (!code || !scenario.label.trim()) throw new MrrError("Code et libellé du scénario obligatoires.");
+      if (!code || !scenario.label.trim()) throw fail(lang, "scenarioCodeLabelRequired");
       if (data.scenarios.some((s) => s.code.toUpperCase() === code)) {
-        throw new MrrError(`Le code de scénario ${code} existe déjà.`);
+        throw fail(lang, "scenarioCodeExists", { code });
       }
       const [row] = await tx
         .insert(mrrScenario)
@@ -837,17 +904,17 @@ export async function applyPatch(
       scenarioIds.add(row.id);
       if (scenario.copyFrom) {
         const from = data.scenarios.find((s) => s.id === scenario.copyFrom);
-        if (!from) throw new MrrError("Scénario source introuvable.");
+        if (!from) throw fail(lang, "scenarioSourceMissing");
         await insertLinesInto(tx, versionId, row.id, data, from.id);
       }
     }
     for (const scenario of patch.scenarios?.update ?? []) {
-      if (!scenarioIds.has(scenario.id)) throw new MrrError("Scénario introuvable.");
+      if (!scenarioIds.has(scenario.id)) throw fail(lang, "scenarioNotFound");
       const code = scenario.code?.trim().toUpperCase();
       if (code !== undefined) {
-        if (!code) throw new MrrError("Le code du scénario est obligatoire.");
+        if (!code) throw fail(lang, "scenarioCodeRequired");
         if (data.scenarios.some((s) => s.id !== scenario.id && s.code.toUpperCase() === code)) {
-          throw new MrrError(`Le code de scénario ${code} existe déjà.`);
+          throw fail(lang, "scenarioCodeExists", { code });
         }
       }
       await tx
@@ -859,8 +926,8 @@ export async function applyPatch(
         .where(and(eq(mrrScenario.id, scenario.id), eq(mrrScenario.versionId, versionId)));
     }
     for (const id of patch.scenarios?.delete ?? []) {
-      if (!scenarioIds.has(id)) throw new MrrError("Scénario introuvable.");
-      if (scenarioIds.size <= 1) throw new MrrError("Une version doit garder au moins un scénario.");
+      if (!scenarioIds.has(id)) throw fail(lang, "scenarioNotFound");
+      if (scenarioIds.size <= 1) throw fail(lang, "scenarioLast");
       await tx.delete(mrrScenario).where(and(eq(mrrScenario.id, id), eq(mrrScenario.versionId, versionId)));
       scenarioIds.delete(id);
     }
@@ -869,12 +936,11 @@ export async function applyPatch(
     // Lignes
     for (const line of patch.lines?.create ?? []) {
       const scenarioId = scenarioOf(line.scenarioId);
-      if (!scenarioId || !scenarioIds.has(scenarioId))
-        throw new MrrError("Scénario inconnu pour la nouvelle ligne.");
+      if (!scenarioId || !scenarioIds.has(scenarioId)) throw fail(lang, "scenarioUnknownNewLine");
       if (!line.client.trim() || !line.projectCode.trim() || !line.product.trim()) {
-        throw new MrrError("Client, projet (code) et produit sont obligatoires.");
+        throw fail(lang, "identityRequired");
       }
-      if (!isFrequency(line.frequency)) throw new MrrError("Périodicité inconnue.");
+      if (!isFrequency(line.frequency)) throw fail(lang, "unknownFrequency");
       const [row] = await tx
         .insert(mrrLine)
         .values({
@@ -886,7 +952,7 @@ export async function applyPatch(
           product: line.product.trim(),
           startDate: line.startDate || null,
           frequency: line.frequency,
-          vatPercent: vatString(line.vatPercent),
+          vatPercent: vatString(line.vatPercent, lang),
           origin: "manual",
           position: linePosition++,
         })
@@ -895,16 +961,16 @@ export async function applyPatch(
     }
     for (const update of patch.lines?.update ?? []) {
       const line = lineById.get(update.id);
-      if (!line) throw new MrrError("Ligne MRR introuvable.");
+      if (!line) throw fail(lang, "lineNotFound");
       const identityChanged = ["client", "projectCode", "product"].some(
         (field) =>
           update[field as "client"] !== undefined && update[field as "client"] !== line[field as "client"],
       );
       if (identityChanged && Object.keys(line.values).some((month) => isActualMonth(month, closing))) {
-        throw new MrrError("Ligne avec des mois réels : son identité ne peut pas changer.", "LOCKED");
+        throw fail(lang, "lineIdentityLocked", {}, "LOCKED");
       }
       if (update.frequency !== undefined && !isFrequency(update.frequency)) {
-        throw new MrrError("Périodicité inconnue.");
+        throw fail(lang, "unknownFrequency");
       }
       await tx
         .update(mrrLine)
@@ -915,15 +981,15 @@ export async function applyPatch(
           ...(update.projectName !== undefined ? { projectName: update.projectName?.trim() || null } : {}),
           ...(update.startDate !== undefined ? { startDate: update.startDate || null } : {}),
           ...(update.frequency !== undefined ? { frequency: update.frequency } : {}),
-          ...(update.vatPercent !== undefined ? { vatPercent: vatString(update.vatPercent) } : {}),
+          ...(update.vatPercent !== undefined ? { vatPercent: vatString(update.vatPercent, lang) } : {}),
         })
         .where(and(eq(mrrLine.id, update.id), eq(mrrLine.versionId, versionId)));
     }
     for (const id of patch.lines?.delete ?? []) {
       const line = lineById.get(id);
-      if (!line) throw new MrrError("Ligne MRR introuvable.");
+      if (!line) throw fail(lang, "lineNotFound");
       if (Object.keys(line.values).some((month) => isActualMonth(month, closing))) {
-        throw new MrrError("Ligne avec des mois réels : elle ne peut pas être supprimée.", "LOCKED");
+        throw fail(lang, "lineDeleteLocked", {}, "LOCKED");
       }
       await tx.delete(mrrLine).where(and(eq(mrrLine.id, id), eq(mrrLine.versionId, versionId)));
     }
@@ -932,15 +998,15 @@ export async function applyPatch(
     for (const value of patch.values ?? []) {
       const lineId = isTempId(value.lineId) ? ids[value.lineId] : value.lineId;
       if (!lineId || (!lineById.has(lineId) && !Object.values(ids).includes(lineId))) {
-        throw new MrrError("Ligne MRR introuvable pour une valeur.");
+        throw fail(lang, "lineNotFoundForValue");
       }
       if (!/^\d{4}-\d{2}$/.test(value.month) || value.month < horizon.start || value.month > horizon.end) {
-        throw new MrrError(`Mois hors horizon : ${value.month}.`);
+        throw fail(lang, "monthOutOfHorizon", { month: value.month });
       }
       if (isActualMonth(value.month, closing)) {
-        throw new MrrError(`Le mois ${value.month} est réel (≤ clôture) : il est verrouillé.`, "LOCKED");
+        throw fail(lang, "monthActualLocked", { month: value.month }, "LOCKED");
       }
-      const amount = assertAmount(value.amount, `MRR ${value.month}`);
+      const amount = assertAmount(value.amount, `MRR ${value.month}`, false, lang);
       before.push({ lineId, month: value.month, amount: lineById.get(lineId)?.values[value.month] ?? "0" });
       await tx.delete(mrrValue).where(and(eq(mrrValue.lineId, lineId), eq(mrrValue.month, value.month)));
       if (!amount.eq(0)) {
@@ -953,22 +1019,18 @@ export async function applyPatch(
     // Professional Services
     const checkPsMonth = (month: string) => {
       if (!/^\d{4}-\d{2}$/.test(month) || month < horizon.start || month > horizon.end) {
-        throw new MrrError(`Mois PS hors horizon : ${month}.`);
+        throw fail(lang, "psMonthOutOfHorizon", { month });
       }
       if (isActualMonth(month, closing)) {
-        throw new MrrError(
-          `Le mois ${month} est réel (≤ clôture) : les PS facturés sont verrouillés.`,
-          "LOCKED",
-        );
+        throw fail(lang, "psMonthActualLocked", { month }, "LOCKED");
       }
     };
     for (const row of patch.ps?.create ?? []) {
       const scenarioId = scenarioOf(row.scenarioId);
-      if (!scenarioId || !scenarioIds.has(scenarioId))
-        throw new MrrError("Scénario inconnu pour la ligne PS.");
-      if (!row.client.trim()) throw new MrrError("Client PS obligatoire.");
+      if (!scenarioId || !scenarioIds.has(scenarioId)) throw fail(lang, "psUnknownScenario");
+      if (!row.client.trim()) throw fail(lang, "psClientRequired");
       checkPsMonth(row.month);
-      const amount = assertAmount(row.amount, "Montant PS", true);
+      const amount = assertAmount(row.amount, mrrT(lang ?? "fr")("repo.err.psAmountLabel"), true, lang);
       const [created] = await tx
         .insert(mrrPsRow)
         .values({
@@ -980,7 +1042,7 @@ export async function applyPatch(
           product: row.product?.trim() || null,
           month: row.month,
           amount: amount.toFixed(2),
-          vatPercent: vatString(row.vatPercent),
+          vatPercent: vatString(row.vatPercent, lang),
           source: "manual",
         })
         .returning({ id: mrrPsRow.id });
@@ -988,7 +1050,7 @@ export async function applyPatch(
     }
     for (const update of patch.ps?.update ?? []) {
       const row = psById.get(update.id);
-      if (!row) throw new MrrError("Ligne PS introuvable.");
+      if (!row) throw fail(lang, "psNotFound");
       checkPsMonth(row.month);
       if (update.month !== undefined) checkPsMonth(update.month);
       await tx
@@ -1000,15 +1062,22 @@ export async function applyPatch(
           ...(update.projectName !== undefined ? { projectName: update.projectName?.trim() || null } : {}),
           ...(update.month !== undefined ? { month: update.month } : {}),
           ...(update.amount !== undefined
-            ? { amount: assertAmount(update.amount, "Montant PS", true).toFixed(2) }
+            ? {
+                amount: assertAmount(
+                  update.amount,
+                  mrrT(lang ?? "fr")("repo.err.psAmountLabel"),
+                  true,
+                  lang,
+                ).toFixed(2),
+              }
             : {}),
-          ...(update.vatPercent !== undefined ? { vatPercent: vatString(update.vatPercent) } : {}),
+          ...(update.vatPercent !== undefined ? { vatPercent: vatString(update.vatPercent, lang) } : {}),
         })
         .where(and(eq(mrrPsRow.id, update.id), eq(mrrPsRow.versionId, versionId)));
     }
     for (const id of patch.ps?.delete ?? []) {
       const row = psById.get(id);
-      if (!row) throw new MrrError("Ligne PS introuvable.");
+      if (!row) throw fail(lang, "psNotFound");
       checkPsMonth(row.month);
       await tx.delete(mrrPsRow).where(and(eq(mrrPsRow.id, id), eq(mrrPsRow.versionId, versionId)));
     }
@@ -1020,8 +1089,7 @@ export async function applyPatch(
         and(eq(mrrVersion.id, versionId), eq(mrrVersion.revision, revision), eq(mrrVersion.status, "DRAFT")),
       )
       .returning();
-    if (!updated)
-      throw new MrrError("Cette version a été modifiée entre-temps : rechargez la page.", "CONFLICT");
+    if (!updated) throw fail(lang, "conflictVersion", {}, "CONFLICT");
     await journal(tx, {
       mrrId: data.version.mrrId,
       versionId,
@@ -1030,6 +1098,7 @@ export async function applyPatch(
       kind: input.kind,
       summary: input.summary,
       detail: { patch: input.patch, before, meta: input.meta ?? null },
+      msg: input.msg,
     });
     return { versionId, versionNumber, revision: updated.revision, forked, ids };
   });
@@ -1088,21 +1157,21 @@ async function insertLinesInto(
 /** Valide (fige) un brouillon après contrôle bloquant. */
 export async function validateVersion(
   db: Db,
-  input: { versionId: string; revision: number; actor: string; note?: string | null },
+  input: { versionId: string; revision: number; actor: string; note?: string | null; lang?: Lang },
 ): Promise<VersionMeta> {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const data = await loadVersion(tx, input.versionId);
-    if (!data) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (data.version.status !== "DRAFT") throw new MrrError("Seul un brouillon peut être validé.", "LOCKED");
-    if (data.version.revision !== input.revision) {
-      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
-    }
-    if (data.lines.length === 0 && data.ps.length === 0)
-      throw new MrrError("Le MRR ne contient aucune ligne.");
-    const report = checkVersion(data);
+    if (!data) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (data.version.status !== "DRAFT") throw fail(lang, "onlyDraftValidate", {}, "LOCKED");
+    if (data.version.revision !== input.revision) throw fail(lang, "conflictDraft", {}, "CONFLICT");
+    if (data.lines.length === 0 && data.ps.length === 0) throw fail(lang, "emptyMrr");
+    const report = checkVersion(data, lang);
     if (!report.valid) {
-      throw new MrrError(
-        `Validation impossible : ${report.blocking.map((c) => `${c.label} (${c.count})`).join(", ")}.`,
+      throw fail(
+        lang,
+        "validationBlocked",
+        { controls: report.blocking.map((c) => `${c.label} (${c.count})`).join(", ") },
         "VALIDATION",
         report.blocking,
       );
@@ -1120,15 +1189,18 @@ export async function validateVersion(
       })
       .where(and(eq(mrrVersion.id, input.versionId), eq(mrrVersion.revision, input.revision)))
       .returning();
-    if (!updated)
-      throw new MrrError("Le brouillon a été modifié entre-temps : rechargez la page.", "CONFLICT");
+    if (!updated) throw fail(lang, "conflictDraft", {}, "CONFLICT");
+    const validateNote = input.note?.trim();
     await journal(tx, {
       mrrId: data.version.mrrId,
       versionId: updated.id,
       versionNumber: updated.number,
       actor: input.actor,
       kind: "version.validate",
-      summary: `Version v${updated.number} validée${input.note?.trim() ? ` — ${input.note.trim()}` : ""}`,
+      summary: `Version v${updated.number} validée${validateNote ? ` — ${validateNote}` : ""}`,
+      msg: validateNote
+        ? { code: "version.validateNote", params: { number: String(updated.number), note: validateNote } }
+        : { code: "version.validate", params: { number: String(updated.number) } },
     });
     await tx.insert(auditLog).values({
       actor: input.actor,
@@ -1143,11 +1215,12 @@ export async function validateVersion(
 }
 
 /** Supprime un brouillon (le MRR disparaît s'il n'a plus de version). */
-export async function discardDraft(db: Db, input: { versionId: string; actor: string }) {
+export async function discardDraft(db: Db, input: { versionId: string; actor: string; lang?: Lang }) {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const [version] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
-    if (!version) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (version.status !== "DRAFT") throw new MrrError("Seul un brouillon peut être supprimé.", "LOCKED");
+    if (!version) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (version.status !== "DRAFT") throw fail(lang, "onlyDraftDelete", {}, "LOCKED");
     await tx.delete(mrrVersion).where(eq(mrrVersion.id, version.id));
     const [{ count }] = await tx
       .select({ count: sql<number>`count(*)::int` })
@@ -1163,6 +1236,7 @@ export async function discardDraft(db: Db, input: { versionId: string; actor: st
         actor: input.actor,
         kind: "version.discard",
         summary: `Brouillon v${version.number} supprimé`,
+        msg: { code: "version.discard", params: { number: String(version.number) } },
       });
     }
     await tx.insert(auditLog).values({
@@ -1178,11 +1252,12 @@ export async function discardDraft(db: Db, input: { versionId: string; actor: st
 }
 
 /** Retire une version validée des listes (elle reste consultable). */
-export async function archiveVersion(db: Db, input: { versionId: string; actor: string }) {
+export async function archiveVersion(db: Db, input: { versionId: string; actor: string; lang?: Lang }) {
+  const lang = input.lang;
   return db.transaction(async (tx) => {
     const [version] = await tx.select().from(mrrVersion).where(eq(mrrVersion.id, input.versionId));
-    if (!version) throw new MrrError("Version introuvable.", "NOT_FOUND");
-    if (version.status !== "VALIDATED") throw new MrrError("Seule une version validée peut être archivée.");
+    if (!version) throw fail(lang, "notFound", {}, "NOT_FOUND");
+    if (version.status !== "VALIDATED") throw fail(lang, "onlyValidatedArchive");
     await tx
       .update(mrrVersion)
       .set({
@@ -1199,6 +1274,7 @@ export async function archiveVersion(db: Db, input: { versionId: string; actor: 
       actor: input.actor,
       kind: "version.archive",
       summary: `Version v${version.number} archivée`,
+      msg: { code: "version.archive", params: { number: String(version.number) } },
     });
   });
 }

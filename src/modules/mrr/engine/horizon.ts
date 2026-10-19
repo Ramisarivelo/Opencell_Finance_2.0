@@ -1,5 +1,6 @@
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
+import { type Lang, mrrT } from "../i18n";
 import { defaultHorizon } from "./actuals";
 import type { Horizon, MrrContent } from "./model";
 
@@ -58,14 +59,24 @@ export type HorizonExtension = {
 };
 
 /** Prolonge l'horizon jusqu'à décembre de `targetYear` en reportant le MRR du dernier mois sur chaque ligne. */
-export function extendHorizonWithCarryOver(content: MrrContent, targetYear: number): HorizonExtension {
+export function extendHorizonWithCarryOver(
+  content: MrrContent,
+  targetYear: number,
+  lang: Lang = "fr",
+): HorizonExtension {
+  const t = mrrT(lang);
   const { horizon } = content;
   if (!Number.isInteger(targetYear) || targetYear <= yearOf(horizon.end)) {
-    throw new HorizonError(`L'année ${targetYear} est déjà couverte par l'horizon (${horizon.end}).`);
+    throw new HorizonError(
+      t("engine.horizon.alreadyCovered", { year: String(targetYear), end: horizon.end }),
+    );
   }
   if (targetYear > yearOf(horizon.start) + MAX_HORIZON_SPAN_YEARS) {
     throw new HorizonError(
-      `L'horizon ne peut pas dépasser ${MAX_HORIZON_SPAN_YEARS} ans (jusqu'en ${yearOf(horizon.start) + MAX_HORIZON_SPAN_YEARS}).`,
+      t("engine.horizon.tooLong", {
+        max: MAX_HORIZON_SPAN_YEARS,
+        limit: String(yearOf(horizon.start) + MAX_HORIZON_SPAN_YEARS),
+      }),
     );
   }
   const newEnd = `${targetYear}-12`;
@@ -95,7 +106,12 @@ export type LastYearRemoval =
   | { ok: false; reason: string };
 
 /** La dernière année de l'horizon est-elle retirable (intacte, hors horizon par défaut) ? */
-export function planLastYearRemoval(content: MrrContent, closingMonth: IsoMonth): LastYearRemoval {
+export function planLastYearRemoval(
+  content: MrrContent,
+  closingMonth: IsoMonth,
+  lang: Lang = "fr",
+): LastYearRemoval {
+  const t = mrrT(lang);
   const { horizon } = content;
   const year = yearOf(horizon.end);
   const newEnd = `${year - 1}-12`;
@@ -103,7 +119,7 @@ export function planLastYearRemoval(content: MrrContent, closingMonth: IsoMonth)
   if (newEnd < floor || newEnd <= horizon.start) {
     return {
       ok: false,
-      reason: `${year} fait partie de l'horizon de base de cette version (au moins un exercice après la clôture) : elle ne peut pas être retirée.`,
+      reason: t("engine.horizon.baseYear", { year: String(year) }),
     };
   }
   const removedMonths = monthRange(`${year}-01`, horizon.end).filter((m) => m >= horizon.start);
@@ -121,22 +137,31 @@ export function planLastYearRemoval(content: MrrContent, closingMonth: IsoMonth)
     const sample = [...edited].slice(0, 3).join(" ; ");
     return {
       ok: false,
-      reason: `L'année ${year} a été modifiée (${edited.size} ligne${edited.size > 1 ? "s" : ""} différente${edited.size > 1 ? "s" : ""} du report de décembre ${year - 1}, par exemple : ${sample}). Rétablissez le report ou conservez l'année.`,
+      reason: t("engine.horizon.edited", {
+        year: String(year),
+        previousYear: String(year - 1),
+        count: edited.size,
+        sample,
+      }),
     };
   }
   const psCount = content.ps.filter((row) => row.month.startsWith(`${year}-`)).length;
   if (psCount > 0) {
     return {
       ok: false,
-      reason: `L'année ${year} contient ${psCount} prestation${psCount > 1 ? "s" : ""} Professional Services : supprimez-les avant de retirer l'année.`,
+      reason: t("engine.horizon.hasPs", { year: String(year), count: psCount }),
     };
   }
   return { ok: true, year, newEnd, removedMonths };
 }
 
 /** Retire la dernière année (intacte) de l'horizon ; lève `HorizonError` avec l'explication sinon. */
-export function removeLastYear(content: MrrContent, closingMonth: IsoMonth): HorizonExtension["content"] {
-  const plan = planLastYearRemoval(content, closingMonth);
+export function removeLastYear(
+  content: MrrContent,
+  closingMonth: IsoMonth,
+  lang: Lang = "fr",
+): HorizonExtension["content"] {
+  const plan = planLastYearRemoval(content, closingMonth, lang);
   if (!plan.ok) throw new HorizonError(plan.reason);
   const removed = new Set(plan.removedMonths);
   return {

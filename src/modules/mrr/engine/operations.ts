@@ -1,5 +1,6 @@
 import type { IsoMonth } from "@/lib/core/dates";
 import { type Dec, ZERO } from "@/lib/core/money";
+import { type Lang, mrrT } from "../i18n";
 import {
   type CalculatedRow,
   calculateMrr,
@@ -80,18 +81,23 @@ export type MovementSimulation = {
   notes: string[];
 };
 
-function checkedCalculation(rows: NormalizedRow[], convention: OpeningConvention): CalculatedRow[] {
+function checkedCalculation(
+  rows: NormalizedRow[],
+  convention: OpeningConvention,
+  lang: Lang,
+): CalculatedRow[] {
+  const t = mrrT(lang);
   if (rows.some((row) => row.openingMrr?.lt(0))) {
-    throw new MovementOperationError("Une ouverture MRR négative doit être corrigée.");
+    throw new MovementOperationError(t("engine.op.negativeOpening"));
   }
   const result = calculateMrr(
     rows.map((row) => ({ ...row })),
-    { openingConvention: convention },
+    { openingConvention: convention, lang },
   );
   const blocking = result.issues.filter((issue) => issue.blocking);
   if (blocking.length) {
     throw new MovementOperationError(
-      `Données MRR invalides : ${blocking.map((issue) => issue.message).join("; ")}`,
+      t("engine.op.invalidData", { issues: blocking.map((issue) => issue.message).join("; ") }),
     );
   }
   return result.rows;
@@ -134,28 +140,32 @@ function frMonthNumeric(month: IsoMonth): string {
 export function simulateMovement(
   values: Iterable<MrrInputRow>,
   operation: MovementOperation,
-  { openingConvention = "new_contract" }: { openingConvention?: OpeningConvention } = {},
+  {
+    openingConvention = "new_contract",
+    lang = "fr",
+  }: { openingConvention?: OpeningConvention; lang?: Lang } = {},
 ): MovementSimulation {
+  const t = mrrT(lang);
   let rows: NormalizedRow[];
   let start: IsoMonth;
   let amount: Dec | null;
   try {
-    rows = [...values].map(normalizeRow);
-    start = normalizePeriod(operation.period);
-    amount = parseAmount(operation.amount);
+    rows = [...values].map((row) => normalizeRow(row, lang));
+    start = normalizePeriod(operation.period, lang);
+    amount = parseAmount(operation.amount, { lang });
   } catch (error) {
     throw new MovementOperationError((error as Error).message);
   }
   // « cancel » est le code historique ; « delete » reprend le libellé « Supprimer ».
   const action = operation.action === "delete" ? "cancel" : operation.action;
   if (action !== "add" && action !== "modify" && action !== "cancel") {
-    throw new MovementOperationError("Action attendue : add, modify ou delete.");
+    throw new MovementOperationError(t("engine.op.actionExpected"));
   }
   if (!["month", "period", "future"].includes(operation.scope)) {
-    throw new MovementOperationError("Portée attendue : month, period ou future.");
+    throw new MovementOperationError(t("engine.op.scopeExpected"));
   }
   if (!(MOVEMENT_TYPES as readonly string[]).includes(operation.movement)) {
-    throw new MovementOperationError("Mouvement attendu : New, Upsell, Downsell ou Churn.");
+    throw new MovementOperationError(t("engine.op.movementExpected"));
   }
   const movement = operation.movement as MovementType;
   if (
@@ -163,31 +173,29 @@ export function simulateMovement(
     operation.frequency !== null &&
     !(FREQUENCIES as readonly string[]).includes(operation.frequency)
   ) {
-    throw new MovementOperationError("Fréquence inconnue.");
+    throw new MovementOperationError(t("engine.op.unknownFrequency"));
   }
   const hasEnd = operation.endPeriod !== undefined && operation.endPeriod !== null;
   if (operation.scope !== "period" && hasEnd) {
-    throw new MovementOperationError("Une date de fin ne s'applique qu'à la portée period.");
+    throw new MovementOperationError(t("engine.op.endOnlyPeriod"));
   }
   const identity = [operation.scenario, operation.client, operation.projectCode, operation.product].map((v) =>
     String(v ?? "").trim(),
   );
   const key = operation.seriesId ?? JSON.stringify(identity);
-  const before = checkedCalculation(rows, openingConvention);
+  const before = checkedCalculation(rows, openingConvention, lang);
   const series = rows
     .filter((row) => seriesKeyOf(row) === key)
     .sort((a, b) => (a.period < b.period ? -1 : 1));
   const periods = new Set(series.map((row) => row.period));
   if (series.length === 0 || !periods.has(start)) {
-    throw new MovementOperationError(
-      "Série ou mois d'effet absent ; aucune ligne n'est créée implicitement.",
-    );
+    throw new MovementOperationError(t("engine.op.seriesMissingNoCreate"));
   }
   let end: IsoMonth;
   try {
     end =
       operation.scope === "period"
-        ? normalizePeriod(operation.endPeriod)
+        ? normalizePeriod(operation.endPeriod, lang)
         : operation.scope === "month"
           ? start
           : series[series.length - 1].period;
@@ -195,31 +203,31 @@ export function simulateMovement(
     throw new MovementOperationError((error as Error).message);
   }
   if (end < start || !periods.has(end)) {
-    throw new MovementOperationError("Fin de portée invalide ou hors de l'horizon disponible.");
+    throw new MovementOperationError(t("engine.op.invalidScopeEnd"));
   }
   const current = before.find((row) => seriesKeyOf(row) === key && row.period === start);
-  if (!current) throw new MovementOperationError("Série ou mois d'effet absent.");
+  if (!current) throw new MovementOperationError(t("engine.op.seriesMissing"));
   const active = activeMovements(current);
   const oldAmount = current[MOVEMENT_FIELDS[movement]];
   if (action === "add" && active.length) {
-    throw new MovementOperationError("Un mouvement existe déjà à ce mois ; utilisez modify ou cancel.");
+    throw new MovementOperationError(t("engine.op.movementExists"));
   }
   if ((action === "modify" || action === "cancel") && oldAmount.eq(0)) {
-    throw new MovementOperationError("Le mouvement demandé n'existe pas au mois d'effet.");
+    throw new MovementOperationError(t("engine.op.movementNotFound"));
   }
   let desired: Dec;
   if (action === "cancel") {
     if (amount !== null && !amount.eq(0)) {
-      throw new MovementOperationError("Une annulation n'accepte pas de nouveau montant non nul.");
+      throw new MovementOperationError(t("engine.op.cancelNoAmount"));
     }
     desired = ZERO;
   } else {
     if (amount === null || amount.eq(0)) {
-      throw new MovementOperationError("Saisissez un montant non nul ; pour supprimer, utilisez delete.");
+      throw new MovementOperationError(t("engine.op.amountNonZero"));
     }
     const positive = movement === "New" || movement === "Upsell";
     if ((positive && amount.lt(0)) || (!positive && amount.gt(0))) {
-      throw new MovementOperationError("New/Upsell doivent être positifs, Downsell/Churn négatifs.");
+      throw new MovementOperationError(t("engine.op.signs"));
     }
     desired = amount;
   }
@@ -233,24 +241,19 @@ export function simulateMovement(
     if (inSeries && row.period >= start && row.period <= end) {
       const value = (row.mrr ?? ZERO).plus(delta);
       if (value.lt(0)) {
-        throw new MovementOperationError(
-          `L'opération induit un MRR négatif en ${frMonthNumeric(row.period)}.`,
-        );
+        throw new MovementOperationError(t("engine.op.negativeMrr", { month: frMonthNumeric(row.period) }));
       }
       next = { ...next, mrr: value };
     }
     return next;
   });
-  const after = checkedCalculation(updated, openingConvention);
+  const after = checkedCalculation(updated, openingConvention, lang);
   const target = after.find((row) => seriesKeyOf(row) === key && row.period === start);
   const expectedOk =
     target !== undefined &&
     MOVEMENT_TYPES.every((type) => target[MOVEMENT_FIELDS[type]].eq(type === movement ? desired : ZERO));
   if (!expectedOk) {
-    throw new MovementOperationError(
-      "Type ou montant incompatible avec le MRR précédent : New exige zéro avant, " +
-        "Upsell/Downsell un MRR positif avant et après, Churn un arrêt complet à zéro.",
-    );
+    throw new MovementOperationError(t("engine.op.incompatible"));
   }
   const beforeByKey = new Map(before.map((row) => [rowKey(row), row]));
   const changes: MovementChange[] = after
@@ -268,10 +271,10 @@ export function simulateMovement(
     action !== "cancel" &&
     series.some((row) => row.frequency !== operation.frequency)
   ) {
-    notes.push("La fréquence est mise à jour sur toute la série ; le MRR reste mensuel, sans conversion.");
+    notes.push(t("engine.op.noteFrequency"));
   }
   if (changes.some((change) => change.period > end)) {
-    notes.push("Le mois suivant la portée comporte un mouvement compensatoire ; vérifiez l'aperçu.");
+    notes.push(t("engine.op.noteCompensating"));
   }
   for (const change of changes) {
     if (change.period > start) {
@@ -279,7 +282,11 @@ export function simulateMovement(
       const newTypes = activeMovements(change.after).sort();
       if (oldTypes.join() !== newTypes.join()) {
         notes.push(
-          `Classification recalculée en ${frMonthNumeric(change.period)} : ${oldTypes.join(", ") || "aucun"} → ${newTypes.join(", ") || "aucun"}.`,
+          t("engine.op.noteReclass", {
+            month: frMonthNumeric(change.period),
+            before: oldTypes.join(", ") || t("engine.op.none"),
+            after: newTypes.join(", ") || t("engine.op.none"),
+          }),
         );
       }
     }
@@ -319,42 +326,45 @@ export function shiftLevel(
     value,
     scope,
     endPeriod,
+    lang = "fr",
   }: {
     seriesId: string;
     period: IsoMonth;
     value: unknown;
     scope: MovementScope;
     endPeriod?: IsoMonth | null;
+    lang?: Lang;
   },
 ): { afterRows: NormalizedRow[]; delta: Dec } {
+  const t = mrrT(lang);
   let rows: NormalizedRow[];
   let target: Dec | null;
   try {
-    rows = [...values].map(normalizeRow);
-    target = parseAmount(value);
+    rows = [...values].map((row) => normalizeRow(row, lang));
+    target = parseAmount(value, { lang });
   } catch (error) {
     throw new MovementOperationError((error as Error).message);
   }
-  if (target === null) throw new MovementOperationError("Saisissez un montant (0 pour arrêter la ligne).");
-  if (target.lt(0)) throw new MovementOperationError("Le MRR doit être positif ou nul.");
+  if (target === null) throw new MovementOperationError(t("engine.op.enterAmount"));
+  if (target.lt(0)) throw new MovementOperationError(t("engine.calc.negativeMrr"));
   const series = rows
     .filter((row) => seriesKeyOf(row) === seriesId)
     .sort((a, b) => (a.period < b.period ? -1 : 1));
   const current = series.find((row) => row.period === period);
-  if (!current) throw new MovementOperationError("Mois hors de l'horizon de la ligne.");
+  if (!current) throw new MovementOperationError(t("engine.op.monthOutOfHorizon"));
   const end =
     scope === "future"
       ? series[series.length - 1].period
       : scope === "month"
         ? period
         : (endPeriod ?? period);
-  if (end < period) throw new MovementOperationError("Fin de portée invalide.");
+  if (end < period) throw new MovementOperationError(t("engine.op.invalidScopeEndShort"));
   const delta = target.minus(current.mrr ?? ZERO);
   const afterRows = rows.map((row) => {
     if (seriesKeyOf(row) !== seriesId || row.period < period || row.period > end) return row;
     const next = (row.mrr ?? ZERO).plus(delta);
     if (next.lt(0)) {
-      throw new MovementOperationError(`L'opération induit un MRR négatif en ${frMonthNumeric(row.period)}.`);
+      throw new MovementOperationError(t("engine.op.negativeMrr", { month: frMonthNumeric(row.period) }));
     }
     return { ...row, mrr: next };
   });

@@ -10,12 +10,13 @@ import { requireUser } from "@/lib/server/session";
 import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
-import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
+import { type EditMeta, type EditRequest, editSummary, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
 import { MOVEMENT_TYPES, type MovementType } from "../engine/schema";
 import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
+import { currentLang } from "./lang";
 import {
   applyPatch,
   archiveVersion,
@@ -346,17 +347,20 @@ export async function editMrr(
     throw new Error("Cette version est figée : créez d'abord une nouvelle version à partir d'elle.");
   const parsedRequest = editSchema.parse(request);
   const lines = data.lines.filter((l) => l.scenarioId === scenarioId);
+  const lang = await currentLang();
   const plan = planEdit(
-    { scenarioId, lines, horizon: data.horizon, closingMonth: data.closingMonth },
+    { scenarioId, lines, horizon: data.horizon, closingMonth: data.closingMonth, lang },
     parsedRequest,
   );
+  // Le journal garde un résumé français stable ; l'historique le rend dans la langue de chaque lecteur
+  // à partir des métadonnées (`editSummary`).
   const result = await applyPatch(db, {
     versionId,
     revision,
     patch: plan.patch,
     actor: user.email,
     kind: "mrr.edit",
-    summary: plan.summary,
+    summary: editSummary(plan.meta, "fr"),
     meta: { ...plan.meta, scenarioCode: scenario.code },
   });
   const undo = inversePatch(lines, plan.patch, result.ids);
@@ -383,8 +387,11 @@ const metaSchema = z.object({
   toMonth: month.optional(),
   type: z.enum(MOVEMENT_TYPES).optional(),
   toType: z.enum(MOVEMENT_TYPES).optional(),
+  scope: z.enum(["future", "month", "period"]).optional(),
+  endMonth: month.nullable().optional(),
   before: z.string().nullable().optional(),
   after: z.string().nullable().optional(),
+  undoOf: z.enum(["movement", "level", "attributes", "delete-line"]).optional(),
 });
 
 export async function undoMrrEdit(
@@ -399,20 +406,27 @@ export async function undoMrrEdit(
   z.number().int().positive().parse(revision);
   const parsed = patchSchema.parse(patch) as MrrPatch;
   const db = await getDb();
+  // L'annulation apparaît dans l'historique du mouvement : avant / après inversés, nature d'origine conservée.
+  const undoMeta = originalMeta
+    ? (() => {
+        const m = metaSchema.parse(originalMeta);
+        return {
+          ...m,
+          kind: "undo" as const,
+          undoOf: m.kind === "undo" ? m.undoOf : m.kind,
+          before: m.after ?? null,
+          after: m.before ?? null,
+        };
+      })()
+    : null;
   const result = await applyPatch(db, {
     versionId,
     revision,
     patch: parsed,
     actor: user.email,
     kind: "mrr.undo",
-    summary: `Annulation — ${summary}`,
-    // L'annulation apparaît dans l'historique du mouvement : avant / après inversés.
-    meta: originalMeta
-      ? (() => {
-          const m = metaSchema.parse(originalMeta);
-          return { ...m, kind: "undo" as const, before: m.after ?? null, after: m.before ?? null };
-        })()
-      : null,
+    summary: undoMeta ? editSummary(undoMeta, "fr") : `Annulation — ${summary}`,
+    meta: undoMeta,
   });
   return mrrState(result.versionId);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Archive, Copy, FilePlus2, GitBranchPlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import {
   AlertDialog,
@@ -31,10 +32,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { frDate, frMonth } from "@/lib/core/format";
-import { VERSION_STATUS_LABELS, type VersionStatus } from "../engine/model";
+import type { VersionStatus } from "../engine/model";
 import type { VersionListItem } from "../server/repository";
-import { eur } from "./format";
+import { useMrrFormat } from "./format";
 
 const STATUS_VARIANT: Record<VersionStatus, "warning" | "success" | "secondary"> = {
   DRAFT: "warning",
@@ -42,13 +42,7 @@ const STATUS_VARIANT: Record<VersionStatus, "warning" | "success" | "secondary">
   ARCHIVED: "secondary",
 };
 
-const ORIGIN_LABELS: Record<string, string> = {
-  empty: "Vide",
-  fact_revenue: "Fact_Revenue",
-  import: "Classeur importé",
-  copy: "Copie",
-  roll_forward: "Report",
-};
+const ORIGINS = ["empty", "fact_revenue", "import", "copy", "roll_forward"];
 
 type Pending = { kind: "delete" | "archive" | "rename"; version: VersionListItem } | null;
 
@@ -78,6 +72,8 @@ export function VersionsView({
   onDelete: (version: VersionListItem) => Promise<boolean>;
   onCreate: () => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, eur } = useMrrFormat();
   const [pending, setPending] = useState<Pending>(null);
   const [label, setLabel] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -88,13 +84,10 @@ export function VersionsView({
     return (
       <div className="glass flex flex-col items-center gap-3 p-12 text-center">
         <FilePlus2 className="size-8 text-brand-text" aria-hidden strokeWidth={1.6} />
-        <h2 className="font-heading text-lg font-semibold text-ink">Votre premier MRR</h2>
-        <p className="max-w-md text-sm text-muted-foreground">
-          Partez d'un MRR vide, des factures Fact_Revenue ou d'un classeur Excel au format de la Base de
-          facturation. Vous pourrez ensuite créer autant de versions que nécessaire.
-        </p>
+        <h2 className="font-heading text-lg font-semibold text-ink">{t("versions.emptyTitle")}</h2>
+        <p className="max-w-md text-sm text-muted-foreground">{t("versions.emptyText")}</p>
         <Button variant="outline" onClick={onCreate}>
-          Choisir un point de départ
+          {t("versions.emptyAction")}
         </Button>
       </div>
     );
@@ -106,12 +99,9 @@ export function VersionsView({
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="versions-title" className="font-heading text-base font-semibold text-ink">
-            Versions du MRR
+            {t("versions.title")}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Un brouillon se modifie librement ; une version validée est figée (on la fait évoluer en créant la
-            version suivante).
-          </p>
+          <p className="text-xs text-muted-foreground">{t("versions.hint")}</p>
         </div>
         {archivedCount > 0 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -121,7 +111,7 @@ export function VersionsView({
               checked={showArchived}
               onChange={(e) => setShowArchived(e.target.checked)}
             />
-            Afficher les archivées ({archivedCount})
+            {t("versions.showArchived", { count: archivedCount })}
           </label>
         )}
       </div>
@@ -129,15 +119,15 @@ export function VersionsView({
         <Table className="min-w-[860px]">
           <TableHeader>
             <TableRow>
-              <TableHead>Version</TableHead>
-              <TableHead>Statut</TableHead>
-              <TableHead className="text-right">MRR à la clôture</TableHead>
-              <TableHead className="text-right">MRR fin d'exercice</TableHead>
-              <TableHead>Contenu</TableHead>
-              <TableHead>Auteur</TableHead>
-              <TableHead>Modifiée</TableHead>
+              <TableHead>{t("versions.columns.version")}</TableHead>
+              <TableHead>{t("versions.columns.status")}</TableHead>
+              <TableHead className="text-right">{t("versions.columns.closingMrr")}</TableHead>
+              <TableHead className="text-right">{t("versions.columns.yearEndMrr")}</TableHead>
+              <TableHead>{t("versions.columns.content")}</TableHead>
+              <TableHead>{t("versions.columns.author")}</TableHead>
+              <TableHead>{t("versions.columns.modified")}</TableHead>
               <TableHead className="w-10">
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t("versions.columns.actions")}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -149,7 +139,7 @@ export function VersionsView({
                     colSpan={8}
                     className="py-1.5 text-xs font-semibold tracking-wide text-ink-2 uppercase"
                   >
-                    Clôture {frMonth(month, true)}
+                    {t("shared.closingMonth", { month: f.month(month, true) })}
                   </TableCell>
                 </TableRow>
                 {visible
@@ -169,29 +159,28 @@ export function VersionsView({
                             {v.label && <span className="truncate text-sm text-ink-2">« {v.label} »</span>}
                           </span>
                           <span className="block text-xs text-muted-foreground">
-                            {ORIGIN_LABELS[v.origin] ?? v.origin}
-                            {v.parentVersionId ? " · copie d'une version" : ""}
+                            {ORIGINS.includes(v.origin) ? t(`versions.origins.${v.origin}`) : v.origin}
+                            {v.parentVersionId ? ` · ${t("versions.copyOfVersion")}` : ""}
                           </span>
                         </button>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={STATUS_VARIANT[v.status]}>{VERSION_STATUS_LABELS[v.status]}</Badge>
+                        <Badge variant={STATUS_VARIANT[v.status]}>{t(`shared.status.${v.status}`)}</Badge>
                       </TableCell>
                       <TableCell className="figure text-right">{eur(v.closingMrr)}</TableCell>
                       <TableCell className="text-right">
                         <span className="figure">{eur(v.yearEndMrr)}</span>
                         <span className="block text-[11px] text-muted-foreground">
-                          {frMonth(v.yearEndMonth)}
+                          {f.month(v.yearEndMonth)}
                         </span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {v.scenarioCount} scénario{v.scenarioCount > 1 ? "s" : ""} · {v.lineCount} ligne
-                        {v.lineCount > 1 ? "s" : ""}
+                        {t("versions.content", { scenarios: v.scenarioCount, lines: v.lineCount })}
                       </TableCell>
                       <TableCell className="max-w-40 truncate text-xs text-ink-2" title={v.updatedBy}>
                         {v.updatedBy}
                       </TableCell>
-                      <TableCell className="text-xs text-ink-2">{frDate(v.updatedAt.slice(0, 10))}</TableCell>
+                      <TableCell className="text-xs text-ink-2">{f.date(v.updatedAt.slice(0, 10))}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger
@@ -199,19 +188,21 @@ export function VersionsView({
                               <Button
                                 variant="ghost"
                                 size="icon-sm"
-                                aria-label={`Actions de la version v${v.number}`}
+                                aria-label={t("versions.actionsAria", { number: v.number })}
                               />
                             }
                           >
                             <MoreHorizontal aria-hidden />
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-64">
-                            <DropdownMenuItem onClick={() => onOpen(v.id)}>Ouvrir</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onOpen(v.id)}>
+                              {t("versions.menu.open")}
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onNewVersion(v)} disabled={busy}>
-                              <GitBranchPlus aria-hidden /> Nouvelle version à partir de v{v.number}
+                              <GitBranchPlus aria-hidden /> {t("shared.newVersionFrom", { number: v.number })}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => onDuplicate(v)} disabled={busy}>
-                              <Copy aria-hidden /> Dupliquer…
+                              <Copy aria-hidden /> {t("shared.duplicate")}
                             </DropdownMenuItem>
                             {v.status !== "ARCHIVED" && (
                               <DropdownMenuItem
@@ -220,13 +211,13 @@ export function VersionsView({
                                   setPending({ kind: "rename", version: v });
                                 }}
                               >
-                                <Pencil aria-hidden /> Renommer
+                                <Pencil aria-hidden /> {t("versions.menu.rename")}
                               </DropdownMenuItem>
                             )}
                             {v.status !== "ARCHIVED" && <DropdownMenuSeparator />}
                             {v.status === "VALIDATED" && (
                               <DropdownMenuItem onClick={() => setPending({ kind: "archive", version: v })}>
-                                <Archive aria-hidden /> Archiver
+                                <Archive aria-hidden /> {t("versions.menu.archive")}
                               </DropdownMenuItem>
                             )}
                             {v.status === "DRAFT" && (
@@ -234,7 +225,7 @@ export function VersionsView({
                                 className="text-destructive"
                                 onClick={() => setPending({ kind: "delete", version: v })}
                               >
-                                <Trash2 aria-hidden /> Supprimer le brouillon
+                                <Trash2 aria-hidden /> {t("shared.deleteDraft")}
                               </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -251,18 +242,20 @@ export function VersionsView({
       <Dialog open={pending?.kind === "rename"} onOpenChange={(open) => !open && setPending(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renommer la version v{pending?.version.number}</DialogTitle>
-            <DialogDescription>Un nom libre aide à distinguer les versions d'un même mois.</DialogDescription>
+            <DialogTitle>
+              {t("shared.renameVersionTitle", { number: pending?.version.number ?? 0 })}
+            </DialogTitle>
+            <DialogDescription>{t("shared.renameVersionHint")}</DialogDescription>
           </DialogHeader>
           <Input
             value={label}
             maxLength={120}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Hypothèses prudentes…"
+            placeholder={t("shared.renamePlaceholder")}
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>
-              Annuler
+              {t("shared.cancel")}
             </Button>
             <Button
               disabled={busy}
@@ -270,7 +263,7 @@ export function VersionsView({
                 if (pending && (await onRename(pending.version, label))) setPending(null);
               }}
             >
-              Enregistrer
+              {t("shared.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -284,17 +277,19 @@ export function VersionsView({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pending?.kind === "delete"
-                ? `Supprimer le brouillon v${pending.version.number} ?`
-                : `Archiver la version v${pending?.version.number} ?`}
+                ? t("shared.deleteDraftTitle", { number: pending.version.number })
+                : t("versions.archiveTitle", { number: pending?.version.number ?? 0 })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.kind === "delete"
-                ? `Le brouillon de la clôture ${pending ? frMonth(pending.version.closingMonth, true) : ""} sera supprimé avec ses modifications. Cette action est définitive ; le mois est de nouveau libre pour un nouveau MRR.`
-                : "La version validée est retirée des listes mais reste consultable (afficher les archivées). Elle n'est jamais supprimée."}
+                ? t("versions.deleteDraftText", {
+                    month: pending ? f.month(pending.version.closingMonth, true) : "",
+                  })
+                : t("versions.archiveText")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{t("shared.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className={
                 pending?.kind === "delete" ? "bg-destructive text-white hover:bg-destructive/90" : undefined
@@ -308,7 +303,7 @@ export function VersionsView({
                 if (ok) setPending(null);
               }}
             >
-              {pending?.kind === "delete" ? "Supprimer le brouillon" : "Archiver"}
+              {pending?.kind === "delete" ? t("shared.deleteDraft") : t("versions.menu.archive")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

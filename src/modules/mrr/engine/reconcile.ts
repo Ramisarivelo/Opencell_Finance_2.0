@@ -1,5 +1,6 @@
 import type { IsoMonth } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
+import { type Lang, mrrT } from "../i18n";
 import { codeKeyOf, type DaxClass } from "./codes";
 import type { MrrContent, MrrLine } from "./model";
 import { computeScenario } from "./scenario";
@@ -53,22 +54,10 @@ export type DifferenceCategory =
   | "label_mismatch"
   | "other";
 
-export const CATEGORY_LABELS: Record<DifferenceCategory, string> = {
-  creation_year:
-    "Année de création du code : la règle DAX classe New toute variation de l'année civile de première activation, le fichier la classe Upsell / Downsell / Churn",
-  reactivation: "Reprise après l'année de création : Reactivation selon la règle DAX, New dans le fichier",
-  new_product_on_active_code:
-    "Nouveau produit sur un code déjà actif : Upsell / Downsell du code selon la règle DAX (niveau code projet), New dans le fichier (niveau produit)",
-  product_stopped_on_active_code:
-    "Fin d'un produit sur un code qui reste actif : Downsell du code selon la règle DAX, Churn dans le fichier",
-  netting:
-    "Compensation entre produits d'un même code : la règle DAX ne retient que le net du code, le fichier compte des mouvements opposés séparément",
-  label_mismatch:
-    "Même montant net, mais rôle différent dans le classeur (hausse écrite en Downsell, baisse écrite en Upsell, arrêt complet écrit en Downsell) : la règle DAX classe selon le signe et le niveau du code",
-  netting_zero:
-    "Variations de produits qui se compensent exactement au niveau du code : aucun mouvement selon la règle DAX",
-  other: "Autre écart (à examiner)",
-};
+/** Libellé d'une catégorie d'écart (clé `engine.reconcile.category.<catégorie>`). */
+export function categoryLabel(category: DifferenceCategory, lang: Lang = "fr"): string {
+  return mrrT(lang)(`engine.reconcile.category.${category}`);
+}
 
 export type CodeDifference = {
   scenario: string;
@@ -90,9 +79,6 @@ export type ReconciliationReport = {
   comparedMonths: number;
   matchingMonths: number;
 };
-
-const NOTE =
-  "Les mouvements du module suivent la règle DAX du modèle Power BI (code projet × scénario) ; les blocs New / Upsell / Downsell / Churn du classeur ne servent qu'à ce rapprochement.";
 
 const CENT = new D("0.005");
 const near = (a: Dec, b: Dec) => a.minus(b).abs().lt(CENT);
@@ -125,7 +111,11 @@ const emptyCell = (): FileCell => ({
   Closing: ZERO,
 });
 
-export function reconcileMovements(content: MrrContent, blocks: FileBlockAmount[]): ReconciliationReport {
+export function reconcileMovements(
+  content: MrrContent,
+  blocks: FileBlockAmount[],
+  lang: Lang = "fr",
+): ReconciliationReport {
   const lines = toMrrLines(content);
   // Blocs du fichier par scénario × code × mois.
   const byCell = new Map<string, FileCell>();
@@ -140,7 +130,7 @@ export function reconcileMovements(content: MrrContent, blocks: FileBlockAmount[
     monthsInFile.add(`${block.scenarioKey}\u0001${block.month}`);
   }
   const report: ReconciliationReport = {
-    note: NOTE,
+    note: mrrT(lang)("engine.reconcile.note"),
     months: [],
     differences: [],
     differenceCount: 0,
@@ -263,7 +253,7 @@ export function reconcileMovements(content: MrrContent, blocks: FileBlockAmount[
   report.categories = [...categoryTotals.entries()]
     .map(([category, total]) => ({
       category,
-      label: CATEGORY_LABELS[category],
+      label: categoryLabel(category, lang),
       count: total.count,
       amount: fmt(total.amount),
     }))

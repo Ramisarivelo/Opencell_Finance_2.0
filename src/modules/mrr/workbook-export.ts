@@ -12,6 +12,7 @@ import {
   fiscalYears,
   type ScenarioComputation,
 } from "./engine/scenario";
+import { type Lang, mrrT } from "./i18n";
 
 /**
  * Export au format « MRR final » de la Base de facturation (le même classeur que celui
@@ -96,7 +97,8 @@ export function scenarioSheetName(scenario: Scenario, taken: Set<string> = new S
 }
 
 /** Scénarios que la Base de facturation ne reconnaîtra pas à leur nom de feuille. */
-export function exportWarnings(data: VersionData): string[] {
+export function exportWarnings(data: VersionData, lang: Lang = "fr"): string[] {
+  const t = mrrT(lang);
   const warnings: string[] = [];
   const taken = new Set<string>(["summary"]);
   const table = aliasTable();
@@ -105,21 +107,16 @@ export function exportWarnings(data: VersionData): string[] {
     const sheet = scenarioSheetName(scenario, taken);
     const code = scenarioFor(sheet, table);
     if (code === null) {
-      warnings.push(
-        `Le scénario « ${scenario.label} » (feuille « ${sheet} ») n'est pas reconnu par la Base de facturation : ` +
-          "renommez sa feuille (Board - Forecast, Sales - Funnel…) avant de l'y déposer.",
-      );
+      warnings.push(t("wbExport.unrecognizedScenario", { label: scenario.label, sheet }));
     } else if (seen.has(code)) {
       warnings.push(
-        `Les scénarios « ${seen.get(code)} » et « ${scenario.label} » visent tous deux ${code} dans la Base de facturation.`,
+        t("wbExport.duplicateScenario", { first: seen.get(code) ?? "", second: scenario.label, code }),
       );
     } else seen.set(code, scenario.label);
   }
   for (const row of data.ps) {
     if (!row.projectCode || !row.product) {
-      warnings.push(
-        "Des lignes Professional Services n'ont pas de code projet ou de produit : renseignez-les.",
-      );
+      warnings.push(t("wbExport.psIncomplete"));
       break;
     }
   }

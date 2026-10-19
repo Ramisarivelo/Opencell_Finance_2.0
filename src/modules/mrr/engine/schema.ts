@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { IsoMonth } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
+import { type Lang, mrrT } from "../i18n";
 
 /**
  * Contrats de données du MRR (port de `mrr_input/schema.py`).
@@ -88,13 +89,17 @@ const CENT_PLACES = 2;
  * Port de `decimal_amount` : « 1 234,56 », « 1.234,56 », « 1234.56 » → Decimal au centime.
  * `null` si vide (ou erreur si `allowNone` est faux) ; lève si illisible ou non fini.
  */
-export function parseAmount(value: unknown, { allowNone = true }: { allowNone?: boolean } = {}): Dec | null {
+export function parseAmount(
+  value: unknown,
+  { allowNone = true, lang = "fr" }: { allowNone?: boolean; lang?: Lang } = {},
+): Dec | null {
+  const t = mrrT(lang);
   if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
     if (allowNone) return null;
-    throw new Error("montant obligatoire");
+    throw new Error(t("engine.schema.amountRequired"));
   }
-  if (typeof value === "boolean") throw new Error("montant fini attendu");
-  if (typeof value === "number" && !Number.isFinite(value)) throw new Error("montant fini attendu");
+  if (typeof value === "boolean") throw new Error(t("engine.schema.amountFinite"));
+  if (typeof value === "number" && !Number.isFinite(value)) throw new Error(t("engine.schema.amountFinite"));
   let amount: Dec;
   if (value instanceof D || Decimal.isDecimal(value)) {
     amount = new D((value as Decimal).toString());
@@ -106,15 +111,15 @@ export function parseAmount(value: unknown, { allowNone = true }: { allowNone?: 
       text = text.replaceAll(",", ".");
     }
     if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) && !/^[+-]?(inf|infinity|nan)$/i.test(text)) {
-      throw new Error(`montant numérique invalide : ${String(value)}`);
+      throw new Error(t("engine.schema.amountInvalid", { value: String(value) }));
     }
     try {
       amount = new D(text);
     } catch {
-      throw new Error(`montant numérique invalide : ${String(value)}`);
+      throw new Error(t("engine.schema.amountInvalid", { value: String(value) }));
     }
   }
-  if (!amount.isFinite()) throw new Error("montant fini attendu");
+  if (!amount.isFinite()) throw new Error(t("engine.schema.amountFinite"));
   return amount.toDecimalPlaces(CENT_PLACES, Decimal.ROUND_HALF_UP);
 }
 
@@ -129,13 +134,14 @@ function validMonth(year: number, month: number): IsoMonth | null {
 }
 
 /** Port de `normalize_period` : Date, « 2026-01 », « 2026-01-15 », « 01/2026 », « 01-2026 », « 15/01/2026 ». */
-export function normalizePeriod(value: unknown): IsoMonth {
+export function normalizePeriod(value: unknown, lang: Lang = "fr"): IsoMonth {
+  const t = mrrT(lang);
   if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) throw new Error("mois invalide");
+    if (Number.isNaN(value.getTime())) throw new Error(t("engine.schema.monthInvalidDate"));
     return `${value.getUTCFullYear()}-${pad2(value.getUTCMonth() + 1)}`;
   }
   if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
-    throw new Error("mois obligatoire");
+    throw new Error(t("engine.schema.monthRequired"));
   }
   const text = String(value).trim();
   const patterns: [RegExp, (m: RegExpExecArray) => IsoMonth | null][] = [
@@ -155,13 +161,12 @@ export function normalizePeriod(value: unknown): IsoMonth {
       if (month) return month;
     }
   }
-  throw new Error(`mois invalide : ${JSON.stringify(value)}`);
+  throw new Error(t("engine.schema.monthInvalid", { value: JSON.stringify(value) }));
 }
 
-const VAT_ERROR = "TVA autorisée : 0 % ou 20 %.";
-
 /** Port de `normalize_vat` : taux en points (0 ou 20) ; absence historique distincte de zéro. */
-export function normalizeVat(value: unknown): Dec | null {
+export function normalizeVat(value: unknown, lang: Lang = "fr"): Dec | null {
+  const VAT_ERROR = mrrT(lang)("engine.schema.vat");
   if (value === null || value === undefined) return null;
   if (typeof value === "number" && Number.isNaN(value)) return null;
   const text = String(value).trim();
@@ -178,8 +183,8 @@ export function normalizeVat(value: unknown): Dec | null {
 }
 
 /** TVA sous forme de chaîne stable « 0 » / « 20 » ou `null`. */
-export function vatString(value: unknown): "0" | "20" | null {
-  const rate = normalizeVat(value);
+export function vatString(value: unknown, lang: Lang = "fr"): "0" | "20" | null {
+  const rate = normalizeVat(value, lang);
   if (rate === null) return null;
   return rate.eq(0) ? "0" : "20";
 }

@@ -2,6 +2,8 @@ import { getDb } from "@/lib/db";
 import { requirePowerBiConfig } from "@/lib/integrations/powerbi/client";
 import { fetchFactForecast, storeFactForecastSnapshot } from "@/lib/integrations/powerbi/fact-forecast";
 import { getCurrentUser } from "@/lib/server/session";
+import { mrrT } from "@/modules/mrr/i18n";
+import { currentLang } from "@/modules/mrr/server/lang";
 
 // Extraction Power BI potentiellement longue (découpage par scénario puis par préfixe de Long code).
 export const maxDuration = 300;
@@ -12,7 +14,8 @@ export const maxDuration = 300;
  */
 export async function POST() {
   const user = await getCurrentUser();
-  if (!user) return Response.json({ error: "Session expirée." }, { status: 401 });
+  if (!user)
+    return Response.json({ error: mrrT(await currentLang())("api.sessionExpired") }, { status: 401 });
   try {
     const config = requirePowerBiConfig();
     const extraction = await fetchFactForecast(config);

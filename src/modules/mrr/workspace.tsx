@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/shell/page-header";
@@ -46,12 +47,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { frMonth } from "@/lib/core/format";
+import { useFormat } from "@/i18n/use-format";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { checkVersion } from "./engine/controls";
 import type { EditRequest } from "./engine/edit";
 import { addableYears } from "./engine/horizon";
-import { VERSION_STATUS_LABELS } from "./engine/model";
 import { computeScenario, defaultFiscalYear, fiscalYears, yearKpis } from "./engine/scenario";
 import {
   addMrrYear,
@@ -106,6 +106,9 @@ type Confirm = "validate" | "delete" | null;
 type ScenarioDialog = { mode: "create" | "rename" | "delete" } | null;
 
 export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string | null }) {
+  const t = useTranslations("mrr");
+  const f = useFormat();
+  const lang = useLocale() === "en" ? "en" : "fr";
   const [state, setState] = useState<MrrState>(empty);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -160,7 +163,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           : toast.warning(notice, { duration: 15000 });
       return true;
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Opération impossible.";
+      const message = e instanceof Error ? e.message : t("workspace.operationFailed");
       setError(message);
       toast.error(message);
       return false;
@@ -211,7 +214,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     () => (computed && data ? yearKpis(computed, ps, selectedYear) : null),
     [computed, data, ps, selectedYear],
   );
-  const controls = useMemo(() => (data ? checkVersion(data) : null), [data]);
+  const controls = useMemo(() => (data ? checkVersion(data, lang) : null), [data, lang]);
   const status = data?.version.status;
   const isDraft = status === "DRAFT";
   const readOnly = status === "VALIDATED" ? "validated" : status === "ARCHIVED" ? "archived" : null;
@@ -240,7 +243,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
         position: "bottom-left",
         action: undo
           ? {
-              label: "Annuler",
+              label: t("workspace.undo"),
               onClick: async () => {
                 setBusy(true);
                 try {
@@ -253,9 +256,9 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                       result.meta,
                     ),
                   );
-                  toast.message("Modification annulée.");
+                  toast.message(t("workspace.undone"));
                 } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Annulation impossible.");
+                  toast.error(e instanceof Error ? e.message : t("workspace.undoFailed"));
                 } finally {
                   setBusy(false);
                 }
@@ -265,7 +268,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       });
       return true;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Modification impossible.");
+      toast.error(e instanceof Error ? e.message : t("workspace.editFailed"));
       return false;
     } finally {
       setBusy(false);
@@ -276,16 +279,19 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     if (!data) return;
     try {
       await downloadWorkbook(await exportMrr(data), exportFileName(data));
-      const warnings = exportWarnings(data);
-      toast.success("Classeur exporté au format de la Base de facturation.");
+      const warnings = exportWarnings(data, lang);
+      toast.success(t("workspace.exported"));
       for (const w of warnings.slice(0, 3)) toast.warning(w, { duration: 10000 });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Export impossible.");
+      toast.error(e instanceof Error ? e.message : t("workspace.exportFailed"));
     }
   }
 
   const onCreateFromVersion = (v: VersionListItem) =>
-    run(() => newMrrVersionFrom(v.id), `Brouillon v${v.number + 1} créé à partir de v${v.number}.`);
+    run(
+      () => newMrrVersionFrom(v.id),
+      t("workspace.draftCreatedFrom", { number: v.number + 1, source: v.number }),
+    );
 
   async function saveScenario() {
     if (!data || !scenario) return;
@@ -309,15 +315,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
   const inVersion = data !== null && scenario !== undefined && computed !== null && kpis !== null;
   const primary = !inVersion ? (
     <Button disabled={busy} onClick={() => setCreate({ mode: "empty", source: null })}>
-      Nouveau MRR
+      {t("workspace.newMrr")}
     </Button>
   ) : isDraft ? (
     <Button
       disabled={busy || !controls?.valid}
-      title={controls?.valid ? undefined : `Validation impossible : ${blockingText}`}
+      title={controls?.valid ? undefined : t("workspace.validationBlocked", { reasons: blockingText })}
       onClick={() => setConfirm("validate")}
     >
-      Valider la version
+      {t("workspace.validateVersion")}
     </Button>
   ) : status === "VALIDATED" ? (
     <Button
@@ -326,19 +332,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
         data && onCreateFromVersion({ ...data.version, closingMonth: data.closingMonth } as VersionListItem)
       }
     >
-      Créer la version v{(data?.version.number ?? 0) + 1}
+      {t("workspace.createVersion", { number: (data?.version.number ?? 0) + 1 })}
     </Button>
   ) : undefined;
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Créer / gérer mon MRR"
-        description={
-          inVersion
-            ? "Pilotez vos prévisions : du mouvement mensuel au revenu annuel."
-            : "Vos versions du MRR : reprenez un brouillon, faites évoluer une version validée ou démarrez un nouveau mois de clôture."
-        }
+        title={t("workspace.title")}
+        description={inVersion ? t("workspace.descriptionVersion") : t("workspace.descriptionList")}
         actions={primary}
       />
       {error && (
@@ -364,9 +366,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           onOpen={(id) => run(() => mrrState(id))}
           onNewVersion={onCreateFromVersion}
           onDuplicate={(v) => setCreate({ mode: "duplicate", source: v.id })}
-          onRename={async (v, label) => run(() => renameMrrVersion(v.id, label, null), "Version renommée.")}
-          onArchive={(v) => run(() => archiveMrrVersion(v.id), `Version v${v.number} archivée.`)}
-          onDelete={(v) => run(() => deleteMrrDraft(v.id, null), `Brouillon v${v.number} supprimé.`)}
+          onRename={async (v, label) =>
+            run(() => renameMrrVersion(v.id, label, null), t("workspace.versionRenamed"))
+          }
+          onArchive={(v) =>
+            run(() => archiveMrrVersion(v.id), t("workspace.versionArchived", { number: v.number }))
+          }
+          onDelete={(v) =>
+            run(() => deleteMrrDraft(v.id, null), t("workspace.draftDeletedNumbered", { number: v.number }))
+          }
           onCreate={() => setCreate({ mode: "empty", source: null })}
         />
       )}
@@ -375,24 +383,28 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
         <>
           <div className="glass flex flex-wrap items-center gap-x-4 gap-y-3 p-3">
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => mrrState(null))}>
-              <ArrowLeft aria-hidden /> Versions
+              <ArrowLeft aria-hidden /> {t("workspace.versions")}
             </Button>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-heading text-base font-semibold text-ink">
-                  Clôture {frMonth(data.closingMonth, true)} ·{" "}
+                  {t("shared.closingMonth", { month: f.month(data.closingMonth, true) })} ·{" "}
                   <span className="figure">v{data.version.number}</span>
                 </span>
-                {data.version.label && <span className="text-sm text-ink-2">« {data.version.label} »</span>}
+                {data.version.label && (
+                  <span className="text-sm text-ink-2">
+                    {t("shared.quoted", { text: data.version.label })}
+                  </span>
+                )}
                 <Badge
                   variant={status === "VALIDATED" ? "success" : status === "DRAFT" ? "warning" : "secondary"}
                 >
-                  {VERSION_STATUS_LABELS[data.version.status]}
+                  {t(`shared.status.${data.version.status}`)}
                 </Badge>
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 <LockKeyhole className="size-3" aria-hidden strokeWidth={1.8} />
-                Réel jusqu'à {frMonth(data.closingMonth, true)}, prévision ensuite
+                {t("workspace.actualUntil", { month: f.month(data.closingMonth, true) })}
                 {isDraft && (
                   <button
                     type="button"
@@ -400,14 +412,14 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                     onClick={() => setClosingOpen(true)}
                     disabled={busy}
                   >
-                    <CalendarClock className="size-3" aria-hidden /> Changer la clôture
+                    <CalendarClock className="size-3" aria-hidden /> {t("workspace.changeClosing")}
                   </button>
                 )}
               </div>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <select
-                aria-label="Scénario"
+                aria-label={t("workspace.scenario")}
                 className={field}
                 value={scenario.id}
                 onChange={(e) => setScenarioId(e.target.value)}
@@ -419,28 +431,26 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                 ))}
               </select>
               <select
-                aria-label="Exercice"
+                aria-label={t("workspace.fiscalYear")}
                 className={field}
                 value={selectedYear}
                 onChange={(e) => setYear(Number(e.target.value))}
               >
                 {years.map((y) => (
                   <option key={y} value={y}>
-                    Exercice {y}
+                    {t("workspace.fiscalYearOption", { year: y })}
                   </option>
                 ))}
               </select>
               {isDraft && addableYears(data.horizon).length > 0 && (
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => setYearOpen(true)}>
-                  <CalendarPlus aria-hidden /> Ajouter l'année {addableYears(data.horizon)[0]}
+                  <CalendarPlus aria-hidden />{" "}
+                  {t("workspace.addYear", { year: addableYears(data.horizon)[0] })}
                 </Button>
               )}
               {isDraft && data.version.actualsSource === "import" && (
-                <Badge
-                  variant="warning"
-                  title="Les mois réels viennent du classeur importé, pas de Fact_Revenue."
-                >
-                  Réels du classeur : non alignés
+                <Badge variant="warning" title={t("workspace.importedActualsHint")}>
+                  {t("workspace.importedActuals")}
                 </Badge>
               )}
               {isDraft && state.facts.available && (
@@ -451,19 +461,19 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                   onClick={() =>
                     run(
                       () => refreshMrrActuals(data.version.id, data.version.revision),
-                      "Mois réels alignés sur Fact_Revenue.",
+                      t("workspace.actualsAligned"),
                     )
                   }
                 >
-                  <RefreshCw aria-hidden /> Aligner sur Fact_Revenue
+                  <RefreshCw aria-hidden /> {t("workspace.alignActuals")}
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={exportBook} disabled={busy}>
-                <Download aria-hidden /> Exporter
+                <Download aria-hidden /> {t("workspace.export")}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button variant="outline" size="icon-sm" aria-label="Plus d'actions" />}
+                  render={<Button variant="outline" size="icon-sm" aria-label={t("workspace.moreActions")} />}
                 >
                   <MoreHorizontal aria-hidden />
                 </DropdownMenuTrigger>
@@ -476,14 +486,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                       } as VersionListItem)
                     }
                   >
-                    <GitBranchPlus aria-hidden /> Nouvelle version à partir de v{data.version.number}
+                    <GitBranchPlus aria-hidden />{" "}
+                    {t("shared.newVersionFrom", { number: data.version.number })}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setCreate({ mode: "duplicate", source: data.version.id })}>
-                    <Copy aria-hidden /> Dupliquer…
+                    <Copy aria-hidden /> {t("shared.duplicate")}
                   </DropdownMenuItem>
                   {status !== "ARCHIVED" && (
                     <DropdownMenuItem onClick={() => setRenameLabel(data.version.label ?? "")}>
-                      <Pencil aria-hidden /> Renommer la version
+                      <Pencil aria-hidden /> {t("workspace.renameVersion")}
                     </DropdownMenuItem>
                   )}
                   {isDraft && (
@@ -496,7 +507,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                           setScenarioDialog({ mode: "create" });
                         }}
                       >
-                        Ajouter un scénario (copie du courant)
+                        {t("workspace.scenarioAddMenu")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => {
@@ -505,7 +516,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                           setScenarioDialog({ mode: "rename" });
                         }}
                       >
-                        Renommer le scénario
+                        {t("workspace.scenarioRename")}
                       </DropdownMenuItem>
                       {data.scenarios.length > 1 && (
                         <DropdownMenuItem
@@ -516,12 +527,12 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                             setScenarioDialog({ mode: "delete" });
                           }}
                         >
-                          Supprimer le scénario
+                          {t("workspace.scenarioDelete")}
                         </DropdownMenuItem>
                       )}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem className="text-destructive" onClick={() => setConfirm("delete")}>
-                        <Trash2 aria-hidden /> Supprimer ce brouillon
+                        <Trash2 aria-hidden /> {t("workspace.deleteThisDraft")}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -533,21 +544,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           {status === "VALIDATED" && (
             <p className="flex items-center gap-2 rounded-lg bg-info-tint px-3 py-2 text-sm text-info">
               <LockKeyhole className="size-4 shrink-0" aria-hidden strokeWidth={1.8} />
-              Version validée : elle est figée. Créez la version v{data.version.number + 1} pour la faire
-              évoluer.
+              {t("workspace.validatedNotice", { number: data.version.number + 1 })}
             </p>
           )}
 
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
             <TabsList variant="line" className="h-9 border-b">
-              {[
-                ["dashboard", "Tableau de bord"],
-                ["lines", "Lignes MRR"],
-                ["ps", "Professional Services"],
-                ["history", "Historique et contrôles"],
-              ].map(([key, title]) => (
+              {["dashboard", "lines", "ps", "history"].map((key) => (
                 <TabsTrigger key={key} value={key} className="flex-none px-3">
-                  {title}
+                  {t(`workspace.tabs.${key}`)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -599,14 +604,14 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                       amount: input.amount,
                       vatPercent: input.vatPercent,
                     }),
-                  "Prestation enregistrée.",
+                  t("workspace.psSaved"),
                 )
               }
               onDelete={(row) =>
                 run(
                   () =>
                     manageMrr(data.version.id, data.version.revision, { action: "ps-delete", id: row.id }),
-                  "Prestation supprimée.",
+                  t("workspace.psDeleted"),
                 )
               }
             />
@@ -645,7 +650,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               onAdd={async (target) => {
                 const ok = await run(
                   () => addMrrYear(data.version.id, data.version.revision, target),
-                  `Budget ${target} ajouté : report de décembre ${data.horizon.end.slice(0, 4)} sur tous les mois.`,
+                  t("workspace.yearAdded", { target, lastYear: data.horizon.end.slice(0, 4) }),
                 );
                 if (ok) setYear(target);
                 return ok;
@@ -653,7 +658,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               onRemove={async () => {
                 const ok = await run(
                   () => removeMrrLastYear(data.version.id, data.version.revision),
-                  "Dernière année retirée.",
+                  t("workspace.yearRemoved"),
                 );
                 if (ok) setYear(null);
                 return ok;
@@ -670,7 +675,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               onConfirm={(closing) =>
                 run(
                   () => changeMrrClosing(data.version.id, data.version.revision, closing),
-                  `Clôture déplacée sur ${frMonth(closing, true)}.`,
+                  t("workspace.closingMoved", { month: f.month(closing, true) }),
                 )
               }
             />
@@ -687,19 +692,19 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
         onRefreshForecast={async () => {
           const response = await fetch("/api/mrr/forecast", { method: "POST" });
           const body = (await response.json()) as { error?: string };
-          if (!response.ok) throw new Error(body.error ?? "Extraction des prévisions impossible.");
+          if (!response.ok) throw new Error(body.error ?? t("workspace.forecastExtractFailed"));
           setState(await mrrState(data?.version.id ?? null));
-          toast.success("Prévisions Power BI actualisées.");
+          toast.success(t("workspace.forecastRefreshed"));
         }}
         initialMode={create?.mode ?? "empty"}
         initialSource={create?.source ?? null}
         busy={busy}
-        onCreate={(input) => run(() => createMrrVersion(input), "Brouillon créé.")}
+        onCreate={(input) => run(() => createMrrVersion(input), t("workspace.draftCreated"))}
         onOpenVersion={(id) => run(() => mrrState(id))}
         onDeleteDraft={async (id) => {
           const ok = await run(
             () => deleteMrrDraft(id, data?.version.id ?? null),
-            "Brouillon supprimé : le mois est libre.",
+            t("workspace.draftDeletedMonthFree"),
           );
           return ok;
         }}
@@ -708,26 +713,26 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       <AlertDialog open={confirm === "validate"} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Valider la version v{data?.version.number} ?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("workspace.validate.title", { number: data?.version.number ?? 0 })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Elle devient la référence de la clôture {data ? frMonth(data.closingMonth, true) : ""} et peut
-              alimenter la Base de facturation. Une version validée est figée : pour la faire évoluer, vous
-              créerez la version suivante.
+              {t("workspace.validate.text", { month: data ? f.month(data.closingMonth, true) : "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Pas maintenant</AlertDialogCancel>
+            <AlertDialogCancel>{t("workspace.validate.notNow")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirm(null);
                 if (data)
                   run(
                     () => validateMrr(data.version.id, data.version.revision),
-                    `Version v${data.version.number} validée.`,
+                    t("workspace.validate.done", { number: data.version.number }),
                   );
               }}
             >
-              Valider la version
+              {t("workspace.validateVersion")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -736,22 +741,21 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       <AlertDialog open={confirm === "delete"} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer le brouillon v{data?.version.number} ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Le brouillon et ses modifications seront supprimés définitivement. Le mois de clôture redevient
-              libre pour un nouveau MRR.
-            </AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("shared.deleteDraftTitle", { number: data?.version.number ?? 0 })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("workspace.deleteDraftText")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Conserver</AlertDialogCancel>
+            <AlertDialogCancel>{t("shared.keep")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
                 setConfirm(null);
-                if (data) run(() => deleteMrrDraft(data.version.id, null), "Brouillon supprimé.");
+                if (data) run(() => deleteMrrDraft(data.version.id, null), t("workspace.draftDeleted"));
               }}
             >
-              Supprimer le brouillon
+              {t("shared.deleteDraft")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -760,18 +764,18 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       <Dialog open={renameLabel !== null} onOpenChange={(open) => !open && setRenameLabel(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renommer la version v{data?.version.number}</DialogTitle>
-            <DialogDescription>Un nom libre aide à distinguer les versions d'un même mois.</DialogDescription>
+            <DialogTitle>{t("shared.renameVersionTitle", { number: data?.version.number ?? 0 })}</DialogTitle>
+            <DialogDescription>{t("shared.renameVersionHint")}</DialogDescription>
           </DialogHeader>
           <Input
             value={renameLabel ?? ""}
             maxLength={120}
             onChange={(e) => setRenameLabel(e.target.value)}
-            placeholder="Hypothèses prudentes…"
+            placeholder={t("shared.renamePlaceholder")}
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setRenameLabel(null)}>
-              Annuler
+              {t("shared.cancel")}
             </Button>
             <Button
               disabled={busy}
@@ -780,13 +784,13 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                   data &&
                   (await run(
                     () => renameMrrVersion(data.version.id, renameLabel ?? "", data.version.id),
-                    "Version renommée.",
+                    t("workspace.versionRenamed"),
                   ))
                 )
                   setRenameLabel(null);
               }}
             >
-              Enregistrer
+              {t("shared.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -797,24 +801,24 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           <DialogHeader>
             <DialogTitle>
               {scenarioDialog?.mode === "create"
-                ? "Ajouter un scénario"
+                ? t("workspace.scenarioDialog.addTitle")
                 : scenarioDialog?.mode === "rename"
-                  ? "Renommer le scénario"
-                  : "Supprimer le scénario"}
+                  ? t("workspace.scenarioRename")
+                  : t("workspace.scenarioDelete")}
             </DialogTitle>
             <DialogDescription>
               {scenarioDialog?.mode === "create"
-                ? "Le nouveau scénario reprend les lignes et les valeurs du scénario sélectionné."
+                ? t("workspace.scenarioDialog.addText")
                 : scenarioDialog?.mode === "delete"
-                  ? `Le scénario ${scenario?.code} et toutes ses lignes seront supprimés de ce brouillon.`
-                  : "Le code identifie le scénario ; le nom de la feuille exportée en dérive."}
+                  ? t("workspace.scenarioDialog.deleteText", { code: scenario?.code ?? "" })
+                  : t("workspace.scenarioDialog.renameText")}
             </DialogDescription>
           </DialogHeader>
           {scenarioDialog?.mode !== "delete" && (
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
                 <label htmlFor="mrr-scenario-code" className="text-xs font-medium text-ink-2">
-                  Code
+                  {t("workspace.scenarioDialog.code")}
                 </label>
                 <Input
                   id="mrr-scenario-code"
@@ -825,7 +829,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               </div>
               <div className="col-span-2 space-y-1">
                 <label htmlFor="mrr-scenario-label" className="text-xs font-medium text-ink-2">
-                  Nom
+                  {t("workspace.scenarioDialog.name")}
                 </label>
                 <Input
                   id="mrr-scenario-label"
@@ -838,7 +842,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setScenarioDialog(null)}>
-              Annuler
+              {t("shared.cancel")}
             </Button>
             <Button
               variant={scenarioDialog?.mode === "delete" ? "destructive" : "default"}
@@ -847,7 +851,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               }
               onClick={saveScenario}
             >
-              {scenarioDialog?.mode === "delete" ? "Supprimer" : "Enregistrer"}
+              {scenarioDialog?.mode === "delete" ? t("shared.delete") : t("shared.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

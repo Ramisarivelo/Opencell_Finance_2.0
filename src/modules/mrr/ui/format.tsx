@@ -1,7 +1,8 @@
 import { LockKeyhole } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
+import { useFormat } from "@/i18n/use-format";
 import type { IsoMonth } from "@/lib/core/dates";
-import { frMonth, frNumber } from "@/lib/core/format";
+import { type Format, makeFormat } from "@/lib/core/format";
 import { toDecimal } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
 import { projectLabel } from "../engine/model";
@@ -13,23 +14,31 @@ import { projectLabel } from "../engine/model";
 
 type Amount = string | number | { toString(): string } | null | undefined;
 
-/** « 527 874 » */
-export function int(value: Amount): string {
+const FR = makeFormat("fr");
+
+/**
+ * Les fonctions acceptent un `Format` en dernier argument (français par défaut) ; dans un composant,
+ * `useMrrFormat()` les fournit déjà liées à la langue de l'interface.
+ */
+
+/** « 527 874 » / « 527,874 » */
+export function int(value: Amount, f: Format = FR): string {
   const decimal = toDecimal(value ?? null);
   if (decimal === null) return "—";
-  return frNumber(decimal.toDecimalPlaces(0).isZero() ? 0 : decimal, 0);
+  return f.number(decimal.toDecimalPlaces(0).isZero() ? 0 : decimal, 0);
 }
-/** « 527 874 € » */
-export function eur(value: Amount): string {
-  const text = int(value);
-  return text === "—" ? text : `${text} €`;
+/** « 527 874 € » / « €527,874 » */
+export function eur(value: Amount, f: Format = FR): string {
+  const decimal = toDecimal(value ?? null);
+  if (decimal === null) return "—";
+  return f.money(decimal.toDecimalPlaces(0).isZero() ? 0 : decimal, 0);
 }
 
-/** « +1 200 € » / « −500 € » ; zéro sans signe. */
-export function signedEur(value: Amount): string {
+/** « +1 200 € » / « +€1,200 » ; zéro sans signe. */
+export function signedEur(value: Amount, f: Format = FR): string {
   const decimal = toDecimal(value ?? null);
   if (decimal === null) return "—";
-  const text = eur(decimal);
+  const text = eur(decimal, f);
   return decimal.gt(0) && decimal.toDecimalPlaces(0).gt(0) ? `+${text}` : text;
 }
 
@@ -39,27 +48,30 @@ export function signClass(value: Amount): string {
   return decimal.gt(0) ? "text-success" : "text-destructive";
 }
 
-/** « janv. 26 » : étiquette d'axe compacte. */
-export function shortMonth(month: IsoMonth): string {
+/** « janv. 26 » / « Jan 26 » : étiquette d'axe compacte. */
+export function shortMonth(month: IsoMonth, f: Format = FR): string {
   const [y, m] = month.split("-");
-  const names = [
-    "janv.",
-    "févr.",
-    "mars",
-    "avr.",
-    "mai",
-    "juin",
-    "juil.",
-    "août",
-    "sept.",
-    "oct.",
-    "nov.",
-    "déc.",
-  ];
-  return `${names[Number(m) - 1]} ${y.slice(2)}`;
+  return `${f.monthName(Number(m))} ${y.slice(2)}`;
 }
 
-export const monthName = (month: IsoMonth): string => frMonth(month);
+export const monthName = (month: IsoMonth, f: Format = FR): string => f.month(month);
+
+/** Formats du module liés à la langue de l'interface : `const { f, eur, int } = useMrrFormat()`. */
+export function bindMrrFormat(f: Format) {
+  return {
+    f,
+    int: (value: Amount) => int(value, f),
+    eur: (value: Amount) => eur(value, f),
+    signedEur: (value: Amount) => signedEur(value, f),
+    shortMonth: (month: IsoMonth) => shortMonth(month, f),
+    monthName: (month: IsoMonth) => monthName(month, f),
+  };
+}
+
+export function useMrrFormat() {
+  const f = useFormat();
+  return useMemo(() => bindMrrFormat(f), [f]);
+}
 
 /** Code projet en police chiffres suivi du nom : « SU-ACME-01 · Plateforme ». */
 export function ProjectText({

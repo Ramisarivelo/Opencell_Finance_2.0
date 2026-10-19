@@ -1,4 +1,5 @@
 import type { IsoMonth } from "@/lib/core/dates";
+import { type Lang, mrrT } from "../i18n";
 import type { Frequency } from "./schema";
 
 /**
@@ -182,3 +183,8 @@ export const DEFAULT_SCENARIOS: ContentScenario[] = [
   { key: "BC", code: "BC", label: "Board - Forecast" },
   { key: "SF", code: "SF", label: "Sales - Funnel" },
 ];
+
+/** Libellé d'un statut de version dans la langue demandée (clé `engine.status.<statut>`). */
+export function versionStatusLabel(status: VersionStatus, lang: Lang = "fr"): string {
+  return mrrT(lang)(`engine.status.${status}`);
+}

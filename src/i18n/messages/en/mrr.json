@@ -1,1 +1,1001 @@
-{}
+{
+  "diagnostics": {
+    "title": "Fact_Revenue check",
+    "intro": "The app's MRR is the sum of the <code>MRR</code> column by <code>Period</code>: no amount is spread. Compare these totals with the DAX query in <code>docs/fact-revenue-mrr-diagnostic.md</code>.",
+    "exportCsv": "Export the monthly table (CSV)",
+    "noSnapshot": "No Fact_Revenue snapshot: refresh the invoices (and the Power BI forecasts from “New MRR”) to feed this check.",
+    "warnings": "Extraction warnings",
+    "kpi": {
+      "realRows": "Actual rows",
+      "mrrColumnPresent": "MRR column present",
+      "mrrColumnMissing": "MRR column MISSING",
+      "noSnapshot": "no snapshot",
+      "forecastRows": "Forecast rows",
+      "forecastRowsContext": "Source ≠ Pennylane / Legacy",
+      "emptyMrr": "Empty or unreadable MRR",
+      "emptyMrrContext": "actual · forecast ({count, number} unreadable in actuals)",
+      "unreadablePeriod": "Unreadable period (actual)",
+      "unreadablePeriodContext": "rows without an MRR month",
+      "duplicates": "Duplicates (line, Period)",
+      "duplicatesContext": "{count, plural, one {# row} other {# rows}} in conflict after extraction",
+      "collapsed": "Duplicates discarded",
+      "collapsedContext": "same line, period, MRR (e.g. across scenarios)",
+      "forecastDuplicates": "Forecast duplicates",
+      "forecastDuplicatesContext": "identical rows (source, code, month, MRR)",
+      "realExtraction": "Actuals extraction",
+      "by": "by {name}"
+    },
+    "distinct": {
+      "title": "Distinct values",
+      "rows": "{count, plural, one {# row} other {# rows}}",
+      "sourceReal": "Source (actual)",
+      "transTypeReal": "TransType (actual)",
+      "scenarioReal": "Scenario (actual)",
+      "sourceForecast": "Source (forecast)",
+      "transTypeForecast": "TransType (forecast)",
+      "scenarioForecast": "Scenario (forecast)"
+    },
+    "origin": {
+      "none": "No stored rows.",
+      "header": "Origin · Source · Scenario",
+      "real": "Actual",
+      "forecast": "Forecast",
+      "rowsShort": "{count} rows",
+      "totalReal": "Σ actual (all scenarios, before de-duplication)"
+    },
+    "table": {
+      "title": "MRR by Source × Scenario × Period",
+      "hint": "(last 18 months and next 6; rows and Σ of the MRR column)"
+    },
+    "ps": {
+      "title": "Professional Services by year",
+      "hint": "(sum of Revenue MTD, all sources, closing {month})",
+      "missing": "No Revenue MTD value in the snapshots: refresh Fact_Revenue and the Power BI forecasts.",
+      "scenarioHeader": "Scenario (app)",
+      "categoryHeader": "Origin · Source · Revenue category",
+      "rawYearHeader": "Σ Revenue MTD {year}"
+    },
+    "sources": {
+      "title": "Forecast sources used for the MRR",
+      "help": "No box ticked: all non-actual sources are added together. If several Source / TransType carry the same MRR (accruals, budget…), tick only those that are MRR lines.",
+      "line": "{count, plural, one {# row} other {# rows}} · Σ MRR",
+      "save": "Save the sources"
+    },
+    "search": {
+      "codeLabel": "Long code (start or fragment, e.g. OVH)",
+      "placeholder": "OVH…",
+      "closingLabel": "Closing month",
+      "submit": "Search for a code",
+      "noMatch": "No Long code contains “{query}” in the snapshots.",
+      "found": "{count, plural, one {# code found} other {# codes found}}{detailed, select, yes { (first 5 detailed)} other {}}: {codes}. App reading with closing {month}: actuals up to the closing, Power BI forecast beyond."
+    },
+    "lookup": {
+      "subCategory": "Sub-category",
+      "codeMrr": "Code MRR",
+      "detectedMovement": "Detected movement",
+      "rawReal": "Raw actual MRR from Fact_Revenue (Σ of the MRR column by Period, once per row)"
+    }
+  },
+  "api": {
+    "sessionExpired": "Session expired."
+  },
+  "facts": {
+    "billing": {
+      "onlyValidated": "Only a validated MRR version can feed billing.",
+      "noLines": "The MRR has no lines to transfer.",
+      "psNoScenario": "PS line without a scenario.",
+      "psNeedsProjectProduct": "PS: project and product required to bill {client}.",
+      "psDuplicate": "Duplicate PS observation after scenario matching.",
+      "doubleCount": "The same service is in both the MRR and the PS: fix the double counting.",
+      "blocked": "The transfer is blocked by the MRR checks: {list}",
+      "missingContractFields": "Project, commercial status and anchor dates fields are left to the reference data.",
+      "controlWarning": "{label}: {count}."
+    },
+    "sanity": {
+      "noMrr": "Check: no value in the MRR column of Fact_Revenue (column missing or empty): the actual MRR cannot be calculated.",
+      "totalJump": "Check: total actual MRR {month}: {previous} → {current} ({change}%), beyond ±20%.",
+      "peak": "Check: one month of Fact_Revenue carries an MRR of {peak}, more than 3 times the last month ({last}). Check for duplicate rows."
+    }
+  },
+  "engine": {
+    "schema": {
+      "amountRequired": "amount required",
+      "amountFinite": "finite amount expected",
+      "amountInvalid": "invalid numeric amount: {value}",
+      "monthInvalidDate": "invalid month",
+      "monthRequired": "month required",
+      "monthInvalid": "invalid month: {value}",
+      "vat": "VAT allowed: 0% or 20%."
+    },
+    "calc": {
+      "missingMrr": "Empty MRR: enter a value or explicitly declare zero.",
+      "negativeMrr": "MRR must be positive or zero.",
+      "duplicatePeriod": "Two values exist for the same series and month.",
+      "missingPeriod": "Missing month between {from} and {to}.",
+      "emptyMrr": "No MRR line provided.",
+      "missingScenario": "Scenario is required.",
+      "missingIdentity": "Client, project and product are required.",
+      "invalidFrequency": "Frequency must be Monthly, Annual, Semi-annual or Quarterly.",
+      "inconsistentFrequency": "The frequency varies within the same MRR series."
+    },
+    "op": {
+      "negativeOpening": "A negative opening MRR must be corrected.",
+      "invalidData": "Invalid MRR data: {issues}",
+      "actionExpected": "Expected action: add, modify or delete.",
+      "scopeExpected": "Expected scope: month, period or future.",
+      "movementExpected": "Expected movement: New, Upsell, Downsell or Churn.",
+      "unknownFrequency": "Unknown frequency.",
+      "endOnlyPeriod": "An end date only applies to the period scope.",
+      "seriesMissingNoCreate": "Series or effect month missing; no line is created implicitly.",
+      "invalidScopeEnd": "Invalid scope end or outside the available horizon.",
+      "invalidScopeEndShort": "Invalid scope end.",
+      "seriesMissing": "Series or effect month missing.",
+      "movementExists": "A movement already exists in this month; use modify or cancel.",
+      "movementNotFound": "The requested movement does not exist in the effect month.",
+      "cancelNoAmount": "A cancellation does not accept a new non-zero amount.",
+      "amountNonZero": "Enter a non-zero amount; to remove, use delete.",
+      "signs": "New/Upsell must be positive, Downsell/Churn negative.",
+      "negativeMrr": "The operation would result in a negative MRR in {month}.",
+      "incompatible": "Type or amount incompatible with the previous MRR: New requires zero before, Upsell/Downsell a positive MRR before and after, Churn a full stop at zero.",
+      "noteFrequency": "The frequency is updated across the whole series; MRR stays monthly, with no conversion.",
+      "noteCompensating": "The month after the scope has a compensating movement; check the preview.",
+      "noteReclass": "Classification recalculated in {month}: {before} → {after}.",
+      "none": "none",
+      "enterAmount": "Enter an amount (0 to stop the line).",
+      "monthOutOfHorizon": "Month outside the line's horizon."
+    },
+    "controls": {
+      "ok": "Check passed.",
+      "anomaly": "Issue detected.",
+      "scenarioCodeDetail": "Code “{code}”",
+      "label": {
+        "SCENARIO_CODE": "Scenario codes",
+        "DUPLICATE_IDENTITY": "Duplicate identity/scenario/month",
+        "MISSING_IDENTITY": "Incomplete identity",
+        "INVALID_FREQUENCY": "Unknown frequency",
+        "NEGATIVE_MRR": "Negative MRR",
+        "BRIDGE_GAP": "Non-zero bridge gap",
+        "IDENTITY_GAP": "Non-zero identity gap",
+        "PS_DUPLICATE": "Duplicate Professional Services",
+        "PS_MRR_OVERLAP": "PS / MRR double counting",
+        "PS_INCOMPLETE": "PS without project or product",
+        "MISSING_PERIOD": "Missing months",
+        "MISSING_MRR": "Empty MRR",
+        "INVALID_LINE": "Invalid line"
+      },
+      "action": {
+        "SCENARIO_CODE": "Give each scenario a unique code.",
+        "DUPLICATE_IDENTITY": "Merge or delete the duplicate line.",
+        "MISSING_IDENTITY": "Fill in client, project and product.",
+        "INVALID_FREQUENCY": "Choose a valid frequency.",
+        "NEGATIVE_MRR": "Correct the amount (MRR ≥ 0).",
+        "BRIDGE_GAP": "Check the movements.",
+        "IDENTITY_GAP": "Check Carry-over, New and Upsell.",
+        "PS_DUPLICATE": "Delete the duplicate PS line.",
+        "PS_MRR_OVERLAP": "The same service cannot be both recurring and PS.",
+        "PS_INCOMPLETE": "Fill in project and product for billing.",
+        "MISSING_PERIOD": "Complete the series without creating an implicit zero.",
+        "MISSING_MRR": "Enter the amount or keep the draft.",
+        "INVALID_LINE": "Fix the entry."
+      },
+      "invalidLineInterpretation": "The line is not included in the totals.",
+      "duplicateInterpretation": "A duplicate can distort stocks and flows.",
+      "duplicateAction": "Fix before validation."
+    },
+    "create": {
+      "noMrrWarning": "The Fact_Revenue snapshot contains no value in the MRR column (column missing or snapshot predating this change): refresh Fact_Revenue (Data sources). The workbook's actual months are kept in the meantime.",
+      "noRevenueMtdWarning": "The Fact_Revenue snapshot contains no value in the Revenue MTD column (column missing or snapshot predating this change): Professional Services cannot be derived from it. Refresh Fact_Revenue (Data sources). The workbook's actual PS are kept in the meantime.",
+      "noRevenueMtdError": "Fact_Revenue contains no value in the Revenue MTD column (old snapshot or column missing): Professional Services depend on it, refresh Fact_Revenue from Data sources.",
+      "noForecastRevenueMtdError": "The extracted Power BI forecasts have no Revenue MTD column (old snapshot or column missing): forecast Professional Services depend on it, refresh the Power BI forecasts from Data sources.",
+      "noSnapshotWarning": "No Fact_Revenue snapshot: the workbook's actual months are kept for now. Refresh Fact_Revenue (Data sources), then use “Align with Fact_Revenue” on this draft: actual months must come from Fact_Revenue.",
+      "needSnapshot": "Refresh Fact_Revenue from Data sources before initializing the actual months.",
+      "noMrrError": "Fact_Revenue contains no value in the MRR column (old snapshot or column missing): refresh Fact_Revenue from Data sources.",
+      "forecastNotExtracted": "Power BI forecasts not extracted: only the actual months are loaded, the forecast is extended flat. Use “Refresh Power BI forecasts”.",
+      "noForecastLines": "No usable forecast line in Fact_Revenue (see the Source / Scenario discovery): forecast extended flat.",
+      "overlapCells": "Forecast: {count, plural, one {# code × month cell is} other {# code × month cells are}} fed by several Source / TransType (risk of double counting). See Data sources, Fact_Revenue check, and restrict the selected sources if needed.",
+      "flatMonths": "Forecast {code}: {count, plural, one {# horizon month} other {# horizon months}} without a Power BI line ({from} → {to}), extended flat.",
+      "refImported": "imported workbook",
+      "refActualMax": "maximum of the actual months",
+      "refDraftBeforeRefresh": "draft before refresh",
+      "alignUnmatched": "Alignment: {count, plural, one {# workbook line has} other {# workbook lines have}} no actual MRR in Fact_Revenue, set to 0 on the actual months (closing MRR removed: {amount}){hasTop, select, yes {; largest: {top}} other {}}.",
+      "alignBoundaryItem": "{scenario} {code} (workbook {file} / Fact_Revenue {actual})",
+      "alignBoundary": "Alignment: {count, plural, one {# code has} other {# codes have}} a closing MRR that differs between the workbook and Fact_Revenue; the workbook forecast is kept, so a movement appears the month after the closing. Largest differences: {top}."
+    },
+    "closing": {
+      "invalid": "Invalid closing month.",
+      "beforeOpening": "The closing must be after the horizon's opening month ({start}).",
+      "needFacts": "Refresh Fact_Revenue (Data sources): the new actual months are recalculated from the invoices.",
+      "noMrrData": "Fact_Revenue contains no value in the MRR column: refresh Fact_Revenue (Data sources)."
+    },
+    "horizon": {
+      "alreadyCovered": "Year {year} is already covered by the horizon ({end}).",
+      "tooLong": "The horizon cannot exceed {max} years (until {limit}).",
+      "baseYear": "{year} is part of this version's base horizon (at least one fiscal year after the closing): it cannot be removed.",
+      "edited": "Year {year} has been modified ({count, plural, one {# line differs} other {# lines differ}} from the December {previousYear} carry-over, for example: {sample}). Restore the carry-over or keep the year.",
+      "hasPs": "Year {year} contains {count, plural, one {# Professional Services item} other {# Professional Services items}}: delete them before removing the year."
+    },
+    "reconcile": {
+      "note": "The module's movements follow the DAX rule of the Power BI model (project code × scenario); the New / Upsell / Downsell / Churn blocks of the workbook are only used for this reconciliation.",
+      "category": {
+        "creation_year": "Code creation year: the DAX rule classifies every change in the calendar year of first activation as New, whereas the file classifies it as Upsell / Downsell / Churn",
+        "reactivation": "Restart after the creation year: Reactivation under the DAX rule, New in the file",
+        "new_product_on_active_code": "New product on an already active code: Upsell / Downsell of the code under the DAX rule (project code level), New in the file (product level)",
+        "product_stopped_on_active_code": "End of a product on a code that stays active: Downsell of the code under the DAX rule, Churn in the file",
+        "netting": "Offsetting between products of the same code: the DAX rule only keeps the net of the code, the file counts opposite movements separately",
+        "label_mismatch": "Same net amount but a different role in the workbook (increase written as Downsell, decrease written as Upsell, full stop written as Downsell): the DAX rule classifies by the sign and the level of the code",
+        "netting_zero": "Product changes that offset each other exactly at code level: no movement under the DAX rule",
+        "other": "Other difference (to be reviewed)"
+      }
+    },
+    "sanity": {
+      "psJump": "{label} · PS {year}: {total} versus {previous} in {previousYear} (more than 3 times). Compare with the sum of Revenue MTD in Power BI (Fact_Revenue check).",
+      "totalJump": "{scenario} · {month}: total MRR goes from {from} to {to} ({change}), beyond ±20%.",
+      "totalJumpMore": "{scenario}: {count, plural, one {# other month} other {# other months}} with a total MRR change above ±20%.",
+      "codeJump": "{scenario} · {month} · {code}: {type} of {delta} against a previous MRR of {previous} (more than 3 times).",
+      "newCodeLarge": "{scenario} · {month} · {code}: {type} of {amount}, more than 25% of the previous month's total MRR ({total}).",
+      "codeJumpMore": "{scenario}: {count, plural, one {# other code movement} other {# other code movements}} above 3 times the previous MRR.",
+      "totalVsReference": "{scenario}: total MRR reaches {peak}, more than 3 times the reference maximum ({reference}{label}). Check Fact_Revenue (Fact_Revenue check, Data sources).",
+      "notice": "Check: {message}",
+      "noticeCritical": "WARNING: {message}",
+      "capMore": "Check: {count, plural, one {# other plausibility notice} other {# other plausibility notices}}, detailed in the version's journal."
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "VALIDATED": "Validated",
+      "ARCHIVED": "Archived"
+    }
+  },
+  "journal": {
+    "mrr": {
+      "createEmpty": "Empty MRR created",
+      "importAligned": "Workbook import; actual months aligned with Fact_Revenue",
+      "importKeptNoMrr": "Workbook import; workbook actual months kept (no MRR in Fact_Revenue)",
+      "importKeptNoSnapshot": "Workbook import; workbook actual months kept (no Fact_Revenue snapshot)",
+      "createFactsForecast": "Initialized from Power BI (actual Fact_Revenue + model forecasts)",
+      "createFactsFlat": "Initialized from Fact_Revenue (flat forecast)"
+    },
+    "version": {
+      "draft": "Draft v{number} created from version v{from}",
+      "rename": "Version v{number} renamed “{label}”",
+      "unlabel": "Label of v{number} removed",
+      "validate": "Version v{number} validated",
+      "validateNote": "Version v{number} validated — {note}",
+      "discard": "Draft v{number} deleted",
+      "archive": "Version v{number} archived",
+      "horizonAdd": "Year {year} added (carry-over from {fromMonth})",
+      "horizonAddRange": "Years {first} to {last} added (carry-over from {fromMonth})",
+      "horizonRemove": "Year {year} removed (untouched, carry-over from December {previousYear})",
+      "closingLater": "Closing {from} → {to} ({months, plural, one {# month becomes} other {# months become}} actual, {values, plural, one {# forecast value} other {# forecast values}} replaced by the invoices)",
+      "closingEarlier": "Closing {from} → {to} ({months, plural, one {# month becomes} other {# months become}} forecast again)"
+    },
+    "actuals": {
+      "refresh": "Actual months refreshed"
+    },
+    "manage": {
+      "scenarioCreate": "Scenario created: {label}",
+      "scenarioRename": "Scenario renamed: {label}",
+      "scenarioDelete": "Scenario deleted: {label}",
+      "psSave": "Professional Services line saved: {label}",
+      "psDelete": "Professional Services line deleted: {label}"
+    }
+  },
+  "repo": {
+    "err": {
+      "notFound": "Version not found.",
+      "frozen": "A validated or archived version is frozen.",
+      "conflictDraft": "The draft was modified in the meantime: reload the page.",
+      "conflictVersion": "This version was modified in the meantime: reload the page.",
+      "conflictVersionTab": "This version was modified in the meantime (another tab or another user): reload the page.",
+      "badHorizon": "Invalid horizon.",
+      "needScenario": "At least one scenario is required.",
+      "badClosing": "Invalid closing month.",
+      "unknownScenarioLine": "Unknown scenario for line {client}.",
+      "unknownScenarioPs": "Unknown scenario for PS line {client}.",
+      "frozenHorizon": "This version is frozen: first create the next version to change the horizon.",
+      "archivedReadOnly": "Archived version: read-only.",
+      "amountUnreadable": "{label}: unreadable amount.",
+      "amountNegative": "{label}: MRR must be positive or zero.",
+      "psAmountLabel": "PS amount",
+      "scenarioCodeLabelRequired": "Scenario code and label are required.",
+      "scenarioCodeExists": "Scenario code {code} already exists.",
+      "scenarioSourceMissing": "Source scenario not found.",
+      "scenarioNotFound": "Scenario not found.",
+      "scenarioCodeRequired": "The scenario code is required.",
+      "scenarioLast": "A version must keep at least one scenario.",
+      "scenarioUnknownNewLine": "Unknown scenario for the new line.",
+      "identityRequired": "Client, project (code) and product are required.",
+      "unknownFrequency": "Unknown frequency.",
+      "lineNotFound": "MRR line not found.",
+      "lineIdentityLocked": "Line with actual months: its identity cannot change.",
+      "lineDeleteLocked": "Line with actual months: it cannot be deleted.",
+      "lineNotFoundForValue": "MRR line not found for a value.",
+      "monthOutOfHorizon": "Month outside the horizon: {month}.",
+      "monthActualLocked": "Month {month} is actual (≤ closing): it is locked.",
+      "psMonthOutOfHorizon": "PS month outside the horizon: {month}.",
+      "psMonthActualLocked": "Month {month} is actual (≤ closing): invoiced PS are locked.",
+      "psUnknownScenario": "Unknown scenario for the PS line.",
+      "psClientRequired": "PS client is required.",
+      "psNotFound": "PS line not found.",
+      "onlyDraftValidate": "Only a draft can be validated.",
+      "emptyMrr": "The MRR contains no line.",
+      "validationBlocked": "Validation impossible: {controls}.",
+      "onlyDraftDelete": "Only a draft can be deleted.",
+      "onlyValidatedArchive": "Only a validated version can be archived."
+    }
+  },
+  "edit": {
+    "scope": {
+      "future": "through the end of the horizon",
+      "month": "this month only",
+      "period": "over a period"
+    },
+    "summary": {
+      "movement": {
+        "add": "{type} added — {line}, {month}: {amount} ({scope})",
+        "modify": "{type} modified — {line}, {month}: {amount} ({scope})",
+        "cancel": "{type} deleted — {line}, {month}: {amount} ({scope})"
+      },
+      "level": "MRR changed — {line}, {month}: {before} → {after} ({scope})",
+      "attributes": "Line updated — {line}",
+      "deleteLine": "Line deleted — {line}",
+      "shift": "Shift {ofType} {range} — {line}: {amount}",
+      "shiftAmount": "Shift {ofType} {range} and amount {amount} → {newAmount} — {line}",
+      "undo": "Undo — {summary}"
+    },
+    "ofType": {
+      "New": "of the New",
+      "Reactivation": "of the Reactivation",
+      "Upsell": "of the Upsell",
+      "Downsell": "of the Downsell",
+      "Churn": "of the Churn",
+      "other": "of the {type}"
+    },
+    "shiftRange": "{elide, select, yes {from {from} to {to}} other {from {from} to {to}}}",
+    "errors": {
+      "actualMonth": "{month} is an actual month (up to the {closing} closing): it comes from invoices and stays locked.",
+      "lineNotFound": "MRR line not found in this scenario.",
+      "lineNotFoundShort": "MRR line not found.",
+      "pickLine": "Pick a line or describe the new line.",
+      "identityRequired": "Client, project (code) and product are required.",
+      "lineExists": "This line already exists in the scenario: select it instead.",
+      "wouldChangeActual": "The operation would change an actual month: it is refused.",
+      "invalidAmount": "Unreadable amount: {value}",
+      "identityLocked": "This line carries actual months from invoices: its identity (client, project, product) cannot change.",
+      "identityTaken": "Another line of the scenario already has this identity.",
+      "lineHasActuals": "This line carries actual months from invoices: it cannot be deleted. Stop it with a churn.",
+      "pickEndMonth": "Pick the last month of the period.",
+      "outOfHorizonShort": "Month outside the horizon.",
+      "invalidScope": "Invalid end of scope.",
+      "negativeMrr": "The operation would make MRR negative in {month}.",
+      "pickToMonth": "Pick the month the movement moves to.",
+      "shiftSameMonth": "The target month is the current month: nothing to shift.",
+      "shiftOutOfHorizon": "{month} is outside the horizon ({start} → {end}).",
+      "shiftNoMovement": "The requested movement does not exist in the original month.",
+      "noMovementAtMonth": "The requested movement does not exist in the effective month.",
+      "amountNonZero": "Enter a non-zero amount.",
+      "amountNonZeroDelete": "Enter a non-zero amount; to remove a movement, delete it.",
+      "signRule": "New, Reactivation and Upsell are positive; Downsell and Churn are negative.",
+      "levelRequired": "Enter an amount (0 to stop the line).",
+      "levelPositive": "MRR must be positive or zero.",
+      "noChange": "No change to save."
+    },
+    "notes": {
+      "compensating": "The following month carries an offsetting movement; check the preview.",
+      "reclassified": "In {month}, the movement {explain}{amountNote}",
+      "codeAmount": " Code amount: {amount} (the other lines of the code are included).",
+      "levelClass": "In {month}, code {code} {explain}",
+      "shiftLevels": "The line's MRR level only changes between {from} and {to}; the following months keep the same level.",
+      "shiftAmount": "The movement amount goes from {before} to {after}: from {month} onward, the line's MRR level follows the new amount.",
+      "shiftCollision": "{month} already has a movement for code {code} ({type} {prior}): the two are combined ({combined}).",
+      "shiftOthersRemain": "Other lines of the code keep a variation in {month} ({amount}).",
+      "shiftReclassified": "In {month}, the movement {explain} Code amount: {amount}.",
+      "firstActivity": "First activity of code {code}: {from} → {to}{crossing, select, yes {; the creation year changes from {fromYear} to {toYear} (variations in the creation year are New).} other {.}}",
+      "othersRemain": "Other lines of the code keep a variation that month.",
+      "reclassifiedLater": "Classification recalculated for the following months ({list})."
+    },
+    "explain": {
+      "will": {
+        "New": "will be classified as New: code {code} is new in {year} (first activity in {first}); any change in the creation year counts as New.",
+        "Reactivation": "will be classified as Reactivation: code {code} was at 0 the previous month after its creation year.",
+        "Churn": "will be classified as Churn: the MRR of code {code} drops to 0.",
+        "Upsell": "will be classified as Upsell: the MRR of code {code} increases while it was already active.",
+        "Downsell": "will be classified as Downsell: the MRR of code {code} decreases but stays positive."
+      },
+      "is": {
+        "New": "is classified as New: code {code} is new in {year} (first activity in {first}); any change in the creation year counts as New.",
+        "Reactivation": "is classified as Reactivation: code {code} was at 0 the previous month after its creation year.",
+        "Churn": "is classified as Churn: the MRR of code {code} drops to 0.",
+        "Upsell": "is classified as Upsell: the MRR of code {code} increases while it was already active.",
+        "Downsell": "is classified as Downsell: the MRR of code {code} decreases but stays positive."
+      },
+      "carryOver": "creates no movement: the total MRR of code {code} is unchanged (the lines of the code offset each other).",
+      "zero": "creates no movement: code {code} stays at 0."
+    }
+  },
+  "sheet": {
+    "typeHelp": {
+      "New": "Project code created during the year: any change in its MRR during the calendar year of first activation is a New (DAX rule).",
+      "Reactivation": "Project code resuming after being at 0 the previous month, after its creation year.",
+      "Upsell": "MRR increase on a project code that is already active.",
+      "Downsell": "MRR decrease on a project code that stays active.",
+      "Churn": "Full stop: the project code's MRR drops to zero."
+    },
+    "scope": {
+      "title": "Duration of the effect",
+      "future": {
+        "label": "From this month through the end of the horizon",
+        "hint": "Recommended: MRR stays at this level."
+      },
+      "month": {
+        "label": "This month only",
+        "hint": "The following month goes back to the previous level."
+      },
+      "period": {
+        "label": "Over a period",
+        "hint": "Through the chosen month (included)."
+      },
+      "lastMonth": "Last month included"
+    },
+    "metrics": {
+      "closing": "Closing MRR"
+    },
+    "impact": {
+      "title": "Impact on the MRR bridge",
+      "from": "from",
+      "to": "to",
+      "unchanged": "Bridge unchanged.",
+      "closingUnchanged": "Closing MRR unchanged.",
+      "enterAmount": "Enter an amount to see the impact.",
+      "pickLine": "Pick the line concerned first.",
+      "closingOf": "Closing MRR {month}",
+      "yearEnd": "MRR end {year}",
+      "bridgeMonths": "{count, plural, one {# bridge month changed.} other {# bridge months changed.}}"
+    },
+    "verb": {
+      "undo": "Undo",
+      "shift": "Shift",
+      "add": "Addition",
+      "cancel": "Deletion",
+      "modify": "Edit",
+      "level": "MRR level"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading history…",
+      "unavailable": "History unavailable.",
+      "empty": "No changes recorded for this movement. Movements coming from invoices or the import have no entry history.",
+      "deleted": "deleted",
+      "allMovements": "All movements · {period}",
+      "back": "Back to list"
+    },
+    "title": {
+      "list": "MRR movements",
+      "add": "Add a movement",
+      "modify": "Edit the movement"
+    },
+    "periodYear": "year {year}",
+    "list": {
+      "typeLabel": "Movement type",
+      "all": "All",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "monthLabel": "Month",
+      "wholeYear": "Whole year {year}",
+      "actualSuffix": " (actual)",
+      "historyButton": "History",
+      "actualBadge": "Actual",
+      "codeMrr": "Code MRR:",
+      "subCategories": "Breakdown by sub-category ({count})",
+      "edit": "Edit",
+      "delete": "Delete",
+      "count": "{count, plural, one {# movement} other {# movements}}"
+    },
+    "readonly": {
+      "validated": "Version v{number} is validated: it is frozen.",
+      "archived": "Archived version: read-only.",
+      "createVersion": "Create version v{number} to edit",
+      "actualMonth": "{month} is an actual month (up to the {closing} closing): figures come from invoices and cannot be edited here. Pick a forecast month to enter a movement."
+    },
+    "empty": {
+      "month": "{kind, select, all {No movements} other {No {type}}} in {month}",
+      "year": "{kind, select, all {No movements} other {No {type}}} in {year}",
+      "hint": "Add one: the MRR bridge updates immediately.",
+      "add": "Add a movement"
+    },
+    "form": {
+      "type": "Movement type",
+      "line": "Client, project and product",
+      "prevMrr": "Previous month MRR: {amount} · {frequency}",
+      "legendKnown": "Line known from Fact_Revenue · editable",
+      "legendNew": "New line · editable",
+      "client": "Client *",
+      "projectCode": "Project code (Long code) *",
+      "projectName": "Project name",
+      "product": "Product / sub-category *",
+      "frequency": "Billing frequency",
+      "vat": "VAT",
+      "vatUnknown": "To be completed",
+      "vatValue": "{value}%",
+      "monthModify": "Movement month",
+      "monthAdd": "Effective month",
+      "earlier": "Shift one month earlier",
+      "later": "Shift one month later",
+      "currentSuffix": " (current)",
+      "shiftOnly": "Shift: {from} → {to}, the amount stays the same.",
+      "shiftAndAmount": "Shift: {from} → {to}, amount {before} → {after}.",
+      "amount": "Monthly amount",
+      "fullStop": "Full stop ({amount})",
+      "amountError": "Enter a positive amount (two decimals at most).",
+      "shiftHelp": "The movement changes month. The line's MRR only varies between the two months; all following months keep the same level. You can also change the amount: the new amount applies from the arrival month, in the same save.",
+      "newLineRequired": "Fill in the client, project code and product of the new line.",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "submitAdd": "Add the movement",
+      "submitShift": "Shift the movement",
+      "submitShiftAmount": "Shift and change the amount",
+      "submitModify": "Save the change"
+    },
+    "frequency": {
+      "Monthly": "Monthly",
+      "Quarterly": "Quarterly",
+      "Semi-annual": "Semi-annual",
+      "Annual": "Annual"
+    },
+    "delete": {
+      "title": "Delete this movement?",
+      "description": "{type} of {amount} for code {code} in {month}.",
+      "recalculated": "The MRR bridge will be recalculated:",
+      "yearEnd": "MRR end {year}:",
+      "undoHint": "You can undo right after (« Undo » button).",
+      "keep": "Keep",
+      "confirm": "Delete the movement",
+      "failed": "Deletion not possible."
+    },
+    "incomplete": "Entry incomplete."
+  },
+  "shared": {
+    "actual": "Actual",
+    "forecast": "Forecast",
+    "closing": "Closing",
+    "opening": "Opening",
+    "carryOver": "Carry-over",
+    "movementTypes": {
+      "New": "New",
+      "Reactivation": "Reactivation",
+      "Upsell": "Upsell",
+      "Downsell": "Downsell",
+      "Churn": "Churn"
+    },
+    "actualLocked": "Actual (locked)",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "keep": "Keep",
+    "duplicate": "Duplicate…",
+    "deleteDraft": "Delete draft",
+    "deleteDraftTitle": "Delete draft v{number}?",
+    "newVersionFrom": "New version from v{number}",
+    "renameVersionTitle": "Rename version v{number}",
+    "renameVersionHint": "A free-form name helps tell apart versions of the same month.",
+    "renamePlaceholder": "Conservative assumptions…",
+    "closingMonth": "Closing {month}",
+    "quoted": "“{text}”",
+    "status": {
+      "DRAFT": "Draft",
+      "VALIDATED": "Validated",
+      "ARCHIVED": "Archived"
+    }
+  },
+  "charts": {
+    "axisThousands": "€{value}k",
+    "axisUnits": "€{value}",
+    "line": {
+      "title": "MRR trend",
+      "hint": "Closing MRR of each month, actual then forecast.",
+      "legendActual": "Actual (up to {closing})",
+      "summary": "Monthly MRR trend from {from} to {to}; actual months up to {closing}, forecast afterwards.",
+      "vsPrevious": "{amount} vs previous month",
+      "clickHint": "Click to see the month's movements"
+    },
+    "bars": {
+      "title": "Monthly breakdown",
+      "hint": "Carry-over + New + Reactivation + Upsell = closing MRR; Downsell and Churn (already deducted from the carry-over) below zero.",
+      "closingMrr": "Closing MRR",
+      "hideCarry": "Hide carry-over",
+      "showCarry": "Show carry-over",
+      "ariaLabel": "Monthly stacked bar chart: carry-over, New and Upsell above zero, Downsell and Churn below."
+    }
+  },
+  "dashboard": {
+    "splitAria": "Actual {actual}, forecast {forecast}",
+    "kpi": {
+      "endMrr": "MRR end of {year}",
+      "viewLines": "View lines",
+      "atClosing": "<figure>{amount}</figure> at closing ({month})",
+      "vsOpening": "vs {year} opening",
+      "revenue": "Revenue {year}",
+      "revenueSplit": "Licensing <figure>{licensing}</figure> · Services <figure>{services}</figure>",
+      "actualForecast": "Actual <figure>{actual}</figure> · Forecast <figure>{forecast}</figure>",
+      "ps": "Professional Services {year}",
+      "viewServices": "View services",
+      "newBusiness": "New business",
+      "viewList": "View list",
+      "actualForecastShort": "Actual <figure>{actual}</figure> · Fcst <figure>{forecast}</figure>"
+    },
+    "bridge": {
+      "title": "MRR bridge {year}",
+      "hint": "Click a movement in a forecast month to add, edit or delete it.",
+      "yearAria": "Bridge fiscal year",
+      "actualLocked": "Actual (locked)",
+      "editable": "Editable",
+      "month": "Month"
+    },
+    "cell": {
+      "viewActual": "View {type} for {month} (actual)",
+      "viewAria": "{type} for {month}: {value}. View details.",
+      "edit": "Edit {type} for {month}",
+      "editAria": "{type} for {month}: {value}. Edit."
+    }
+  },
+  "ps": {
+    "title": "Professional Services",
+    "hint": "Non-recurring services (amounts excl. VAT). Actual months come from invoices and stay locked.",
+    "add": "Add a service",
+    "client": "Client",
+    "project": "Project",
+    "product": "Product",
+    "month": "Month",
+    "amountExVat": "Amount excl. VAT",
+    "actions": "Actions",
+    "empty": "No services in this scenario.",
+    "dialog": {
+      "editTitle": "Edit service",
+      "description": "Amount excluding tax, on a forecast month.",
+      "fields": {
+        "client": "Client *",
+        "projectCode": "Project code *",
+        "projectName": "Project name",
+        "product": "Product *"
+      },
+      "amountLabel": "Amount excl. VAT (€)",
+      "vat": "VAT",
+      "vatToComplete": "To be completed"
+    },
+    "remove": {
+      "title": "Delete this service?"
+    }
+  },
+  "history": {
+    "controlsTitle": "Pre-validation checks",
+    "controlsHint": "A blocking anomaly prevents the version from being validated; the others are warnings.",
+    "journalTitle": "Change log",
+    "journalHint": "All versions of this MRR, from most recent to oldest.",
+    "noChanges": "No changes."
+  },
+  "versions": {
+    "emptyTitle": "Your first MRR",
+    "emptyText": "Start from an empty MRR, from Fact_Revenue invoices or from an Excel workbook in the Billing layout format. You can then create as many versions as needed.",
+    "emptyAction": "Choose a starting point",
+    "title": "MRR versions",
+    "hint": "A draft can be edited freely; a validated version is frozen (evolve it by creating the next version).",
+    "showArchived": "Show archived ({count})",
+    "columns": {
+      "version": "Version",
+      "status": "Status",
+      "closingMrr": "MRR at closing",
+      "yearEndMrr": "MRR at year end",
+      "content": "Content",
+      "author": "Author",
+      "modified": "Modified",
+      "actions": "Actions"
+    },
+    "origins": {
+      "empty": "Empty",
+      "fact_revenue": "Fact_Revenue",
+      "import": "Imported workbook",
+      "copy": "Copy",
+      "roll_forward": "Carry-forward"
+    },
+    "copyOfVersion": "copy of a version",
+    "content": "{scenarios, plural, one {# scenario} other {# scenarios}} · {lines, plural, one {# line} other {# lines}}",
+    "actionsAria": "Actions for version v{number}",
+    "menu": {
+      "open": "Open",
+      "rename": "Rename",
+      "archive": "Archive"
+    },
+    "archiveTitle": "Archive version v{number}?",
+    "archiveText": "The validated version is removed from the lists but remains available (show archived). It is never deleted.",
+    "deleteDraftText": "The draft for the {month} closing will be deleted along with its changes. This cannot be undone; the month becomes available again for a new MRR."
+  },
+  "workspace": {
+    "title": "Create / manage my MRR",
+    "descriptionVersion": "Steer your forecasts: from the monthly movement to annual revenue.",
+    "descriptionList": "Your MRR versions: resume a draft, evolve a validated version or start a new closing month.",
+    "operationFailed": "Operation failed.",
+    "exported": "Workbook exported in the Billing layout format.",
+    "exportFailed": "Export failed.",
+    "draftCreatedFrom": "Draft v{number} created from v{source}.",
+    "newMrr": "New MRR",
+    "validationBlocked": "Validation not possible: {reasons}",
+    "validateVersion": "Validate version",
+    "createVersion": "Create version v{number}",
+    "versionRenamed": "Version renamed.",
+    "versionArchived": "Version v{number} archived.",
+    "draftDeletedNumbered": "Draft v{number} deleted.",
+    "versions": "Versions",
+    "actualUntil": "Actual up to {month}, forecast afterwards",
+    "changeClosing": "Change closing",
+    "scenario": "Scenario",
+    "fiscalYear": "Fiscal year",
+    "fiscalYearOption": "Fiscal year {year}",
+    "addYear": "Add year {year}",
+    "importedActuals": "Workbook actuals: not aligned",
+    "importedActualsHint": "Actual months come from the imported workbook, not from Fact_Revenue.",
+    "actualsAligned": "Actual months aligned with Fact_Revenue.",
+    "alignActuals": "Align with Fact_Revenue",
+    "export": "Export",
+    "moreActions": "More actions",
+    "renameVersion": "Rename version",
+    "scenarioAddMenu": "Add a scenario (copy of the current one)",
+    "scenarioRename": "Rename scenario",
+    "scenarioDelete": "Delete scenario",
+    "deleteThisDraft": "Delete this draft",
+    "validatedNotice": "Validated version: it is frozen. Create version v{number} to evolve it.",
+    "tabs": {
+      "dashboard": "Dashboard",
+      "lines": "MRR lines",
+      "ps": "Professional Services",
+      "history": "History and checks"
+    },
+    "psSaved": "Service saved.",
+    "psDeleted": "Service deleted.",
+    "yearAdded": "Budget {target} added: December {lastYear} carried over to all months.",
+    "yearRemoved": "Last year removed.",
+    "closingMoved": "Closing moved to {month}.",
+    "forecastExtractFailed": "Forecast extraction failed.",
+    "forecastRefreshed": "Power BI forecasts refreshed.",
+    "draftCreated": "Draft created.",
+    "draftDeletedMonthFree": "Draft deleted: the month is available again.",
+    "draftDeleted": "Draft deleted.",
+    "validate": {
+      "title": "Validate version v{number}?",
+      "text": "It becomes the reference for the {month} closing and can feed the Billing layout. A validated version is frozen: to evolve it, you will create the next version.",
+      "notNow": "Not now",
+      "done": "Version v{number} validated."
+    },
+    "deleteDraftText": "The draft and its changes will be permanently deleted. The closing month becomes available again for a new MRR.",
+    "scenarioDialog": {
+      "addTitle": "Add a scenario",
+      "addText": "The new scenario copies the lines and values of the selected scenario.",
+      "deleteText": "Scenario {code} and all its lines will be deleted from this draft.",
+      "renameText": "The code identifies the scenario; the exported sheet name is derived from it.",
+      "code": "Code",
+      "name": "Name"
+    },
+    "undo": "Undo",
+    "undone": "Change undone.",
+    "undoFailed": "Undo failed.",
+    "editFailed": "Change failed."
+  },
+  "addYear": {
+    "title": "Budget for a future year",
+    "description": "The horizon currently runs through <b>{end}</b>. Add the next year, or skip several years: the years in between are created.",
+    "maxHorizon": "The horizon has reached its maximum length (ten years).",
+    "lastYear": "Last year of the budget",
+    "added": "{count, plural, one {Year {years} is added} other {Years {years} are added}}",
+    "previewSummary": "{added}: <figure>{months}</figure> forecast months, through {end}.",
+    "carryOver": "Every line, in all scenarios, carries over the MRR of {month} to all added months (<figure>{lines}</figure> {lines, plural, one {active line} other {active lines}}; a line at 0 stays at 0). Professional Services are not carried over: they are not recurring. Everything can be edited.",
+    "removeTitle": "Remove {year}",
+    "removeOk": "{year} is untouched (carried over from December {previous}, no PS): it can be removed.",
+    "remove": "Remove",
+    "close": "Close",
+    "addRange": "Add {from} to {to}",
+    "addOne": "Add year {year}"
+  },
+  "closing": {
+    "title": "Change the closing month",
+    "current": "Current closing: <b>{month}</b>. The boundary between actual and forecast months moves; the change is recorded in the journal.",
+    "newLabel": "New closing month",
+    "rule": "<b>Rule.</b> Closing moved later: the added months become actual and are recalculated from Fact_Revenue — forecasts already entered on these months are replaced by invoices. Closing moved earlier: the removed months become forecast again and editable, their values are kept.",
+    "loading": "Calculating the impact…",
+    "previewFailed": "Preview unavailable.",
+    "becomesActual": "{count, plural, one {# month becomes} other {# months become}} actual: {months}",
+    "nothingReplaced": "No forecast entered on these months: nothing is replaced.",
+    "replaced": "{overwritten, plural, one {# forecast value} other {# forecast values}} and {ps, plural, one {# forecast PS line} other {# forecast PS lines}} will be replaced by invoices.",
+    "andMore": "… and {count} more (details in the journal).",
+    "ack": "I understand that these forecasts will be replaced by the invoiced amounts.",
+    "addedLines": "{count, plural, one {# invoiced line} other {# invoiced lines}} missing from the MRR will be added.",
+    "becomesForecast": "{count, plural, one {# month becomes} other {# months become}} forecast again: {months}",
+    "kept": "Their current values are kept as a starting point and become editable.",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "confirm": "Change the closing"
+  },
+  "create": {
+    "title": "New MRR",
+    "description": "Choose how to start. Each creation adds a version v1, v2… for the closing month: nothing is overwritten.",
+    "startingPoint": "Starting point",
+    "mode": {
+      "empty": {
+        "title": "Empty MRR",
+        "hint": "You enter the lines one by one."
+      },
+      "facts": {
+        "title": "From Power BI",
+        "hint": "Actual months: Fact_Revenue (Pennylane / Legacy). Forecast: model lines by scenario."
+      },
+      "import": {
+        "title": "Import an Excel workbook",
+        "hint": "Same format as the file uploaded to the Billing base."
+      },
+      "duplicate": {
+        "title": "Duplicate a version",
+        "hint": "New draft copied from an existing version."
+      },
+      "factsDisabled": "Refresh Fact_Revenue first in Data sources."
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "VALIDATED": "Validated",
+      "ARCHIVED": "Archived"
+    },
+    "facts": {
+      "loaded": "What is loaded",
+      "actualItem": "<b>Actual months</b> (through the closing): Fact_Revenue lines whose Source is Pennylane or Legacy; MRR is the sum of the MRR column by Period (no spread amount).",
+      "forecastItem": "<b>Forecast months</b>: Fact_Revenue lines whose Source is anything else, by scenario (Scenario column: “Base case” → BC…), MRR from the MRR column by Period. Without an extracted forecast, the forecast is extended flat.",
+      "movementsItem": "Movements computed by project code × scenario (DAX rule, as in Power BI).",
+      "refresh": "Refresh Power BI forecasts",
+      "extracted": "{count, plural, one {# forecast line} other {# forecast lines}} extracted on {date}",
+      "none": "No forecast extracted: actual months only, forecast extended flat.",
+      "extractFailed": "Extraction failed.",
+      "errorSuffix": "Actual months will be loaded alone, with a flat forecast.",
+      "discovery": "Source / Scenario values found in Fact_Revenue ({count})",
+      "colSource": "Source",
+      "colTransType": "TransType",
+      "colScenario": "Scenario",
+      "colRows": "Lines",
+      "colUsage": "Usage",
+      "usageActual": "Actual",
+      "usageForecast": "Forecast"
+    },
+    "import": {
+      "workbook": "Workbook (.xlsx)",
+      "formats": "Recognized formats: “MRR final” (Summary, Board - Forecast, Sales - Funnel), three-scenario v6 and historical v2. The file is read in your browser.",
+      "reading": "Reading the workbook…",
+      "unreadable": "Unreadable workbook.",
+      "formatV2": "historical v2",
+      "formatV6": "MRR final / v6",
+      "fileFormat": "{name} · format {format}",
+      "scenarioLine": "{label}: {lines, plural, one {# line} other {# lines}}",
+      "psRows": "{count, plural, one {# Professional Services line} other {# Professional Services lines}}",
+      "closingLine": "Closing {month} · horizon {start} – {end}",
+      "closingUndetected": "not detected",
+      "closingSourceSuffix": " (source: {source})",
+      "alignedNote": "Actual months (through the closing) will be aligned with Fact_Revenue on creation: invoices always prevail. The workbook's forecast is kept.",
+      "noFactsNote": "No Fact_Revenue snapshot: the workbook's actual months will be kept for now. Refresh Fact_Revenue (Data sources), then use “Align with Fact_Revenue” on the draft."
+    },
+    "recon": {
+      "title": "Reconciliation with the workbook's movements",
+      "note": "The module's movements follow the DAX rule of the Power BI model (project code × scenario); the workbook's New / Upsell / Downsell / Churn blocks are only used for this reconciliation.",
+      "summary": "<figure>{matching}</figure> of <figure>{compared}</figure> months identical · {differences, plural, one {<figure>#</figure> difference} other {<figure>#</figure> differences}} by project code · Closing MRR: ",
+      "closingOk": "identical to the workbook for every month and scenario",
+      "closingKo": "{count, plural, one {# month differs} other {# months differ}}",
+      "hide": "Hide the details",
+      "show": "Show the details of the first differences",
+      "diffLine": "{scenario} · {month} · {code}: DAX {daxType} {daxAmount} — file New {newMrr} / Up {upsell} / Down {downsell} / Churn {churn}",
+      "category": {
+        "creation_year": "Creation year of the code: the DAX rule classifies every change in the calendar year of first activity as New, the file classifies it as Upsell / Downsell / Churn",
+        "reactivation": "Resumption after the creation year: Reactivation under the DAX rule, New in the file",
+        "new_product_on_active_code": "New product on an already active code: Upsell / Downsell of the code under the DAX rule (project code level), New in the file (product level)",
+        "product_stopped_on_active_code": "End of a product on a code that stays active: Downsell of the code under the DAX rule, Churn in the file",
+        "netting": "Offsetting between products of the same code: the DAX rule only keeps the net of the code, the file counts opposite movements separately",
+        "label_mismatch": "Same net amount, but different role in the workbook (increase written as Downsell, decrease written as Upsell, full stop written as Downsell): the DAX rule classifies by the sign and level of the code",
+        "netting_zero": "Product changes that offset each other exactly at code level: no movement under the DAX rule",
+        "other": "Other difference (to review)"
+      }
+    },
+    "duplicateLabel": "Version to duplicate",
+    "closingMonth": "Closing month",
+    "closingHint": "Months up to this date are actual, the following ones are forecast. Can be changed later.",
+    "versionName": "Version name (optional)",
+    "versionPlaceholder": "Prudent assumptions…",
+    "existsOne": "A version already exists",
+    "existsMany": "{count} versions already exist",
+    "existsFor": "{what} for {month}.",
+    "resume": "Resume the draft",
+    "confirmDelete": "Confirm deletion",
+    "deleteDraft": "Delete the draft",
+    "alsoCreate": "You can also create version v{number} alongside: existing versions remain untouched.",
+    "cancel": "Cancel",
+    "creating": "Creating…",
+    "submit": "Create version v{number}"
+  },
+  "picker": {
+    "newManual": "New manual line",
+    "describeBelow": "To be described below",
+    "placeholder": "Choose a client, a project and a product…",
+    "search": "Search for a client, a project code, a product…",
+    "empty": "No line found. Create it manually below.",
+    "newGroup": "New line",
+    "createManual": "Create a line manually",
+    "scenarioLines": "Scenario lines",
+    "knownGroup": "Known from Fact_Revenue (not yet in this scenario)",
+    "loading": "Loading invoices…",
+    "frequency": {
+      "Monthly": "Monthly",
+      "Quarterly": "Quarterly",
+      "Semi-annual": "Semi-annual",
+      "Annual": "Annual"
+    }
+  },
+  "lines": {
+    "title": "MRR lines {year}",
+    "hint": "Click a forecast month to change the line's MRR from that month on.",
+    "searchLabel": "Search for a line",
+    "searchPlaceholder": "Client, project, product…",
+    "add": "Add a line",
+    "colIdentity": "Client / Project / Product",
+    "editLine": "Edit the line",
+    "editMonth": "Edit the MRR of {month}",
+    "emptyScenario": "No line in this scenario.",
+    "emptySearch": "No line matches the search.",
+    "frequency": {
+      "Monthly": "Monthly",
+      "Quarterly": "Quarterly",
+      "Semi-annual": "Semi-annual",
+      "Annual": "Annual"
+    },
+    "level": {
+      "title": "MRR of {month}",
+      "invalidAmount": "Enter a positive amount (two decimals at most).",
+      "incomplete": "Incomplete entry.",
+      "newMrr": "New monthly MRR (0 to stop the line)",
+      "current": "Currently {amount}",
+      "scopeLabel": "Duration of the effect",
+      "scopeFuture": "From this month, through the end of the horizon",
+      "scopeMonth": "This month only",
+      "scopePeriod": "Over a period",
+      "lastMonth": "Last month concerned",
+      "yearEnd": "MRR end of {year}:",
+      "noEffect": "No effect on the year-end MRR.",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "attr": {
+      "title": "Edit the line",
+      "lockedDescription": "This line carries actual months: client, project code and product are locked. The project name, frequency, VAT and start date remain editable.",
+      "journalDescription": "Changes are recorded in the journal.",
+      "client": "Client",
+      "projectCode": "Project code (Long code)",
+      "projectName": "Project name",
+      "product": "Product",
+      "frequency": "Billing frequency",
+      "vat": "VAT",
+      "vatUnknown": "To be completed",
+      "vatValue": "{value}%",
+      "startDate": "Billing start date (optional)",
+      "confirmDelete": "Confirm deletion of the line",
+      "delete": "Delete the line"
+    }
+  },
+  "wbImport": {
+    "noLines": "No MRR or Professional Services line recognized.",
+    "closingSource": {
+      "chosen": "chosen",
+      "fileNameClosing": "file name (“Clôture du”)",
+      "fileName": "file name",
+      "forced": "forced",
+      "sheets": "sheets",
+      "Summary": "Summary"
+    }
+  },
+  "wbExport": {
+    "unrecognizedScenario": "The scenario “{label}” (sheet “{sheet}”) is not recognized by the Billing base: rename its sheet (Board - Forecast, Sales - Funnel…) before uploading it there.",
+    "duplicateScenario": "The scenarios “{first}” and “{second}” both target {code} in the Billing base.",
+    "psIncomplete": "Some Professional Services lines have no project code or product: fill them in.",
+    "validatedLabel": "MRR {month} · v{number} (validated on {date})",
+    "versionNotFound": "MRR version not found."
+  }
+}
