@@ -31,8 +31,8 @@ L’historique complet (date précédente, origine manuelle ou règle, acteur, i
 
 ## Brancher Power BI
 
-1. Dans Power BI Desktop : **Obtenir les données → Base de données PostgreSQL**. Serveur et base : ceux de la chaîne de connexion Neon (hôte `…neon.tech`, port 5432, SSL requis). Identifiants : un rôle Neon **en lecture seule** dédié à Power BI, limité à cette table (`GRANT SELECT ON overdue_payment_date TO <rôle>`). Ne pas réutiliser le rôle de l’application.
-2. Choisir la table `overdue_payment_date`, mode Importation. Filtrer `status = 'validated'` si seules les factures encore dues doivent recevoir une date.
+1. Dans Power BI Desktop : **Obtenir les données → Base de données PostgreSQL**. Serveur et base : ceux de la chaîne de connexion Neon (hôte `…neon.tech`, port 5432, SSL requis). Identifiants : le rôle Neon **en lecture seule** dédié à Power BI (`powerbi_reader`, voir `docs/facturation-powerbi.md`), qui n’a de droits que sur des **vues** : `GRANT SELECT ON overdue_payment_date_powerbi TO powerbi_reader`. Ne pas réutiliser le rôle de l’application ni lui donner de droits sur les tables brutes : le rôle n’a aucun droit sur `overdue_payment_date` ni sur `overdue_correction`.
+2. Choisir la vue `overdue_payment_date_powerbi` (mêmes colonnes que la table `overdue_payment_date`), mode Importation. Pour la seule date retenue par facture : vue `overdue_correction_powerbi` (`company_id`, `invoice_id`, `expected_date`, `revision`, `updated_at`). Filtrer `status = 'validated'` si seules les factures encore dues doivent recevoir une date.
 3. Dans Power Query, fusionner la table avec `Fact_Revenue` :
    - **Invoice ID** = `invoice_id`
    - **Invoice Line ID** = `invoice_line_id`
