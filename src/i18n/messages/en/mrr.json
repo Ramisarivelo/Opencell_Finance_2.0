@@ -407,7 +407,8 @@
       "firstActivity": "First activity of code {code}: {from} → {to}{crossing, select, yes {; the creation year changes from {fromYear} to {toYear} (variations in the creation year are New).} other {.}}",
       "othersRemain": "Other lines of the code keep a variation that month.",
       "reclassifiedLater": "Classification recalculated for the following months ({list}).",
-      "negativeMrr": "This will result in a negative MRR in {months} — is it a credit note? Confirm it in the “History and checks” tab."
+      "negativeMrr": "This will result in a negative MRR in {months} — is it a credit note? Confirm it in the “History and checks” tab.",
+      "negativeMrrRange": "This will result in a negative MRR from {from} to {to} ({count} months) — is it a credit note? Confirm it in the “History and checks” tab."
     },
     "explain": {
       "will": {

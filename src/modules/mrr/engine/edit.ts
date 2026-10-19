@@ -550,13 +550,13 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   if (negativeMonths.size) {
     const sorted = [...negativeMonths].sort();
     notes.push(
-      t("edit.notes.negativeMrr", {
-        months: `${sorted
-          .slice(0, 3)
-          .map((m) => f.month(m))
-          .join(", ")}${sorted.length > 3 ? " …" : ""}`,
-        count: sorted.length,
-      }),
+      sorted.length > 3
+        ? t("edit.notes.negativeMrrRange", {
+            from: f.month(sorted[0]),
+            to: f.month(sorted[sorted.length - 1]),
+            count: sorted.length,
+          })
+        : t("edit.notes.negativeMrr", { months: sorted.map((m) => f.month(m)).join(", ") }),
     );
   }
   const newType = afterCode.types[monthIdx];

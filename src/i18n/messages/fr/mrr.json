@@ -407,7 +407,8 @@
       "firstActivity": "Première activité du code {code} : {from} → {to}{crossing, select, yes { ; l''année de création passe de {fromYear} à {toYear} (les variations de l''année de création sont des New).} other {.}}",
       "othersRemain": "D'autres lignes du code gardent un écart ce mois-là.",
       "reclassifiedLater": "Classification recalculée sur les mois suivants ({list}).",
-      "negativeMrr": "Cela donnera un MRR négatif en {months} — s'agit-il d'un avoir ? À confirmer dans l'onglet « Historique et contrôles »."
+      "negativeMrr": "Cela donnera un MRR négatif en {months} — s'agit-il d'un avoir ? À confirmer dans l'onglet « Historique et contrôles ».",
+      "negativeMrrRange": "Cela donnera un MRR négatif de {from} à {to} ({count} mois) — s'agit-il d'un avoir ? À confirmer dans l'onglet « Historique et contrôles »."
     },
     "explain": {
       "will": {
