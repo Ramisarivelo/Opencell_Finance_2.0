@@ -10,12 +10,14 @@ import { requireUser } from "@/lib/server/session";
 import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
-import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engine/edit";
+import { type EditMeta, type EditRequest, editSummary, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
 import { MOVEMENT_TYPES, type MovementType } from "../engine/schema";
+import { mrrT } from "../i18n";
 import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
+import { currentLang } from "./lang";
 import {
   applyPatch,
   archiveVersion,
@@ -231,10 +233,12 @@ export type ReconciliationSummary = NonNullable<z.infer<typeof reconciliationSch
 /** Crée une version brouillon : vide, depuis Power BI, depuis un classeur, ou copie d'une version. */
 export async function createMrrVersion(input: CreateInput) {
   const user = await requireUser();
+  const lang = await currentLang();
   const db = await getDb();
   const label = z.string().trim().max(120).optional().parse(input.label);
   if (input.mode === "duplicate") {
     const copy = await duplicateVersion(db, {
+      lang,
       versionId: z.uuid().parse(input.sourceVersionId),
       actor: user.email,
       label,
@@ -249,29 +253,35 @@ export async function createMrrVersion(input: CreateInput) {
     horizon.end < closingMonth ||
     Number(horizon.end.slice(0, 4)) - Number(horizon.start.slice(0, 4)) > 10
   ) {
-    throw new Error(
-      "L'horizon doit inclure la clôture (après le mois d'ouverture) et ne pas dépasser dix ans.",
-    );
+    throw new Error(mrrT(lang)("actions.horizonInvalid"));
   }
   let versionId: string;
   let notices: string[] = [];
   if (input.mode === "empty") {
     const created = await createMrr(db, {
+      lang,
       closingMonth,
       content: { horizon, scenarios: DEFAULT_SCENARIOS, lines: [], ps: [] },
       origin: "empty",
       actualsSource: "none",
       actor: user.email,
       summary: "MRR vide créé",
+      msg: { code: "mrr.createEmpty" },
       label,
     });
     versionId = created.versionId;
   } else if (input.mode === "facts") {
-    const created = await createMrrFromFacts(db, { closingMonth, label, actor: user.email });
+    const created = await createMrrFromFacts(db, {
+      lang,
+      closingMonth,
+      label,
+      actor: user.email,
+    });
     versionId = created.versionId;
     notices = created.warnings;
   } else {
     const created = await createMrrFromImport(db, {
+      lang,
       content: imported as MrrContent,
       closingMonth,
       label,
@@ -288,7 +298,9 @@ export async function createMrrVersion(input: CreateInput) {
 /** « Nouvelle version à partir de vN » (copie d'une version validée ou brouillon). */
 export async function newMrrVersionFrom(versionId: string, label?: string) {
   const user = await requireUser();
+  const lang = await currentLang();
   const copy = await duplicateVersion(await getDb(), {
+    lang,
     versionId: z.uuid().parse(versionId),
     actor: user.email,
     label: z.string().trim().max(120).optional().parse(label),
@@ -298,20 +310,32 @@ export async function newMrrVersionFrom(versionId: string, label?: string) {
 
 export async function deleteMrrDraft(versionId: string, openVersionId?: string | null) {
   const user = await requireUser();
-  await discardDraft(await getDb(), { versionId: z.uuid().parse(versionId), actor: user.email });
+  const lang = await currentLang();
+  await discardDraft(await getDb(), {
+    lang,
+    versionId: z.uuid().parse(versionId),
+    actor: user.email,
+  });
   const keep = openVersionId && openVersionId !== versionId ? openVersionId : null;
   return mrrState(keep);
 }
 
 export async function archiveMrrVersion(versionId: string) {
   const user = await requireUser();
-  await archiveVersion(await getDb(), { versionId: z.uuid().parse(versionId), actor: user.email });
+  const lang = await currentLang();
+  await archiveVersion(await getDb(), {
+    lang,
+    versionId: z.uuid().parse(versionId),
+    actor: user.email,
+  });
   return mrrState(null);
 }
 
 export async function renameMrrVersion(versionId: string, label: string, openVersionId?: string | null) {
   const user = await requireUser();
+  const lang = await currentLang();
   await renameVersion(await getDb(), {
+    lang,
     versionId: z.uuid().parse(versionId),
     label: z.string().trim().max(120).parse(label),
     actor: user.email,
@@ -335,28 +359,31 @@ export async function editMrr(
   request: EditRequest,
 ): Promise<EditResult> {
   const user = await requireUser();
+  const lang = await currentLang();
   z.uuid().parse(versionId);
   z.uuid().parse(scenarioId);
   z.number().int().positive().parse(revision);
   const db = await getDb();
   const data = await loadVersion(db, versionId);
   const scenario = data?.scenarios.find((s) => s.id === scenarioId);
-  if (!data || !scenario) throw new Error("Scénario introuvable.");
-  if (data.version.status !== "DRAFT")
-    throw new Error("Cette version est figée : créez d'abord une nouvelle version à partir d'elle.");
+  if (!data || !scenario) throw new Error(mrrT(lang)("repo.err.scenarioNotFound"));
+  if (data.version.status !== "DRAFT") throw new Error(mrrT(lang)("actions.frozenEdit"));
   const parsedRequest = editSchema.parse(request);
   const lines = data.lines.filter((l) => l.scenarioId === scenarioId);
   const plan = planEdit(
-    { scenarioId, lines, horizon: data.horizon, closingMonth: data.closingMonth },
+    { scenarioId, lines, horizon: data.horizon, closingMonth: data.closingMonth, lang },
     parsedRequest,
   );
+  // Le journal garde un résumé français stable ; l'historique le rend dans la langue de chaque lecteur
+  // à partir des métadonnées (`editSummary`).
   const result = await applyPatch(db, {
+    lang,
     versionId,
     revision,
     patch: plan.patch,
     actor: user.email,
     kind: "mrr.edit",
-    summary: plan.summary,
+    summary: editSummary(plan.meta, "fr"),
     meta: { ...plan.meta, scenarioCode: scenario.code },
   });
   const undo = inversePatch(lines, plan.patch, result.ids);
@@ -383,8 +410,11 @@ const metaSchema = z.object({
   toMonth: month.optional(),
   type: z.enum(MOVEMENT_TYPES).optional(),
   toType: z.enum(MOVEMENT_TYPES).optional(),
+  scope: z.enum(["future", "month", "period"]).optional(),
+  endMonth: month.nullable().optional(),
   before: z.string().nullable().optional(),
   after: z.string().nullable().optional(),
+  undoOf: z.enum(["movement", "level", "attributes", "delete-line"]).optional(),
 });
 
 export async function undoMrrEdit(
@@ -395,27 +425,44 @@ export async function undoMrrEdit(
   originalMeta?: EditMeta,
 ) {
   const user = await requireUser();
+  const lang = await currentLang();
   z.uuid().parse(versionId);
   z.number().int().positive().parse(revision);
   const parsed = patchSchema.parse(patch) as MrrPatch;
   const db = await getDb();
+  // L'annulation apparaît dans l'historique du mouvement : avant / après inversés, nature d'origine conservée.
+  const undoMeta = originalMeta
+    ? (() => {
+        const m = metaSchema.parse(originalMeta);
+        return {
+          ...m,
+          kind: "undo" as const,
+          undoOf: m.kind === "undo" ? m.undoOf : m.kind,
+          before: m.after ?? null,
+          after: m.before ?? null,
+        };
+      })()
+    : null;
   const result = await applyPatch(db, {
+    lang,
     versionId,
     revision,
     patch: parsed,
     actor: user.email,
     kind: "mrr.undo",
-    summary: `Annulation — ${summary}`,
-    // L'annulation apparaît dans l'historique du mouvement : avant / après inversés.
-    meta: originalMeta
-      ? (() => {
-          const m = metaSchema.parse(originalMeta);
-          return { ...m, kind: "undo" as const, before: m.after ?? null, after: m.before ?? null };
-        })()
-      : null,
+    summary: undoMeta ? editSummary(undoMeta, "fr") : `Annulation — ${summary}`,
+    meta: undoMeta,
   });
   return mrrState(result.versionId);
 }
+
+const MANAGE_MSG = {
+  "scenario-create": "manage.scenarioCreate",
+  "scenario-rename": "manage.scenarioRename",
+  "scenario-delete": "manage.scenarioDelete",
+  "ps-save": "manage.psSave",
+  "ps-delete": "manage.psDelete",
+} as const;
 
 export async function manageMrr(
   versionId: string,
@@ -437,6 +484,7 @@ export async function manageMrr(
   },
 ) {
   const user = await requireUser();
+  const lang = await currentLang();
   z.uuid().parse(versionId);
   z.number().int().positive().parse(revision);
   const patch: MrrPatch = {};
@@ -482,22 +530,29 @@ export async function manageMrr(
       break;
     }
     default:
-      throw new Error("Action inconnue.");
+      throw new Error(mrrT(lang)("actions.unknownAction"));
   }
   const result = await applyPatch(await getDb(), {
+    lang,
     versionId,
     revision,
     patch,
     actor: user.email,
     kind: input.action,
     summary: `${input.action} : ${input.label ?? input.client ?? input.id ?? ""}`,
+    msg: {
+      code: MANAGE_MSG[input.action],
+      params: { label: input.label ?? input.client ?? input.id ?? "" },
+    },
   });
   return mrrState(result.versionId);
 }
 
 export async function validateMrr(versionId: string, revision: number) {
   const user = await requireUser();
+  const lang = await currentLang();
   await validateVersion(await getDb(), {
+    lang,
     versionId: z.uuid().parse(versionId),
     revision: z.number().int().positive().parse(revision),
     actor: user.email,
@@ -507,28 +562,29 @@ export async function validateMrr(versionId: string, revision: number) {
 
 export async function refreshMrrActuals(versionId: string, revision: number) {
   const user = await requireUser();
+  const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
   if (!data || data.version.status !== "DRAFT" || data.version.revision !== revision)
-    throw new Error("Rechargez le brouillon avant l'actualisation.");
+    throw new Error(mrrT(lang)("actions.reloadDraft"));
   const facts = await loadFactRevenueRows(db);
-  if (!facts.snapshot) throw new Error("Aucun instantané Fact_Revenue.");
+  if (!facts.snapshot) throw new Error(mrrT(lang)("actions.noSnapshot"));
   const actuals = deriveActuals(facts.lines, {
     closingMonth: data.closingMonth,
     fromMonth: data.horizon.start,
   });
   if (actuals.report.noMrrData) {
-    throw new Error(
-      "Fact_Revenue ne contient aucune valeur de la colonne MRR : actualisez Fact_Revenue depuis Sources de données avant d'aligner.",
-    );
+    throw new Error(mrrT(lang)("actions.noMrrColumn"));
   }
   const before = versionToContent(data);
   const aligned = alignActuals(before, actuals);
   const sanity = sanityWarnings(aligned.content, {
     referenceMax: maxTotalMrr(before),
-    referenceLabel: "brouillon avant actualisation",
+    referenceLabel: mrrT(lang)("engine.create.refDraftBeforeRefresh"),
+    lang,
   });
   const result = await replaceDraftContent(db, {
+    lang,
     versionId: data.version.id,
     expectedRevision: revision,
     content: aligned.content,
@@ -537,25 +593,27 @@ export async function refreshMrrActuals(versionId: string, revision: number) {
     actor: user.email,
     kind: "actuals.refresh",
     summary: "Actualisation des mois réels",
+    msg: { code: "actuals.refresh" },
     detail: { ...aligned.report, sanity },
   });
   return {
     ...(await mrrState(result.versionId)),
-    notices: [...alignmentNotices(aligned.report), ...capNotices(sanityNotices(sanity))],
+    notices: [...alignmentNotices(aligned.report, lang), ...capNotices(sanityNotices(sanity, lang), 8, lang)],
   };
 }
 
 /** Aperçu d'un changement de clôture : mois concernés et valeurs prévisionnelles qui seraient remplacées. */
 export async function previewClosingChange(versionId: string, newClosing: string) {
   await requireUser();
+  const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
-  if (!data) throw new Error("Version introuvable.");
-  if (data.version.status !== "DRAFT") throw new Error("Seul un brouillon peut changer de clôture.");
+  if (!data) throw new Error(mrrT(lang)("repo.err.notFound"));
+  if (data.version.status !== "DRAFT") throw new Error(mrrT(lang)("actions.onlyDraftClosing"));
   const target = month.parse(newClosing);
   try {
     const facts = target > data.closingMonth ? await loadFactRevenueRows(db) : null;
-    const plan = planClosingChange(data, target, facts ? (facts.snapshot ? facts.lines : null) : null);
+    const plan = planClosingChange(data, target, facts ? (facts.snapshot ? facts.lines : null) : null, lang);
     return {
       ok: true as const,
       from: plan.from,
@@ -578,21 +636,23 @@ export async function previewClosingChange(versionId: string, newClosing: string
 /** Change la clôture d'un brouillon (journalisé) ; les nouveaux mois réels sont recalculés depuis Fact_Revenue. */
 export async function changeMrrClosing(versionId: string, revision: number, newClosing: string) {
   const user = await requireUser();
+  const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
-  if (!data) throw new Error("Version introuvable.");
-  if (data.version.status !== "DRAFT") throw new Error("Seul un brouillon peut changer de clôture.");
+  if (!data) throw new Error(mrrT(lang)("repo.err.notFound"));
+  if (data.version.status !== "DRAFT") throw new Error(mrrT(lang)("actions.onlyDraftClosing"));
   const target = month.parse(newClosing);
   if (target === data.closingMonth) return mrrState(versionId);
   const facts = target > data.closingMonth ? await loadFactRevenueRows(db) : null;
   let plan: ReturnType<typeof planClosingChange>;
   try {
-    plan = planClosingChange(data, target, facts?.snapshot ? facts.lines : null);
+    plan = planClosingChange(data, target, facts?.snapshot ? facts.lines : null, lang);
   } catch (e) {
     if (e instanceof ClosingChangeError) throw new Error(e.message);
     throw e;
   }
   const result = await replaceDraftContent(db, {
+    lang,
     versionId: data.version.id,
     expectedRevision: z.number().int().positive().parse(revision),
     content: plan.content,
@@ -606,6 +666,21 @@ export async function changeMrrClosing(versionId: string, revision: number, newC
         ? `${plan.becomesActual.length} mois deviennent réels, ${plan.overwrittenCount} valeur(s) prévisionnelle(s) remplacée(s) par les factures`
         : `${plan.becomesForecast.length} mois redeviennent prévisionnels`
     })`,
+    msg:
+      plan.direction === "later"
+        ? {
+            code: "version.closingLater",
+            params: {
+              from: data.closingMonth,
+              to: target,
+              months: plan.becomesActual.length,
+              values: plan.overwrittenCount,
+            },
+          }
+        : {
+            code: "version.closingEarlier",
+            params: { from: data.closingMonth, to: target, months: plan.becomesForecast.length },
+          },
     detail: {
       from: data.closingMonth,
       to: target,
@@ -622,9 +697,10 @@ export async function changeMrrClosing(versionId: string, revision: number, newC
 /** Historique d'un mouvement (identité + mois + type) dans la famille de la version ouverte. */
 export async function mrrMovementHistory(versionId: string, filter: MovementHistoryFilter) {
   await requireUser();
+  const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
-  if (!data) throw new Error("Version introuvable.");
+  if (!data) throw new Error(mrrT(lang)("repo.err.notFound"));
   const parsed = z
     .object({
       scenarioCode: z.string().max(60).optional(),
@@ -666,7 +742,9 @@ export async function mrrCatalog(): Promise<CatalogItem[]> {
 /** Budget d'une année future : prolonge l'horizon du brouillon jusqu'à décembre de `targetYear`. */
 export async function addMrrYear(versionId: string, revision: number, targetYear: number) {
   const user = await requireUser();
+  const lang = await currentLang();
   const result = await extendHorizon(await getDb(), {
+    lang,
     versionId: z.uuid().parse(versionId),
     revision: z.number().int().positive().parse(revision),
     targetYear: z.number().int().min(2000).max(2100).parse(targetYear),
@@ -678,7 +756,9 @@ export async function addMrrYear(versionId: string, revision: number, targetYear
 /** Retire la dernière année ajoutée si elle est intacte (sinon refus avec explication). */
 export async function removeMrrLastYear(versionId: string, revision: number) {
   const user = await requireUser();
+  const lang = await currentLang();
   const result = await removeLastHorizonYear(await getDb(), {
+    lang,
     versionId: z.uuid().parse(versionId),
     revision: z.number().int().positive().parse(revision),
     actor: user.email,

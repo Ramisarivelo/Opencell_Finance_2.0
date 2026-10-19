@@ -1,7 +1,7 @@
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
+import { type Lang, mrrFormat, mrrT } from "../i18n";
 import type { MrrLine } from "./model";
 import type { MovementType } from "./schema";
 
@@ -146,28 +146,35 @@ export function buildCodeSeries(lines: MrrLine[], months: IsoMonth[]): CodeSerie
   }));
 }
 
-/** Raison lisible de la classification d'un mois (aperçu de l'éditeur). */
+/**
+ * Raison lisible de la classification d'un mois (aperçu de l'éditeur), dans la langue demandée.
+ * `tense` : « sera classé » (mouvement saisi) ou « est classé » (niveau de MRR modifié).
+ */
 export function explainClass(
   type: DaxClass,
   period: IsoMonth,
   firstPeriod: IsoMonth | null,
   code: string,
+  lang: Lang = "fr",
+  tense: "will" | "is" = "will",
 ): string {
+  const t = mrrT(lang);
   const year = period.slice(0, 4);
   switch (type) {
     case "New":
-      return `sera classé New : le code ${code} est nouveau en ${year} (première activité en ${frMonth(firstPeriod ?? period)}) ; toute variation de l'année de création est un New.`;
+      return t(`edit.explain.${tense}.New`, {
+        code,
+        year,
+        first: mrrFormat(lang).month(firstPeriod ?? period),
+      });
     case "Reactivation":
-      return `sera classé Reactivation : le code ${code} était à 0 le mois précédent après son année de création.`;
     case "Churn":
-      return `sera classé Churn : le MRR du code ${code} retombe à 0.`;
     case "Upsell":
-      return `sera classé Upsell : le MRR du code ${code} augmente alors qu'il était déjà actif.`;
     case "Downsell":
-      return `sera classé Downsell : le MRR du code ${code} baisse mais reste positif.`;
+      return t(`edit.explain.${tense}.${type}`, { code });
     case "Carry-over":
-      return `ne crée aucun mouvement : le MRR total du code ${code} est inchangé (les lignes du code se compensent).`;
+      return t("edit.explain.carryOver", { code });
     default:
-      return `ne crée aucun mouvement : le code ${code} reste à 0.`;
+      return t("edit.explain.zero", { code });
   }
 }

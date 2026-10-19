@@ -1,9 +1,10 @@
+import { getTranslations } from "next-intl/server";
 import { BillingWorkspace } from "@/modules/billing/workspace";
-import { MODULES } from "@/modules/registry";
 
-const entry = MODULES.find((m) => m.key === "billing");
-
-export const metadata = { title: entry?.title };
+export async function generateMetadata() {
+  const t = await getTranslations("shell");
+  return { title: t("nav.modules.billing.title") };
+}
 
 export default function Page() {
   return <BillingWorkspace />;

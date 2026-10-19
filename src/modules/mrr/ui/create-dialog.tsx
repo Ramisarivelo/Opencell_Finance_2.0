@@ -1,7 +1,8 @@
 "use client";
 
 import { Copy, DatabaseZap, FilePlus2, FileSpreadsheet, Loader2, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,38 +15,28 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { addMonths } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
-import { VERSION_STATUS_LABELS } from "../engine/model";
 import type { CreateInput, MrrState } from "../server/actions";
 import type { VersionListItem } from "../server/repository";
 import { type ImportedMrr, parseMrrWorkbook } from "../workbook";
+import { useAmounts } from "./use-amounts";
 
 type Mode = CreateInput["mode"];
 
-const MODES: { value: Mode; title: string; hint: string; icon: typeof FilePlus2 }[] = [
-  { value: "empty", title: "MRR vide", hint: "Vous saisissez les lignes une à une.", icon: FilePlus2 },
-  {
-    value: "facts",
-    title: "À partir de Power BI",
-    hint: "Mois réels : Fact_Revenue (Pennylane / Legacy). Prévisions : lignes du modèle par scénario.",
-    icon: DatabaseZap,
-  },
-  {
-    value: "import",
-    title: "Importer un classeur Excel",
-    hint: "Même format que le fichier déposé dans la Base de facturation.",
-    icon: FileSpreadsheet,
-  },
-  {
-    value: "duplicate",
-    title: "Dupliquer une version",
-    hint: "Nouveau brouillon copié d'une version existante.",
-    icon: Copy,
-  },
+const MODES: { value: Mode; icon: typeof FilePlus2 }[] = [
+  { value: "empty", icon: FilePlus2 },
+  { value: "facts", icon: DatabaseZap },
+  { value: "import", icon: FileSpreadsheet },
+  { value: "duplicate", icon: Copy },
 ];
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
+
+/** Codes de source de clôture traduits (`wbImport.closingSource`) ; toute autre valeur s'affiche telle quelle. */
+const CLOSING_SOURCES = new Set(["chosen", "fileNameClosing", "fileName", "forced", "sheets", "Summary"]);
+
+const bold = (chunks: ReactNode) => <strong>{chunks}</strong>;
+const figure = (chunks: ReactNode) => <span className="figure">{chunks}</span>;
 
 export function CreateDialog({
   open,
@@ -74,6 +65,10 @@ export function CreateDialog({
   onOpenVersion: (id: string) => void;
   onDeleteDraft: (id: string) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.create");
+  const locale = useLocale();
+  const lang = locale === "en" ? "en" : "fr";
+  const { f } = useAmounts();
   const id = useId();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [closing, setClosing] = useState(addMonths(new Date().toISOString().slice(0, 7), -1));
@@ -108,16 +103,22 @@ export function CreateDialog({
     if (!next) return;
     setParsing(true);
     try {
-      const result = await parseMrrWorkbook(next, next.name);
+      const result = await parseMrrWorkbook(next, next.name, { lang });
       setParsed(result);
       if (result.closingMonth) setClosing(result.closingMonth);
     } catch (e) {
-      setParseError(e instanceof Error ? e.message : "Classeur illisible.");
+      setParseError(e instanceof Error ? e.message : t("import.unreadable"));
     } finally {
       setParsing(false);
     }
   }
 
+  const tSource = useTranslations("mrr.wbImport.closingSource");
+  const closingSourceText = parsed?.closingSource
+    ? CLOSING_SOURCES.has(parsed.closingSource)
+      ? tSource(parsed.closingSource)
+      : parsed.closingSource
+    : "";
   const source = versions.find((v) => v.id === sourceId);
   const effectiveClosing = mode === "duplicate" && source ? source.closingMonth : closing;
   const sameMonth = useMemo(
@@ -164,14 +165,11 @@ export function CreateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] gap-4 overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-semibold text-ink">Nouveau MRR</DialogTitle>
-          <DialogDescription>
-            Choisissez comment démarrer. Chaque création ajoute une version v1, v2… pour le mois de clôture :
-            rien n'est écrasé.
-          </DialogDescription>
+          <DialogTitle className="font-heading text-lg font-semibold text-ink">{t("title")}</DialogTitle>
+          <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
 
-        <div role="radiogroup" aria-label="Point de départ" className="grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label={t("startingPoint")} className="grid gap-2 sm:grid-cols-2">
           {MODES.map((m) => {
             const disabled =
               (m.value === "facts" && !factsAvailable) || (m.value === "duplicate" && versions.length === 0);
@@ -191,11 +189,9 @@ export function CreateDialog({
               >
                 <m.icon className="mt-0.5 size-5 shrink-0 text-brand-text" aria-hidden strokeWidth={1.8} />
                 <span className="min-w-0">
-                  <span className="block font-medium text-ink">{m.title}</span>
+                  <span className="block font-medium text-ink">{t(`mode.${m.value}.title`)}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {disabled && m.value === "facts"
-                      ? "Actualisez d'abord Fact_Revenue dans Sources de données."
-                      : m.hint}
+                    {disabled && m.value === "facts" ? t("mode.factsDisabled") : t(`mode.${m.value}.hint`)}
                   </span>
                 </span>
               </button>
@@ -205,18 +201,11 @@ export function CreateDialog({
 
         {mode === "facts" && (
           <div className="space-y-2 rounded-lg border bg-card/60 p-3 text-sm">
-            <p className="font-medium text-ink">Ce qui est chargé</p>
+            <p className="font-medium text-ink">{t("facts.loaded")}</p>
             <ul className="list-disc space-y-1 pl-5 text-xs text-ink-2">
-              <li>
-                <strong>Mois réels</strong> (jusqu'à la clôture) : lignes de Fact_Revenue dont la Source est
-                Pennylane ou Legacy ; le MRR est la somme de la colonne MRR par Period (aucun montant étalé).
-              </li>
-              <li>
-                <strong>Mois de prévision</strong> : lignes de Fact_Revenue dont la Source est autre, par
-                scénario (colonne Scenario : « Base case » → BC…), MRR de la colonne MRR par Period. Sans
-                prévision extraite, la prévision est prolongée à plat.
-              </li>
-              <li>Mouvements calculés par code projet × scénario (règle DAX, comme Power BI).</li>
+              <li>{t.rich("facts.actualItem", { b: bold })}</li>
+              <li>{t.rich("facts.forecastItem", { b: bold })}</li>
+              <li>{t("facts.movementsItem")}</li>
             </ul>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -229,7 +218,7 @@ export function CreateDialog({
                   try {
                     await onRefreshForecast();
                   } catch (e) {
-                    setForecastError(e instanceof Error ? e.message : "Extraction impossible.");
+                    setForecastError(e instanceof Error ? e.message : t("facts.extractFailed"));
                   } finally {
                     setForecastBusy(false);
                   }
@@ -240,17 +229,23 @@ export function CreateDialog({
                 ) : (
                   <DatabaseZap aria-hidden />
                 )}{" "}
-                Actualiser les prévisions Power BI
+                {t("facts.refresh")}
               </Button>
               <span className="text-xs text-muted-foreground">
                 {forecast.available
-                  ? `${forecast.rowCount} ligne(s) prévisionnelle(s) extraite(s) le ${new Date(forecast.fetchedAt as string).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`
-                  : "Aucune prévision extraite : mois réels seuls, prévision prolongée à plat."}
+                  ? t("facts.extracted", {
+                      count: forecast.rowCount,
+                      date: new Date(forecast.fetchedAt as string).toLocaleString(
+                        lang === "fr" ? "fr-FR" : "en-GB",
+                        { dateStyle: "short", timeStyle: "short" },
+                      ),
+                    })
+                  : t("facts.none")}
               </span>
             </div>
             {forecastError && (
               <p role="alert" className="rounded-md bg-warning-tint p-2 text-xs text-warning">
-                {forecastError} Les mois réels seront chargés seuls, avec une prévision à plat.
+                {forecastError} {t("facts.errorSuffix")}
               </p>
             )}
             {forecast.warnings.map((w) => (
@@ -261,16 +256,16 @@ export function CreateDialog({
             {forecast.available && forecast.discovery.length > 0 && (
               <details className="text-xs">
                 <summary className="cursor-pointer text-brand-text">
-                  Valeurs Source / Scénario trouvées dans Fact_Revenue ({forecast.discovery.length})
+                  {t("facts.discovery", { count: forecast.discovery.length })}
                 </summary>
                 <table className="mt-1 w-full">
                   <thead>
                     <tr className="text-left text-muted-foreground">
-                      <th className="py-0.5 font-medium">Source</th>
-                      <th className="font-medium">TransType</th>
-                      <th className="font-medium">Scénario</th>
-                      <th className="text-right font-medium">Lignes</th>
-                      <th className="pl-2 font-medium">Usage</th>
+                      <th className="py-0.5 font-medium">{t("facts.colSource")}</th>
+                      <th className="font-medium">{t("facts.colTransType")}</th>
+                      <th className="font-medium">{t("facts.colScenario")}</th>
+                      <th className="text-right font-medium">{t("facts.colRows")}</th>
+                      <th className="pl-2 font-medium">{t("facts.colUsage")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -280,7 +275,7 @@ export function CreateDialog({
                         <td>{d.transType ?? "—"}</td>
                         <td>{d.scenario ?? "—"}</td>
                         <td className="figure text-right">{d.rows}</td>
-                        <td className="pl-2">{d.real ? "Réel" : "Prévision"}</td>
+                        <td className="pl-2">{d.real ? t("facts.usageActual") : t("facts.usageForecast")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -293,7 +288,7 @@ export function CreateDialog({
         {mode === "import" && (
           <div className="space-y-2 rounded-lg border bg-card/60 p-3">
             <label htmlFor={`${id}-file`} className="text-sm font-medium text-ink">
-              Classeur (.xlsx)
+              {t("import.workbook")}
             </label>
             <Input
               id={`${id}-file`}
@@ -301,13 +296,10 @@ export function CreateDialog({
               accept=".xlsx,.xlsm"
               onChange={(e) => pick(e.target.files?.[0] ?? null)}
             />
-            <p className="text-xs text-muted-foreground">
-              Formats reconnus : « MRR final » (Summary, Board - Forecast, Sales - Funnel), v6 à trois
-              scénarios et v2 historique. Le fichier est lu dans votre navigateur.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("import.formats")}</p>
             {parsing && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" aria-hidden /> Lecture du classeur…
+                <Loader2 className="size-4 animate-spin" aria-hidden /> {t("import.reading")}
               </p>
             )}
             {parseError && (
@@ -321,20 +313,30 @@ export function CreateDialog({
             {parsed && (
               <div className="space-y-1.5 rounded-md bg-success-tint p-2.5 text-sm text-ink">
                 <p className="font-medium text-success">
-                  {file?.name} · format {parsed.format === "v2" ? "v2 historique" : "MRR final / v6"}
+                  {t("import.fileFormat", {
+                    name: file?.name ?? "",
+                    format: parsed.format === "v2" ? t("import.formatV2") : t("import.formatV6"),
+                  })}
                 </p>
                 <ul className="text-xs text-ink-2">
                   {parsed.scenarios.map((s) => (
                     <li key={s.code}>
-                      <span className="figure">{s.code}</span> · {s.label} : {s.lines} ligne
-                      {s.lines > 1 ? "s" : ""}
+                      <span className="figure">{s.code}</span> ·{" "}
+                      {t("import.scenarioLine", { label: s.label, lines: s.lines })}
                     </li>
                   ))}
-                  <li>{parsed.psRows} ligne(s) de Professional Services</li>
+                  <li>{t("import.psRows", { count: parsed.psRows })}</li>
                   <li>
-                    Clôture {parsed.closingMonth ? frMonth(parsed.closingMonth, true) : "non détectée"}
-                    {parsed.closingSource ? ` (source : ${parsed.closingSource})` : ""} · horizon{" "}
-                    {frMonth(parsed.content.horizon.start)} – {frMonth(parsed.content.horizon.end)}
+                    {t("import.closingLine", {
+                      month: parsed.closingMonth
+                        ? f.month(parsed.closingMonth, true)
+                        : t("import.closingUndetected"),
+                      start: f.month(parsed.content.horizon.start),
+                      end: f.month(parsed.content.horizon.end),
+                    })}
+                    {parsed.closingSource
+                      ? t("import.closingSourceSuffix", { source: closingSourceText })
+                      : ""}
                   </li>
                 </ul>
                 {parsed.warnings.slice(0, 2).map((w) => (
@@ -346,28 +348,21 @@ export function CreateDialog({
             )}
             {parsed && <ReconciliationPreview report={parsed.reconciliation} />}
             {factsAvailable ? (
-              <p className="rounded-md bg-info-tint p-2 text-xs text-info">
-                Les mois réels (jusqu'à la clôture) seront alignés sur Fact_Revenue à la création : ce sont
-                toujours les factures qui font foi. La prévision du classeur est conservée.
-              </p>
+              <p className="rounded-md bg-info-tint p-2 text-xs text-info">{t("import.alignedNote")}</p>
             ) : (
-              <p className="rounded-md bg-warning-tint p-2 text-xs text-warning">
-                Aucun instantané Fact_Revenue : les mois réels du classeur seront conservés pour l'instant.
-                Actualisez Fact_Revenue (Sources de données), puis utilisez « Aligner sur Fact_Revenue » sur
-                le brouillon.
-              </p>
+              <p className="rounded-md bg-warning-tint p-2 text-xs text-warning">{t("import.noFactsNote")}</p>
             )}
           </div>
         )}
 
         {mode === "duplicate" && (
           <label className="block space-y-1 text-sm font-medium text-ink">
-            Version à dupliquer
+            {t("duplicateLabel")}
             <select className={field} value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
               {versions.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {frMonth(v.closingMonth)} · v{v.number}
-                  {v.label ? ` « ${v.label} »` : ""} · {VERSION_STATUS_LABELS[v.status]}
+                  {f.month(v.closingMonth)} · v{v.number}
+                  {v.label ? ` « ${v.label} »` : ""} · {t(`status.${v.status}`)}
                 </option>
               ))}
             </select>
@@ -378,7 +373,7 @@ export function CreateDialog({
           {mode !== "duplicate" && (
             <div className="space-y-1">
               <label htmlFor={`${id}-closing`} className="text-sm font-medium text-ink">
-                Mois de clôture
+                {t("closingMonth")}
               </label>
               <Input
                 id={`${id}-closing`}
@@ -386,20 +381,18 @@ export function CreateDialog({
                 value={closing}
                 onChange={(e) => setClosing(e.target.value)}
               />
-              <span className="block text-xs font-normal text-muted-foreground">
-                Les mois jusqu'à cette date sont réels, les suivants prévisionnels. Modifiable plus tard.
-              </span>
+              <span className="block text-xs font-normal text-muted-foreground">{t("closingHint")}</span>
             </div>
           )}
           <div className={cn("space-y-1", mode === "duplicate" && "sm:col-span-2")}>
             <label htmlFor={`${id}-label`} className="text-sm font-medium text-ink">
-              Nom de la version (facultatif)
+              {t("versionName")}
             </label>
             <Input
               id={`${id}-label`}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Hypothèses prudentes…"
+              placeholder={t("versionPlaceholder")}
               maxLength={120}
             />
           </div>
@@ -417,10 +410,11 @@ export function CreateDialog({
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
               )}
               <span>
-                {sameMonth.length === 1
-                  ? "Une version existe déjà"
-                  : `${sameMonth.length} versions existent déjà`}{" "}
-                pour {frMonth(effectiveClosing, true)}.
+                {t("existsFor", {
+                  what:
+                    sameMonth.length === 1 ? t("existsOne") : t("existsMany", { count: sameMonth.length }),
+                  month: f.month(effectiveClosing, true),
+                })}
               </span>
             </p>
             <ul className="space-y-1.5">
@@ -429,7 +423,7 @@ export function CreateDialog({
                   <span className="figure font-medium">v{v.number}</span>
                   {v.label && <span className="text-ink-2">« {v.label} »</span>}
                   <Badge variant={v.status === "VALIDATED" ? "success" : "warning"}>
-                    {VERSION_STATUS_LABELS[v.status]}
+                    {t(`status.${v.status}`)}
                   </Badge>
                   {v.status === "DRAFT" && (
                     <span className="ml-auto flex flex-wrap gap-1">
@@ -441,7 +435,7 @@ export function CreateDialog({
                           onOpenChange(false);
                         }}
                       >
-                        Reprendre le brouillon
+                        {t("resume")}
                       </Button>
                       {confirmDraft === v.id ? (
                         <Button
@@ -453,11 +447,11 @@ export function CreateDialog({
                             setConfirmDraft(null);
                           }}
                         >
-                          Confirmer la suppression
+                          {t("confirmDelete")}
                         </Button>
                       ) : (
                         <Button size="sm" variant="ghost" onClick={() => setConfirmDraft(v.id)}>
-                          Supprimer le brouillon
+                          {t("deleteDraft")}
                         </Button>
                       )}
                     </span>
@@ -465,19 +459,16 @@ export function CreateDialog({
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-muted-foreground">
-              Vous pouvez aussi créer la version v{nextNumber} à côté : les versions existantes restent
-              intactes.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("alsoCreate", { number: nextNumber })}</p>
           </div>
         )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Annuler
+            {t("cancel")}
           </Button>
           <Button onClick={submit} disabled={busy || !ready}>
-            {busy ? "Création…" : `Créer la version v${nextNumber}`}
+            {busy ? t("creating") : t("submit", { number: nextNumber })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -486,26 +477,30 @@ export function CreateDialog({
 }
 
 function ReconciliationPreview({ report }: { report: ImportedMrr["reconciliation"] }) {
+  const t = useTranslations("mrr.create.recon");
   const [open, setOpen] = useState(false);
   return (
     <div className="space-y-1.5 rounded-md border bg-card p-2.5 text-xs">
-      <p className="font-medium text-ink">Rapprochement avec les mouvements du classeur</p>
-      <p className="text-muted-foreground">{report.note}</p>
+      <p className="font-medium text-ink">{t("title")}</p>
+      <p className="text-muted-foreground">{t("note")}</p>
       <p>
-        <span className="figure">{report.matchingMonths}</span> mois sur{" "}
-        <span className="figure">{report.comparedMonths}</span> identiques ·{" "}
-        <span className="figure">{report.differenceCount}</span> écart(s) par code projet · MRR de clôture :{" "}
+        {t.rich("summary", {
+          matching: report.matchingMonths,
+          compared: report.comparedMonths,
+          differences: report.differenceCount,
+          figure,
+        })}
         {report.closingMismatches === 0 ? (
-          <span className="text-success">identique au classeur pour chaque mois et scénario</span>
+          <span className="text-success">{t("closingOk")}</span>
         ) : (
-          <span className="text-destructive">{report.closingMismatches} mois différent(s)</span>
+          <span className="text-destructive">{t("closingKo", { count: report.closingMismatches })}</span>
         )}
       </p>
       {report.categories.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-5 text-ink-2">
           {report.categories.map((c) => (
             <li key={c.category}>
-              <span className="figure">{c.count}</span> × {c.label}
+              <span className="figure">{c.count}</span> × {t(`category.${c.category}`)}
             </li>
           ))}
         </ul>
@@ -517,14 +512,23 @@ function ReconciliationPreview({ report }: { report: ImportedMrr["reconciliation
             className="text-brand-text underline-offset-2 hover:underline"
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "Masquer le détail" : "Voir le détail des premiers écarts"}
+            {open ? t("hide") : t("show")}
           </button>
           {open && (
             <ul className="max-h-40 space-y-0.5 overflow-y-auto">
               {report.differences.slice(0, 40).map((d) => (
                 <li key={`${d.scenario}|${d.month}|${d.projectCode}`} className="figure">
-                  {d.scenario} · {d.month} · {d.projectCode} : DAX {d.daxType} {d.daxAmount} — fichier New{" "}
-                  {d.file.newMrr} / Up {d.file.upsell} / Down {d.file.downsell} / Churn {d.file.churn}
+                  {t("diffLine", {
+                    scenario: d.scenario,
+                    month: d.month,
+                    code: d.projectCode,
+                    daxType: d.daxType,
+                    daxAmount: d.daxAmount,
+                    newMrr: d.file.newMrr,
+                    upsell: d.file.upsell,
+                    downsell: d.file.downsell,
+                    churn: d.file.churn,
+                  })}
                 </li>
               ))}
             </ul>

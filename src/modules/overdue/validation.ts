@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { type IsoDate, isIsoDate } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
 import { overdueCorrection, overdueDateChange, overdueInvoice } from "@/lib/db/schema";
+import { OverdueError } from "./errors";
 import { type PaymentInvoice, writePaymentRows } from "./payment-dates";
 import { DEFAULT_RULE_DAYS, expectedDate as ruleDate } from "./rules";
 import type { DateChange, InvoiceLine, Origin } from "./types";
@@ -15,7 +16,7 @@ import type { DateChange, InvoiceLine, Origin } from "./types";
  * Une facture avec une ligne dans `overdue_correction` est « Traitée ».
  */
 
-export class ValidationConflict extends Error {}
+export class ValidationConflict extends OverdueError {}
 
 export type ValidationItem = {
   invoiceId: string;
@@ -60,13 +61,15 @@ export async function validatePaymentDates(
   );
   if (items.length === 0) return { validated: 0, unchanged: 0, paymentRows: 0, revisions: {} };
   for (const item of items) {
-    if (!isIsoDate(item.expectedDate)) throw new Error("Une date attendue est vide ou invalide.");
-    if (item.origin !== "manual" && item.origin !== "rule") throw new Error("Origine de date invalide.");
+    if (!isIsoDate(item.expectedDate))
+      throw new OverdueError("invalidDate", "Une date attendue est vide ou invalide.");
+    if (item.origin !== "manual" && item.origin !== "rule")
+      throw new OverdueError("invalidOrigin", "Origine de date invalide.");
     if (
       item.origin === "rule" &&
       (item.ruleDays === null || !Number.isInteger(item.ruleDays) || item.ruleDays < 0)
     ) {
-      throw new Error("Délai de la règle invalide.");
+      throw new OverdueError("invalidRule", "Délai de la règle invalide.");
     }
   }
   try {
@@ -89,11 +92,18 @@ export async function validatePaymentDates(
         const invoice = byId.get(item.invoiceId);
         if (!invoice) {
           throw new ValidationConflict(
+            "invoiceGone",
             "Une facture n'est plus en retard (soldée ou retirée) : actualisez la liste.",
           );
         }
         if (item.expectedDate < invoice.invoiceDate) {
-          throw new Error(`Date attendue antérieure à la facture ${invoice.invoiceNumber}.`);
+          throw new OverdueError(
+            "beforeInvoice",
+            `Date attendue antérieure à la facture ${invoice.invoiceNumber}.`,
+            {
+              invoice: invoice.invoiceNumber,
+            },
+          );
         }
         const [existing] = await tx
           .select()
@@ -103,7 +113,7 @@ export async function validatePaymentDates(
           )
           .for("update");
         const current = existing?.revision ?? 0;
-        if (current !== item.expectedRevision) throw new ValidationConflict(CONFLICT);
+        if (current !== item.expectedRevision) throw new ValidationConflict("conflict", CONFLICT);
         if (existing && existing.expectedDate === item.expectedDate) {
           result.unchanged += 1;
           result.revisions[item.invoiceId] = current;
@@ -129,7 +139,7 @@ export async function validatePaymentDates(
               ),
             )
             .returning({ revision: overdueCorrection.revision });
-          if (updated.length !== 1) throw new ValidationConflict(CONFLICT);
+          if (updated.length !== 1) throw new ValidationConflict("conflict", CONFLICT);
         } else {
           await tx.insert(overdueCorrection).values({
             companyId,
@@ -166,7 +176,7 @@ export async function validatePaymentDates(
       return result;
     });
   } catch (error) {
-    if (isUniqueViolation(error)) throw new ValidationConflict(CONFLICT);
+    if (isUniqueViolation(error)) throw new ValidationConflict("conflict", CONFLICT);
     throw error;
   }
 }

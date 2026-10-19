@@ -1,0 +1,103 @@
+{
+  "meta": { "description": "MRR, forecast billing, cut-off and collections for Opencell." },
+  "nav": {
+    "label": "Modules",
+    "open": "Open navigation",
+    "breadcrumb": "Breadcrumb",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar",
+    "collapseShort": "Collapse",
+    "soon": "Soon",
+    "sections": {
+      "billing": "Billing",
+      "closing": "Closing",
+      "collection": "Collections",
+      "data": "Data"
+    },
+    "modules": {
+      "mrr": {
+        "title": "Create / manage my MRR",
+        "summary": "Manage MRR by scenario: KPIs, monthly bridge and movements."
+      },
+      "billing": {
+        "title": "Billing base",
+        "summary": "Load an MRR, check it, then generate the forecast billing."
+      },
+      "cutoff": {
+        "title": "Cut-off entries",
+        "summary": "Prepare the PCA, FAE and AAE entries for the closing month."
+      },
+      "overdue": {
+        "title": "Overdue invoices",
+        "summary": "Track unpaid Pennylane invoices and validate expected payment dates."
+      },
+      "prediction": {
+        "title": "Payment delay prediction",
+        "summary": "Statistical estimate of payment dates."
+      },
+      "data": {
+        "title": "Data sources",
+        "summary": "Fact_Revenue invoices, Power BI and Pennylane connections."
+      }
+    }
+  },
+  "account": {
+    "menu": "Account menu",
+    "theme": "Theme",
+    "themeAuto": "Auto",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "language": "Language",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "metaTitle": "Sign in",
+    "tagline": "MRR · Billing · Closing · Collections",
+    "greeting": "Hello",
+    "intro": "Sign in with your Microsoft work account.",
+    "error": "Sign-in was refused or interrupted. Try again or contact the administrator.",
+    "signIn": "Sign in with Microsoft"
+  },
+  "comingSoon": {
+    "title": "Module in preparation",
+    "body": "This module will be available in a future release. The related statistical work is kept in the analyses folder."
+  },
+  "refresh": {
+    "label": "Refresh invoices",
+    "pending": "Refreshing…",
+    "success": "Invoices refreshed: {count, plural, one {# line} other {# lines}}.",
+    "failed": "Could not refresh Fact_Revenue.",
+    "interrupted": "Extraction stopped before the end (timeout?). Run the refresh again."
+  },
+  "data": {
+    "title": "Data sources",
+    "description": "Actual Fact_Revenue invoices (Power BI) and the status of external connections.",
+    "kpi": {
+      "lines": "Invoice lines",
+      "linesContext": "Source = Pennylane or Legacy",
+      "noExtraction": "No extraction yet",
+      "lastInvoice": "Latest invoice",
+      "lastInvoiceContext": "Most recent invoice date",
+      "extraction": "Extraction",
+      "by": "by {user}",
+      "refreshToLoad": "Refresh to load",
+      "dataset": "Dataset",
+      "datasetContext": "Opencell semantic model"
+    },
+    "connections": "Connections",
+    "entra": "User sign-in and application access to Power BI (TENANT_ID, CLIENT_ID, CLIENT_SECRET).",
+    "powerBiConfigured": "Workspace {workspace}{hasDataset, select, yes {, dataset {dataset}} other {, dataset discovered automatically}}.",
+    "powerBiHelp": "DAX queries on Fact_Revenue (invoices, payment delays).",
+    "pennylaneDetail": "Environment {environment} · {mode, select, readOnly {read-only} other {writes allowed}} · {publication, select, dryRun {simulation} other {live publishing}}.",
+    "neonTitle": "Neon database (Power BI)",
+    "neonDetail": "Tables read by Power BI: expected payment dates (overdue) and validated FAE accruals.",
+    "status": {
+      "configured": "Configured",
+      "notConfigured": "Not configured",
+      "readOnly": "Read-only",
+      "writeEnabled": "Writes enabled",
+      "connected": "Connected",
+      "local": "Local"
+    }
+  }
+}

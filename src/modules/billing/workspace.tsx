@@ -1,22 +1,28 @@
 "use client";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useFormat } from "@/i18n/use-format";
 import type { BillingSource } from "@/lib/contracts/billing-source";
-import { frMoney } from "@/lib/core/format";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { billingState, billingVersion, saveCompletion } from "./actions";
 import { generateForecast } from "./engine/forecast/generate";
 import { readMrrFile } from "./engine/reader/read-mrr";
 import { buildInvoiceReference } from "./engine/reference/invoice-reference";
-import { MANUAL_FIELDS, MANUAL_LABELS, type ManualValues } from "./engine/reference/manual";
+import { MANUAL_FIELDS, type ManualField, type ManualValues } from "./engine/reference/manual";
 import { type CompletionCandidate, completionCandidates } from "./engine/views";
 import { buildForecastWorkbook } from "./export/forecast-workbook";
+import { issueText } from "./issue-text";
 
 export function BillingWorkspace() {
+  const t = useTranslations("billing");
+  const f = useFormat();
+  const text = (issue: Parameters<typeof issueText>[2]) => issueText(t, f, issue);
+  const fieldLabel = (key: ManualField) => t(`fields.${key}`);
   const [state, setState] = useState<Awaited<ReturnType<typeof billingState>> | null>(null);
   const [source, setSource] = useState<BillingSource | null>(null);
   const [closing, setClosing] = useState("");
@@ -60,20 +66,20 @@ export function BillingWorkspace() {
         closing || source.metadata.closingMonth,
       );
     } catch (e) {
-      computationError = String(e);
+      computationError = t("errors.computation", { detail: String(e) });
     }
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Base de facturation"
-        description="MRR validé ou classeur importé, rapproché des factures Fact_Revenue."
+        title={t("header.title")}
+        description={t("header.description")}
         actions={
           <Button
             variant="outline"
             disabled={busy}
             onClick={() => run(async () => setState(await billingState()))}
           >
-            Actualiser les références
+            {t("header.refresh")}
           </Button>
         }
       />
@@ -84,9 +90,9 @@ export function BillingWorkspace() {
       )}
       <div className="glass grid gap-4 p-5 md:grid-cols-3">
         <label className="space-y-2 text-sm">
-          Version MRR validée
+          {t("source.versionLabel")}
           <select
-            aria-label="Version validée"
+            aria-label={t("source.versionAria")}
             className="h-9 w-full rounded border bg-background px-2"
             disabled={busy}
             defaultValue=""
@@ -99,7 +105,7 @@ export function BillingWorkspace() {
             }
           >
             <option value="" disabled>
-              Sélectionner
+              {t("source.select")}
             </option>
             {state?.versions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -109,7 +115,7 @@ export function BillingWorkspace() {
           </select>
         </label>
         <label htmlFor="billing-file" className="space-y-2 text-sm">
-          Ou importer MRR.xlsx
+          {t("source.importLabel")}
           <Input
             disabled={busy}
             id="billing-file"
@@ -127,7 +133,7 @@ export function BillingWorkspace() {
           />
         </label>
         <label htmlFor="billing-closing" className="space-y-2 text-sm">
-          Mois de clôture
+          {t("source.closingLabel")}
           <Input
             id="billing-closing"
             type="month"
@@ -136,30 +142,30 @@ export function BillingWorkspace() {
           />
         </label>
         <p className="text-sm text-muted-foreground md:col-span-3">
-          {source?.metadata.sourceName ?? "Aucune source sélectionnée"} ·{" "}
+          {source?.metadata.sourceName ?? t("source.none")} ·{" "}
           {state?.facts.snapshot
-            ? `${state.facts.snapshot.rowCount} lignes Fact_Revenue`
-            : "Actualisez Fact_Revenue depuis Sources de données."}
+            ? t("source.facts", { count: state.facts.snapshot.rowCount })
+            : t("source.factsMissing")}
         </p>
       </div>
       {result && (
         <>
           <div className="grid gap-4 md:grid-cols-3">
-            <KpiCard label="Lignes générées" value={String(result.metadata.generatedRows)} />
+            <KpiCard label={t("kpi.rows")} value={f.number(result.metadata.generatedRows, 0)} />
             <KpiCard
-              label="Anomalies bloquantes"
-              value={String(result.errors.length)}
+              label={t("kpi.blocking")}
+              value={f.number(result.errors.length, 0)}
               tone={result.errors.length ? "negative" : "positive"}
             />
             <KpiCard
-              label="Compléments à saisir"
-              value={String(candidates.filter((c) => c.needs.length).length)}
+              label={t("kpi.toComplete")}
+              value={f.number(candidates.filter((c) => c.needs.length).length, 0)}
             />
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex gap-2 text-sm">
               <input type="checkbox" checked={strict} onChange={(e) => setStrict(e.target.checked)} />
-              Exiger des lignes complètes avant export
+              {t("export.strict")}
             </label>
             <Button
               disabled={
@@ -175,34 +181,34 @@ export function BillingWorkspace() {
                 })
               }
             >
-              Exporter Revenue.xlsx
+              {t("export.button")}
             </Button>
           </div>
           <div className="glass overflow-auto p-4">
-            <h2 className="mb-3 font-semibold">Scénarios</h2>
+            <h2 className="mb-3 font-semibold">{t("scenarios.title")}</h2>
             <table className="w-full text-sm">
               <tbody>
                 {Object.entries(result.metadata.scenarios).map(([code, s]) => (
                   <tr key={code} className="border-b">
                     <td className="p-3">{code}</td>
-                    <td>{s.generatedRows} lignes</td>
-                    <td className="figure">{frMoney(s.totalExVat)} HT</td>
-                    <td>{s.complete ? "Complet" : "À compléter"}</td>
+                    <td>{t("scenarios.rows", { count: s.generatedRows })}</td>
+                    <td className="figure">{t("scenarios.exVat", { amount: f.money(s.totalExVat) })}</td>
+                    <td>{s.complete ? t("scenarios.complete") : t("scenarios.incomplete")}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="glass p-4">
-            <h2 className="mb-3 font-semibold">Points à compléter — réutilisés automatiquement</h2>
+            <h2 className="mb-3 font-semibold">{t("completion.title")}</h2>
             {candidates.map((c) => (
               <div key={c.key} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
                 <div>
                   <p>
-                    {c.customer} · {c.projectCode ?? "Sans code"}
+                    {c.customer} · {c.projectCode ?? t("completion.noCode")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {c.needs.map((n) => MANUAL_LABELS[n]).join(", ") || "Complément disponible"}
+                    {c.needs.map((n) => fieldLabel(n)).join(", ") || t("completion.available")}
                   </p>
                 </div>
                 <Button
@@ -214,37 +220,31 @@ export function BillingWorkspace() {
                     );
                   }}
                 >
-                  Compléter
+                  {t("completion.action")}
                 </Button>
               </div>
             ))}
           </div>
           <details className="glass p-4">
-            <summary>Contrôles et décisions ({result.errors.length + result.warnings.length})</summary>
+            <summary>
+              {t("checks.summary", {
+                count: result.errors.length + result.warnings.length,
+              })}
+            </summary>
             {[...result.errors, ...result.warnings].map((e) => (
-              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}`} className="mt-2 text-sm">
-                {e.code} — {e.message}
+              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}-${e.scenario}`} className="mt-2 text-sm">
+                {e.code} — {text(e)}
               </p>
             ))}
             {result.decisions.map((d) => (
               <div key={d.decisionId} className="mt-3 border-t pt-2 text-sm">
                 <p className="font-medium">
-                  {d.scenario} · {d.endCustomer} · {d.projectCode} · {d.period}
+                  {d.scenario} · {d.endCustomer} · {d.projectCode} · {f.month(d.period)}
                 </p>
-                <p>
-                  {
-                    {
-                      READY: "Prêt",
-                      INCOMPLETE: "À compléter",
-                      BLOCKED: "Bloqué",
-                      NOT_DUE: "Non échu",
-                      NO_AMOUNT: "Sans montant",
-                    }[d.status]
-                  }
-                </p>
+                <p>{t(`status.${d.status}`)}</p>
                 {d.issues.map((issue) => (
                   <p key={`${issue.code}-${issue.message}`} className="text-muted-foreground">
-                    {issue.message}
+                    {text(issue)}
                   </p>
                 ))}
               </div>
@@ -260,15 +260,17 @@ export function BillingWorkspace() {
       >
         <DialogContent className="max-h-[90vh] overflow-auto">
           <DialogHeader>
-            <DialogTitle>Complément de facturation</DialogTitle>
+            <DialogTitle>{t("dialog.title")}</DialogTitle>
             <DialogDescription>
-              {candidate?.customer} · {candidate?.projectCode}. Les données des factures réelles restent
-              prioritaires.
+              {t("dialog.description", {
+                customer: candidate?.customer ?? "",
+                project: candidate?.projectCode ?? t("completion.noCode"),
+              })}
             </DialogDescription>
           </DialogHeader>
           {MANUAL_FIELDS.map((key) => (
             <label htmlFor={`completion-${key}`} key={key} className="text-sm">
-              {MANUAL_LABELS[key]}
+              {fieldLabel(key)}
               {key === "billingMode" ? (
                 <select
                   id={`completion-${key}`}
@@ -276,9 +278,11 @@ export function BillingWorkspace() {
                   value={values[key] ?? ""}
                   onChange={(e) => setValues({ ...values, [key]: e.target.value })}
                 >
-                  <option value="">Non renseigné</option>
+                  <option value="">{t("dialog.notSet")}</option>
                   {["Monthly", "Quarterly", "Semi-annual", "Annual"].map((v) => (
-                    <option key={v}>{v}</option>
+                    <option key={v} value={v}>
+                      {t(`modes.${v as "Monthly"}`)}
+                    </option>
                   ))}
                 </select>
               ) : (
@@ -286,7 +290,7 @@ export function BillingWorkspace() {
                   id={`completion-${key}`}
                   type={key === "anchorDate" ? "date" : "text"}
                   value={values[key] ?? ""}
-                  placeholder={key === "vatRate" ? "0.2 pour 20 %" : undefined}
+                  placeholder={key === "vatRate" ? t("dialog.vatPlaceholder") : undefined}
                   onChange={(e) => setValues({ ...values, [key]: e.target.value })}
                 />
               )}
@@ -314,7 +318,7 @@ export function BillingWorkspace() {
               })
             }
           >
-            Enregistrer dans Neon
+            {t("dialog.save")}
           </Button>
         </DialogContent>
       </Dialog>

@@ -21,6 +21,8 @@ export type OverdueSetup = {
   configured: boolean;
   environment: string;
   error: string | null;
+  /** Code traduisible de l'erreur (le texte `error` reste le repli brut). */
+  errorCode: "credentials" | null;
   companyId: string | null;
 };
 
@@ -58,6 +60,7 @@ export function overdueSetup(): OverdueSetup {
       configured: true,
       environment: "sandbox",
       error: null,
+      errorCode: null,
       companyId: FAKE_COMPANY.id,
     };
   }
@@ -69,6 +72,7 @@ export function overdueSetup(): OverdueSetup {
       configured: true,
       environment: config.environment,
       error: null,
+      errorCode: null,
       companyId: config.companyId ?? null,
     };
   } catch (cause) {
@@ -76,6 +80,7 @@ export function overdueSetup(): OverdueSetup {
       fixture: false,
       configured: false,
       environment: "sandbox",
+      errorCode: cause instanceof PennylaneConfigurationError ? "credentials" : null,
       error:
         cause instanceof PennylaneConfigurationError
           ? "PENNYLANE_API_TOKEN et PENNYLANE_COMPANY_ID sont requis."

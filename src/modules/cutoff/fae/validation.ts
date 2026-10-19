@@ -39,8 +39,14 @@ function dateValue(value: unknown): IsoDate | null {
   }
 }
 
-function problem(line: number, code: string, severity: Severity, message: string): Problem {
-  return { line, code, severity, message };
+function problem(
+  line: number,
+  code: string,
+  severity: Severity,
+  message: string,
+  params?: Problem["params"],
+): Problem {
+  return params ? { line, code, severity, message, params } : { line, code, severity, message };
 }
 
 export function validateFae(
@@ -121,6 +127,7 @@ export function validateFae(
           mismatchSeverity === "bloquant"
             ? "taux de TVA différent du référentiel client"
             : `taux de TVA forcé différent du taux Fact_Revenue du client (${referenceRate.times(100).toFixed()} %)`,
+          mismatchSeverity === "bloquant" ? undefined : { rate: referenceRate.times(100).toFixed() },
         ),
       );
     }

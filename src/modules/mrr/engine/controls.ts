@@ -1,6 +1,7 @@
 import type { IsoMonth } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
+import { type Lang, type MrrTranslator, mrrT } from "../i18n";
 import {
   type CalculatedRow,
   type CalculationIssue,
@@ -35,20 +36,15 @@ export type ControlReport = {
   valid: boolean;
 };
 
-function control(
-  code: string,
-  label: string,
-  details: string[],
-  blocking: boolean,
-  action: string,
-): ControlResult {
+/** Libellé et action d'un contrôle (clés `engine.controls.label|action.<CODE>`) dans la langue demandée. */
+function control(t: MrrTranslator, code: string, details: string[], blocking: boolean): ControlResult {
   return {
     code,
-    label,
+    label: t(`engine.controls.label.${code}`),
     count: details.length,
     blocking: blocking && details.length > 0,
-    interpretation: details.length === 0 ? "Contrôle satisfaisant." : "Anomalie détectée.",
-    action,
+    interpretation: details.length === 0 ? t("engine.controls.ok") : t("engine.controls.anomaly"),
+    action: t(`engine.controls.action.${code}`),
     details: details.slice(0, 50),
   };
 }
@@ -62,7 +58,8 @@ function identity(client: string | null, projectCode: string | null, product: st
 }
 
 /** Contrôles d'une version du module (tous scénarios). */
-export function checkVersion(data: VersionData): ControlReport {
+export function checkVersion(data: VersionData, lang: Lang = "fr"): ControlReport {
+  const t = mrrT(lang);
   const duplicates: string[] = [];
   const negatives: string[] = [];
   const bridgeGaps: string[] = [];
@@ -76,7 +73,7 @@ export function checkVersion(data: VersionData): ControlReport {
   const seenCodes = new Set<string>();
   for (const scenario of data.scenarios) {
     if (!scenario.code.trim() || seenCodes.has(scenario.code.trim().toUpperCase())) {
-      scenarioCodes.push(`Code « ${scenario.code} »`);
+      scenarioCodes.push(t("engine.controls.scenarioCodeDetail", { code: scenario.code }));
     }
     seenCodes.add(scenario.code.trim().toUpperCase());
     const lines = data.lines.filter((line) => line.scenarioId === scenario.id);
@@ -110,64 +107,16 @@ export function checkVersion(data: VersionData): ControlReport {
     }
   }
   const controls = [
-    control(
-      "SCENARIO_CODE",
-      "Codes de scénario",
-      scenarioCodes,
-      true,
-      "Donner un code unique à chaque scénario.",
-    ),
-    control(
-      "DUPLICATE_IDENTITY",
-      "Doublons identité/scénario/mois",
-      duplicates,
-      true,
-      "Fusionner ou supprimer la ligne en double.",
-    ),
-    control(
-      "MISSING_IDENTITY",
-      "Identité incomplète",
-      identities,
-      true,
-      "Renseigner client, projet et produit.",
-    ),
-    control(
-      "INVALID_FREQUENCY",
-      "Périodicité inconnue",
-      frequencies,
-      true,
-      "Choisir une périodicité valide.",
-    ),
-    control("NEGATIVE_MRR", "MRR négatif", negatives, true, "Corriger le montant (MRR ≥ 0)."),
-    control("BRIDGE_GAP", "Écart pont non nul", bridgeGaps, true, "Vérifier les mouvements."),
-    control(
-      "IDENTITY_GAP",
-      "Écart identité non nul",
-      identityGaps,
-      true,
-      "Vérifier Carry-over, New et Upsell.",
-    ),
-    control(
-      "PS_DUPLICATE",
-      "Doublons Professional Services",
-      psDuplicates,
-      true,
-      "Supprimer la ligne PS en double.",
-    ),
-    control(
-      "PS_MRR_OVERLAP",
-      "Double comptage PS / MRR",
-      psOverlaps,
-      true,
-      "Une même prestation ne peut pas être à la fois récurrente et PS.",
-    ),
-    control(
-      "PS_INCOMPLETE",
-      "PS sans projet ou produit",
-      psIncomplete,
-      false,
-      "Compléter projet et produit pour la facturation.",
-    ),
+    control(t, "SCENARIO_CODE", scenarioCodes, true),
+    control(t, "DUPLICATE_IDENTITY", duplicates, true),
+    control(t, "MISSING_IDENTITY", identities, true),
+    control(t, "INVALID_FREQUENCY", frequencies, true),
+    control(t, "NEGATIVE_MRR", negatives, true),
+    control(t, "BRIDGE_GAP", bridgeGaps, true),
+    control(t, "IDENTITY_GAP", identityGaps, true),
+    control(t, "PS_DUPLICATE", psDuplicates, true),
+    control(t, "PS_MRR_OVERLAP", psOverlaps, true),
+    control(t, "PS_INCOMPLETE", psIncomplete, false),
   ];
   const blocking = controls.filter((c) => c.blocking);
   return { controls, blocking, valid: blocking.length === 0 };
@@ -215,7 +164,7 @@ export type SummaryControl = { label: string; count: number; interpretation: str
 export function buildSummary(
   inputRows: MrrInputRow[],
   calculated: CalculatedRow[],
-  { calculationIssues = [] as CalculationIssue[] } = {},
+  { calculationIssues = [] as CalculationIssue[], lang = "fr" as Lang } = {},
 ): { monthly: SummaryMonthly[]; totals: SummaryTotal[]; controls: SummaryControl[] } {
   const groups = new Map<string, SummaryMonthly>();
   for (const row of calculated) {
@@ -263,6 +212,7 @@ export function buildSummary(
       churn: sumOf("churn"),
     });
   }
+  const t = mrrT(lang);
   const controls: SummaryControl[] = [];
   const keys = new Map<string, number>();
   for (const row of inputRows) {
@@ -272,35 +222,29 @@ export function buildSummary(
       keys.set(key, (keys.get(key) ?? 0) + 1);
     } catch {
       controls.push({
-        label: "Ligne invalide",
+        label: t("engine.controls.label.INVALID_LINE"),
         count: 1,
-        interpretation: "La ligne n'est pas incluse dans les totaux.",
-        action: "Corriger la saisie.",
+        interpretation: t("engine.controls.invalidLineInterpretation"),
+        action: t("engine.controls.action.INVALID_LINE"),
       });
     }
   }
   const duplicates = [...keys.values()].reduce((acc, count) => acc + (count > 1 ? count - 1 : 0), 0);
   controls.push({
-    label: "Doublons identité/scénario/mois",
+    label: t("engine.controls.label.DUPLICATE_IDENTITY"),
     count: duplicates,
-    interpretation: "Un doublon peut fausser les stocks et les flux.",
-    action: "Corriger avant validation.",
+    interpretation: t("engine.controls.duplicateInterpretation"),
+    action: t("engine.controls.duplicateAction"),
   });
-  const checks: [string, string, string][] = [
-    ["MISSING_PERIOD", "Mois manquants", "Compléter la série sans créer un zéro implicite."],
-    ["MISSING_MRR", "MRR vide", "Renseigner le montant ou maintenir le brouillon."],
-    ["BRIDGE_GAP", "Écart pont non nul", "Vérifier les mouvements."],
-    ["IDENTITY_GAP", "Écart identité non nul", "Vérifier Carry-over, New et Upsell."],
-  ];
-  for (const [code, label, action] of checks) {
+  for (const code of ["MISSING_PERIOD", "MISSING_MRR", "BRIDGE_GAP", "IDENTITY_GAP"]) {
     let count = calculationIssues.filter((issue) => issue.code === code).length;
     if (code === "BRIDGE_GAP") count = Math.max(count, monthly.filter((m) => !m.bridgeGap.eq(0)).length);
     if (code === "IDENTITY_GAP") count = Math.max(count, monthly.filter((m) => !m.identityGap.eq(0)).length);
     controls.push({
-      label,
+      label: t(`engine.controls.label.${code}`),
       count,
-      interpretation: count === 0 ? "Contrôle satisfaisant." : "Anomalie détectée.",
-      action,
+      interpretation: count === 0 ? t("engine.controls.ok") : t("engine.controls.anomaly"),
+      action: t(`engine.controls.action.${code}`),
     });
   }
   return { monthly, totals, controls };

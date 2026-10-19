@@ -16,6 +16,7 @@ import { calculateMrr } from "../engine/calculate";
 import { checkVersion } from "../engine/controls";
 import type { VersionData } from "../engine/model";
 import { billingMonthly, billingRoles, computeScenario, linesToRows } from "../engine/scenario";
+import { type Lang, mrrT } from "../i18n";
 
 /**
  * Port des règles de `mrr_input/billing_adapter.py` : une version VALIDÉE du
@@ -50,12 +51,14 @@ function identity(scenario: string, client: string, project: string | null, prod
   return [scenario, client, project, product].map((v) => norm(v)).join("\u0000");
 }
 
-export function buildBillingSource(data: VersionData): BillingSource {
+/** `lang` : langue des messages d'erreur et d'avertissement (le classeur de facturation reste inchangé). */
+export function buildBillingSource(data: VersionData, lang: Lang = "fr"): BillingSource {
+  const t = mrrT(lang);
   if (data.version.status !== "VALIDATED") {
-    throw new BillingTransferError("Seule une version validée du MRR peut alimenter la facturation.");
+    throw new BillingTransferError(t("facts.billing.onlyValidated"));
   }
   if (data.lines.length === 0 && data.ps.length === 0) {
-    throw new BillingTransferError("Le MRR ne contient aucune ligne à transférer.");
+    throw new BillingTransferError(t("facts.billing.noLines"));
   }
   const scenarios = [...data.scenarios].sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   // Contrôles PS (port de build_billing_reader) avant tout calcul.
@@ -68,18 +71,15 @@ export function buildBillingSource(data: VersionData): BillingSource {
   const psSeen = new Set<string>();
   for (const row of data.ps) {
     const scenario = data.scenarios.find((s) => s.id === row.scenarioId);
-    if (!scenario) throw new BillingTransferError("Ligne PS sans scénario.");
+    if (!scenario) throw new BillingTransferError(t("facts.billing.psNoScenario"));
     if (!row.projectCode || !row.product) {
-      throw new BillingTransferError(`PS : projet et produit requis pour facturer ${row.client}.`);
+      throw new BillingTransferError(t("facts.billing.psNeedsProjectProduct", { client: row.client }));
     }
     const key = `${identity(scenario.code, row.client, row.projectCode, row.product)}\u0000${row.month}`;
-    if (psSeen.has(key))
-      throw new BillingTransferError("Observation PS dupliquée après correspondance des scénarios.");
+    if (psSeen.has(key)) throw new BillingTransferError(t("facts.billing.psDuplicate"));
     psSeen.add(key);
     if (recurring.has(identity(scenario.code, row.client, row.projectCode, row.product))) {
-      throw new BillingTransferError(
-        "Même prestation présente dans le MRR et les PS : corriger le double comptage.",
-      );
+      throw new BillingTransferError(t("facts.billing.doubleCount"));
     }
   }
   const report = checkVersion(data);
@@ -100,7 +100,9 @@ export function buildBillingSource(data: VersionData): BillingSource {
   if (blocking.length) {
     const unique = [...new Set(blocking)];
     throw new BillingTransferError(
-      `Le transfert est bloqué par les contrôles MRR : ${unique.slice(0, 5).join("; ")}${unique.length > 5 ? " …" : ""}`,
+      t("facts.billing.blocked", {
+        list: `${unique.slice(0, 5).join("; ")}${unique.length > 5 ? " …" : ""}`,
+      }),
     );
   }
   const versionId = data.version.id;
@@ -205,7 +207,7 @@ export function buildBillingSource(data: VersionData): BillingSource {
   const warnings: SourceIssue[] = [
     {
       code: "MISSING_CONTRACT_FIELDS",
-      message: "Les champs projet, statut commercial et dates d'ancrage sont laissés au référentiel.",
+      message: t("facts.billing.missingContractFields"),
       severity: "WARNING",
       blocking: false,
     },
@@ -213,7 +215,7 @@ export function buildBillingSource(data: VersionData): BillingSource {
   for (const control of report.controls.filter((c) => !c.blocking && c.count > 0)) {
     warnings.push({
       code: control.code,
-      message: `${control.label} : ${control.count}.`,
+      message: t("facts.billing.controlWarning", { label: control.label, count: control.count }),
       severity: "WARNING",
       blocking: false,
     });

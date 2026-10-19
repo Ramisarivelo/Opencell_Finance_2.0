@@ -1,10 +1,14 @@
+import { getTranslations } from "next-intl/server";
 import { ComingSoon } from "@/components/shell/coming-soon";
-import { MODULES } from "@/modules/registry";
 
-const entry = MODULES.find((m) => m.key === "prediction");
+export async function generateMetadata() {
+  const t = await getTranslations("shell");
+  return { title: t("nav.modules.prediction.title") };
+}
 
-export const metadata = { title: entry?.title };
-
-export default function Page() {
-  return <ComingSoon title={entry?.title ?? ""} summary={entry?.summary ?? ""} />;
+export default async function Page() {
+  const t = await getTranslations("shell");
+  return (
+    <ComingSoon title={t("nav.modules.prediction.title")} summary={t("nav.modules.prediction.summary")} />
+  );
 }

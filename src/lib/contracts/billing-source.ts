@@ -73,6 +73,8 @@ export type SourceIssue = {
   field?: string | null;
   cell?: string | null;
   scenario?: string | null;
+  /** Paramètres du message (mois ISO, dates ISO, nombres…) : l'interface rend le texte dans sa langue. */
+  params?: Record<string, string | number>;
 };
 
 /** Récapitulatif (feuille Summary/Recap du fichier, ou recalculé pour le module MRR). */

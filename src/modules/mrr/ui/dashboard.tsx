@@ -1,18 +1,18 @@
 "use client";
 
 import { ArrowDownRight, ArrowUpRight, ChevronRight, LockKeyhole, Minus, Pencil } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { IsoMonth } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { type Dec, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
 import type { VersionData } from "../engine/model";
 import type { ScenarioComputation, Split, YearKpis } from "../engine/scenario";
 import type { MovementType } from "../engine/schema";
 import { MOVEMENT_DOT, MovementsChart, MrrLineChart } from "./charts";
-import { eur, int, signClass, signedEur } from "./format";
+import { signClass, useMrrFormat } from "./format";
 import type { SheetTarget } from "./movement-sheet";
 
 /**
@@ -22,6 +22,8 @@ import type { SheetTarget } from "./movement-sheet";
  */
 
 function SplitBar({ split }: { split: Split }) {
+  const t = useTranslations("mrr");
+  const { f } = useMrrFormat();
   const actual = split.actual.abs();
   const forecast = split.forecast.abs();
   const sum = actual.plus(forecast);
@@ -30,7 +32,10 @@ function SplitBar({ split }: { split: Split }) {
     <div
       className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted"
       role="img"
-      aria-label={`Réel ${pct} %, prévision ${100 - pct} %`}
+      aria-label={t("dashboard.splitAria", {
+        actual: f.percent(pct / 100, 0),
+        forecast: f.percent((100 - pct) / 100, 0),
+      })}
     >
       <div className="h-full rounded-full bg-ink/70" style={{ width: `${pct}%` }} />
     </div>
@@ -38,6 +43,7 @@ function SplitBar({ split }: { split: Split }) {
 }
 
 function Delta({ value, base, suffix }: { value: Dec; base: Dec; suffix: string }) {
+  const { f, signedEur } = useMrrFormat();
   const rounded = value.toDecimalPlaces(0);
   const percent = base.isZero() ? null : value.div(base).times(100);
   const Icon = rounded.isZero() ? Minus : rounded.gt(0) ? ArrowUpRight : ArrowDownRight;
@@ -48,7 +54,7 @@ function Delta({ value, base, suffix }: { value: Dec; base: Dec; suffix: string 
       {percent !== null && (
         <span className="font-normal">
           ({percent.gt(0) ? "+" : ""}
-          {int(percent)} %)
+          {f.percent(percent.div(100), 0)})
         </span>
       )}
       <span className="font-sans font-normal text-muted-foreground">{suffix}</span>
@@ -118,14 +124,13 @@ function Kpi({
 
 const MOVEMENT_ROWS: {
   type: MovementType;
-  label: string;
   key: "newMrr" | "reactivation" | "upsell" | "downsell" | "churn";
 }[] = [
-  { type: "New", label: "New business", key: "newMrr" },
-  { type: "Reactivation", label: "Reactivation", key: "reactivation" },
-  { type: "Upsell", label: "Upsell", key: "upsell" },
-  { type: "Downsell", label: "Downsell", key: "downsell" },
-  { type: "Churn", label: "Churn", key: "churn" },
+  { type: "New", key: "newMrr" },
+  { type: "Reactivation", key: "reactivation" },
+  { type: "Upsell", key: "upsell" },
+  { type: "Downsell", key: "downsell" },
+  { type: "Churn", key: "churn" },
 ];
 
 export function Dashboard({
@@ -147,6 +152,8 @@ export function Dashboard({
   onOpenSheet: (target: SheetTarget) => void;
   onGoTab: (tab: string) => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, eur, signedEur } = useMrrFormat();
   const closing = data.closingMonth;
   const closingBridge = computed.monthly.find((m) => m.month === closing);
   const growth = kpis.endMrr.minus(kpis.startMrr);
@@ -157,49 +164,52 @@ export function Dashboard({
       <div className="grid gap-3 md:grid-cols-3">
         <Kpi
           size="lg"
-          label={`MRR fin ${yy}`}
+          label={t("dashboard.kpi.endMrr", { year: yy })}
           value={eur(kpis.endMrr)}
           onClick={() => onGoTab("lines")}
-          actionLabel="Voir les lignes"
+          actionLabel={t("dashboard.kpi.viewLines")}
           footer={
-            closingBridge ? (
-              <>
-                <span className="figure">{eur(closingBridge.closing)}</span> à la clôture ({frMonth(closing)})
-              </>
-            ) : undefined
+            closingBridge
+              ? t.rich("dashboard.kpi.atClosing", {
+                  amount: eur(closingBridge.closing),
+                  month: f.month(closing),
+                  figure: (chunks) => <span className="figure">{chunks}</span>,
+                })
+              : undefined
           }
         >
-          <Delta value={growth} base={kpis.startMrr} suffix={`vs ouverture ${yy}`} />
+          <Delta value={growth} base={kpis.startMrr} suffix={t("dashboard.kpi.vsOpening", { year: yy })} />
         </Kpi>
         <Kpi
           size="lg"
-          label={`Revenue ${yy}`}
+          label={t("dashboard.kpi.revenue", { year: yy })}
           value={eur(kpis.revenue.total.total)}
-          footer={
-            <>
-              Licensing <span className="figure">{eur(kpis.revenue.licensing.total)}</span> · Services{" "}
-              <span className="figure">{eur(kpis.revenue.ps.total)}</span>
-            </>
-          }
+          footer={t.rich("dashboard.kpi.revenueSplit", {
+            licensing: eur(kpis.revenue.licensing.total),
+            services: eur(kpis.revenue.ps.total),
+            figure: (chunks) => <span className="figure">{chunks}</span>,
+          })}
         >
           <SplitBar split={kpis.revenue.total} />
           <span className="text-xs text-muted-foreground">
-            Réel <span className="figure">{eur(kpis.revenue.total.actual)}</span> · Prévision{" "}
-            <span className="figure">{eur(kpis.revenue.total.forecast)}</span>
+            {t.rich("dashboard.kpi.actualForecast", {
+              actual: eur(kpis.revenue.total.actual),
+              forecast: eur(kpis.revenue.total.forecast),
+              figure: (chunks) => <span className="figure">{chunks}</span>,
+            })}
           </span>
         </Kpi>
         <Kpi
           size="lg"
-          label={`Professional Services ${yy}`}
+          label={t("dashboard.kpi.ps", { year: yy })}
           value={eur(kpis.revenue.ps.total)}
           onClick={() => onGoTab("ps")}
-          actionLabel="Voir les prestations"
-          footer={
-            <>
-              Réel <span className="figure">{eur(kpis.revenue.ps.actual)}</span> · Prévision{" "}
-              <span className="figure">{eur(kpis.revenue.ps.forecast)}</span>
-            </>
-          }
+          actionLabel={t("dashboard.kpi.viewServices")}
+          footer={t.rich("dashboard.kpi.actualForecast", {
+            actual: eur(kpis.revenue.ps.actual),
+            forecast: eur(kpis.revenue.ps.forecast),
+            figure: (chunks) => <span className="figure">{chunks}</span>,
+          })}
         >
           <SplitBar split={kpis.revenue.ps} />
         </Kpi>
@@ -211,17 +221,18 @@ export function Dashboard({
           return (
             <Kpi
               key={row.type}
-              label={row.label}
+              label={
+                row.type === "New" ? t("dashboard.kpi.newBusiness") : t(`shared.movementTypes.${row.type}`)
+              }
               value={signedEur(split.total)}
               tone={split.total}
               onClick={() => onOpenSheet({ type: row.type, month: null })}
-              actionLabel="Voir la liste"
-              footer={
-                <>
-                  Réel <span className="figure">{signedEur(split.actual)}</span> · Prév.{" "}
-                  <span className="figure">{signedEur(split.forecast)}</span>
-                </>
-              }
+              actionLabel={t("dashboard.kpi.viewList")}
+              footer={t.rich("dashboard.kpi.actualForecastShort", {
+                actual: signedEur(split.actual),
+                forecast: signedEur(split.forecast),
+                figure: (chunks) => <span className="figure">{chunks}</span>,
+              })}
             >
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span
@@ -229,7 +240,7 @@ export function Dashboard({
                   style={{ background: MOVEMENT_DOT[row.type] }}
                   aria-hidden
                 />
-                {frMonth(`${yy}-01`).replace(/\s.*$/, "")} – {frMonth(`${yy}-12`).replace(/\s.*$/, "")} {yy}
+                {f.monthName(1)} – {f.monthName(12)} {yy}
               </span>
               <SplitBar split={split} />
             </Kpi>
@@ -277,21 +288,23 @@ function BridgeTable({
   onYearChange: (year: number) => void;
   onOpenSheet: (target: SheetTarget) => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, int } = useMrrFormat();
   const closing = data.closingMonth;
   return (
     <section className="glass p-4">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="font-heading text-base font-semibold text-ink">Pont du MRR {year}</h2>
-          <p className="text-xs text-muted-foreground">
-            Cliquez sur un mouvement d'un mois de prévision pour l'ajouter, le modifier ou le supprimer.
-          </p>
+          <h2 className="font-heading text-base font-semibold text-ink">
+            {t("dashboard.bridge.title", { year })}
+          </h2>
+          <p className="text-xs text-muted-foreground">{t("dashboard.bridge.hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {years.length > 1 && (
             <div
               role="radiogroup"
-              aria-label="Exercice du pont"
+              aria-label={t("dashboard.bridge.yearAria")}
               className="inline-flex gap-1 rounded-lg bg-muted p-[3px]"
             >
               {years.map((y) => (
@@ -313,10 +326,11 @@ function BridgeTable({
             </div>
           )}
           <span className="inline-flex items-center gap-1">
-            <LockKeyhole className="size-3" aria-hidden strokeWidth={1.8} /> Réel verrouillé
+            <LockKeyhole className="size-3" aria-hidden strokeWidth={1.8} />{" "}
+            {t("dashboard.bridge.actualLocked")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <Pencil className="size-3" aria-hidden strokeWidth={1.8} /> Modifiable
+            <Pencil className="size-3" aria-hidden strokeWidth={1.8} /> {t("dashboard.bridge.editable")}
           </span>
         </div>
       </div>
@@ -324,8 +338,8 @@ function BridgeTable({
         <Table className="min-w-[860px]">
           <TableHeader>
             <TableRow>
-              <TableHead>Mois</TableHead>
-              <TableHead className="text-right">Ouverture</TableHead>
+              <TableHead>{t("dashboard.bridge.month")}</TableHead>
+              <TableHead className="text-right">{t("shared.opening")}</TableHead>
               {MOVEMENT_ROWS.map((row) => (
                 <TableHead key={row.type} className="text-right">
                   <span className="inline-flex items-center gap-1.5">
@@ -334,11 +348,11 @@ function BridgeTable({
                       style={{ background: MOVEMENT_DOT[row.type] }}
                       aria-hidden
                     />
-                    {row.type}
+                    {t(`shared.movementTypes.${row.type}`)}
                   </span>
                 </TableHead>
               ))}
-              <TableHead className="text-right">Clôture</TableHead>
+              <TableHead className="text-right">{t("shared.closing")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -348,15 +362,15 @@ function BridgeTable({
                 <TableRow key={bridge.month} className={cn(isClosing && "bg-brand-tint/40")}>
                   <TableCell className="whitespace-nowrap">
                     <span className="inline-flex items-center gap-2">
-                      <span className="font-medium text-ink">{frMonth(bridge.month)}</span>
+                      <span className="font-medium text-ink">{f.month(bridge.month)}</span>
                       {bridge.actual ? (
                         <Badge variant="info">
-                          <LockKeyhole aria-hidden /> Réel
+                          <LockKeyhole aria-hidden /> {t("shared.actual")}
                         </Badge>
                       ) : (
-                        <Badge variant="warning">Prévision</Badge>
+                        <Badge variant="warning">{t("shared.forecast")}</Badge>
                       )}
-                      {isClosing && <Badge variant="brand">Clôture</Badge>}
+                      {isClosing && <Badge variant="brand">{t("shared.closing")}</Badge>}
                     </span>
                   </TableCell>
                   <TableCell className="figure text-right text-muted-foreground">
@@ -398,6 +412,10 @@ function MovementCell({
   actual: boolean;
   onOpen: (target: SheetTarget) => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, int } = useMrrFormat();
+  const typeLabel = t(`shared.movementTypes.${type}`);
+  const monthLabel = f.month(month);
   const zero = value.toDecimalPlaces(0).eq(ZERO);
   const text = zero ? "—" : int(value);
   if (actual) {
@@ -408,8 +426,8 @@ function MovementCell({
         <button
           type="button"
           onClick={() => onOpen({ type, month })}
-          title={`Voir les ${type} de ${frMonth(month)} (réel)`}
-          aria-label={`${type} de ${frMonth(month)} : ${text}. Voir le détail.`}
+          title={t("dashboard.cell.viewActual", { type: typeLabel, month: monthLabel })}
+          aria-label={t("dashboard.cell.viewAria", { type: typeLabel, month: monthLabel, value: text })}
           className={cn(
             "figure inline-flex h-full min-h-9 w-full items-center justify-end px-2 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
             signClass(value),
@@ -425,8 +443,8 @@ function MovementCell({
       <button
         type="button"
         onClick={() => onOpen({ type, month })}
-        title={`Modifier les ${type} de ${frMonth(month)}`}
-        aria-label={`${type} de ${frMonth(month)} : ${text}. Modifier.`}
+        title={t("dashboard.cell.edit", { type: typeLabel, month: monthLabel })}
+        aria-label={t("dashboard.cell.editAria", { type: typeLabel, month: monthLabel, value: text })}
         className={cn(
           "group/cell figure inline-flex h-full min-h-9 w-full items-center justify-end gap-1.5 px-2 py-2 transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset",
           zero ? "text-muted-foreground" : signClass(value),

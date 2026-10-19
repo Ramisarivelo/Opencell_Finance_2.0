@@ -1,5 +1,6 @@
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
 import { type Dec, ZERO } from "@/lib/core/money";
+import { type Lang, mrrT } from "../i18n";
 import { FREQUENCIES, normalizePeriod, normalizeVat, parseAmount, q } from "./schema";
 
 /**
@@ -88,17 +89,17 @@ function text(value: unknown): string {
 }
 
 /** Normalise une ligne saisie ou importée ; lève sur un mois, un montant ou une TVA invalide. */
-export function normalizeRow(row: MrrInputRow): NormalizedRow {
+export function normalizeRow(row: MrrInputRow, lang: Lang = "fr"): NormalizedRow {
   return {
     scenario: text(row.scenario),
     client: text(row.client),
     projectCode: text(row.projectCode),
     product: text(row.product),
     frequency: text(row.frequency),
-    period: normalizePeriod(row.period),
-    mrr: parseAmount(row.mrr),
-    openingMrr: parseAmount(row.openingMrr),
-    vatPercent: normalizeVat(row.vatPercent),
+    period: normalizePeriod(row.period, lang),
+    mrr: parseAmount(row.mrr, { lang }),
+    openingMrr: parseAmount(row.openingMrr, { lang }),
+    vatPercent: normalizeVat(row.vatPercent, lang),
     seriesId: row.seriesId,
   };
 }
@@ -123,7 +124,13 @@ export function bridgeStep(previous: Dec, current: Dec) {
   return { carryOver, newMrr, upsell, downsell, churn, bridgeGap, identityGap };
 }
 
-function calculateSeries(series: NormalizedRow[], result: CalculationResult, convention: OpeningConvention) {
+function calculateSeries(
+  series: NormalizedRow[],
+  result: CalculationResult,
+  convention: OpeningConvention,
+  lang: Lang,
+) {
+  const t = mrrT(lang);
   series.sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
   let previousPeriod: IsoMonth | null = null;
   let previousMrr: Dec | null = null;
@@ -132,7 +139,7 @@ function calculateSeries(series: NormalizedRow[], result: CalculationResult, con
     if (row.mrr === null) {
       result.issues.push({
         code: "MISSING_MRR",
-        message: "MRR vide : renseigner une valeur ou déclarer explicitement zéro.",
+        message: t("engine.calc.missingMrr"),
         severity: "ERROR",
         blocking: true,
         key,
@@ -144,7 +151,7 @@ function calculateSeries(series: NormalizedRow[], result: CalculationResult, con
     if (row.mrr.lt(0)) {
       result.issues.push({
         code: "NEGATIVE_MRR",
-        message: "Le MRR doit être positif ou nul.",
+        message: t("engine.calc.negativeMrr"),
         severity: "ERROR",
         blocking: true,
         key,
@@ -156,7 +163,7 @@ function calculateSeries(series: NormalizedRow[], result: CalculationResult, con
       if (row.period === previousPeriod) {
         result.issues.push({
           code: "DUPLICATE_PERIOD",
-          message: "Deux valeurs existent pour la même série et le même mois.",
+          message: t("engine.calc.duplicatePeriod"),
           severity: "ERROR",
           blocking: true,
           key,
@@ -165,7 +172,10 @@ function calculateSeries(series: NormalizedRow[], result: CalculationResult, con
       } else if (row.period !== expected) {
         result.issues.push({
           code: "MISSING_PERIOD",
-          message: `Mois manquant entre ${previousPeriod.slice(5)}/${previousPeriod.slice(0, 4)} et ${row.period.slice(5)}/${row.period.slice(0, 4)}.`,
+          message: t("engine.calc.missingPeriod", {
+            from: `${previousPeriod.slice(5)}/${previousPeriod.slice(0, 4)}`,
+            to: `${row.period.slice(5)}/${row.period.slice(0, 4)}`,
+          }),
           severity: "ERROR",
           blocking: true,
           key,
@@ -206,12 +216,16 @@ function calculateSeries(series: NormalizedRow[], result: CalculationResult, con
 /** Calcule les mouvements à partir des montants mensuels (port de `calculate_mrr`). */
 export function calculateMrr(
   values: Iterable<MrrInputRow>,
-  { openingConvention = "new_contract" }: { openingConvention?: OpeningConvention } = {},
+  {
+    openingConvention = "new_contract",
+    lang = "fr",
+  }: { openingConvention?: OpeningConvention; lang?: Lang } = {},
 ): CalculationResult {
+  const t = mrrT(lang);
   const result: CalculationResult = { rows: [], issues: [], valid: true };
   let rows: NormalizedRow[];
   try {
-    rows = [...values].map(normalizeRow);
+    rows = [...values].map((row) => normalizeRow(row, lang));
   } catch (error) {
     result.issues.push({
       code: "INVALID_INPUT",
@@ -225,7 +239,7 @@ export function calculateMrr(
   if (rows.length === 0) {
     result.issues.push({
       code: "EMPTY_MRR",
-      message: "Aucune ligne MRR fournie.",
+      message: t("engine.calc.emptyMrr"),
       severity: "ERROR",
       blocking: true,
     });
@@ -239,7 +253,7 @@ export function calculateMrr(
     if (!row.scenario) {
       result.issues.push({
         code: "MISSING_SCENARIO",
-        message: "Scénario obligatoire.",
+        message: t("engine.calc.missingScenario"),
         severity: "ERROR",
         blocking: true,
       });
@@ -247,7 +261,7 @@ export function calculateMrr(
     if (!row.client || !row.projectCode || !row.product) {
       result.issues.push({
         code: "MISSING_IDENTITY",
-        message: "Client, projet et produit sont obligatoires.",
+        message: t("engine.calc.missingIdentity"),
         severity: "ERROR",
         blocking: true,
         key,
@@ -256,7 +270,7 @@ export function calculateMrr(
     if (!(FREQUENCIES as readonly string[]).includes(row.frequency)) {
       result.issues.push({
         code: "INVALID_FREQUENCY",
-        message: "Fréquence Monthly, Annual, Semi-annual ou Quarterly attendue.",
+        message: t("engine.calc.invalidFrequency"),
         severity: "ERROR",
         blocking: true,
         key,
@@ -273,13 +287,13 @@ export function calculateMrr(
     if ((frequencies.get(series)?.size ?? 0) > 1) {
       result.issues.push({
         code: "INCONSISTENT_FREQUENCY",
-        message: "La fréquence varie dans une même série MRR.",
+        message: t("engine.calc.inconsistentFrequency"),
         severity: "ERROR",
         blocking: true,
         key: identityKey(group[0]),
       });
     }
-    calculateSeries(group, result, openingConvention);
+    calculateSeries(group, result, openingConvention, lang);
   }
   result.valid = !result.issues.some((issue) => issue.blocking);
   return result;

@@ -287,3 +287,185 @@ describe("décalage d'un mouvement dans le temps", () => {
     expect(restored.find((l) => l.id === "old")?.values).toEqual(lines.find((l) => l.id === "old")?.values);
   });
 });
+
+/** Décalage ET nouveau montant dans la même édition. */
+function shiftAmount(
+  lines: MrrLine[],
+  from: string,
+  to: string,
+  type: string,
+  amount: string,
+  lang?: "en" | "fr",
+) {
+  return planEdit(ctx(lines, { lang }), {
+    kind: "movement",
+    action: "shift",
+    type: type as "Upsell",
+    lineId: "old",
+    month: from,
+    toMonth: to,
+    amount,
+    scope: "future",
+  });
+}
+
+describe("décalage et montant dans la même édition", () => {
+  it("plus tard : le niveau revient avant, le nouveau montant s'applique dès le mois d'arrivée", () => {
+    const lines = withUpsellJune();
+    const plan = shiftAmount(lines, "2026-06", "2026-08", "Upsell", "800");
+    const out = plan.afterLines;
+    expect(mrrOf(out, "old", "2026-05")).toBe("1000.00");
+    expect(mrrOf(out, "old", "2026-06")).toBe("1000.00");
+    expect(mrrOf(out, "old", "2026-07")).toBe("1000.00");
+    expect(mrrOf(out, "old", "2026-08")).toBe("1800.00");
+    expect(mrrOf(out, "old", "2027-06")).toBe("1800.00");
+    expect(bridge(out, "2026-06")?.upsell.toFixed(2)).toBe("0.00");
+    expect(bridge(out, "2026-08")?.upsell.toFixed(2)).toBe("800.00");
+    expect(plan.meta).toMatchObject({
+      action: "shift",
+      month: "2026-06",
+      toMonth: "2026-08",
+      before: "500.00",
+      after: "800.00",
+    });
+    expect(plan.summary).toMatch(/^Décalage de l'Upsell de juin à août 2026 et montant \+500\s€ → \+800\s€/);
+    expect(plan.notes.join(" ")).toContain("passe de +500");
+    expect(plan.patch.values?.map((v) => v.month).sort()).toEqual([
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+      "2027-04",
+      "2027-05",
+      "2027-06",
+    ]);
+  });
+
+  it("plus tôt : le niveau monte dès le mois d'arrivée avec le nouveau montant", () => {
+    const lines = withUpsellJune();
+    const plan = shiftAmount(lines, "2026-06", "2026-05", "Upsell", "300");
+    const out = plan.afterLines;
+    expect(mrrOf(out, "old", "2026-05")).toBe("1300.00");
+    expect(mrrOf(out, "old", "2026-06")).toBe("1300.00");
+    expect(mrrOf(out, "old", "2027-06")).toBe("1300.00");
+    expect(bridge(out, "2026-05")?.upsell.toFixed(2)).toBe("300.00");
+    expect(bridge(out, "2026-06")?.upsell.toFixed(2)).toBe("0.00");
+  });
+
+  it("un montant identique au montant actuel équivaut à un décalage simple", () => {
+    const lines = withUpsellJune();
+    const plain = shift(lines, "2026-06", "2026-08", "Upsell");
+    const same = shiftAmount(lines, "2026-06", "2026-08", "Upsell", "500");
+    expect(same.patch).toEqual(plain.patch);
+    expect(same.summary).toBe(plain.summary);
+  });
+
+  it("collision : le nouveau montant est combiné au mouvement du mois d'arrivée", () => {
+    const first = withUpsellJune();
+    const both = planEdit(ctx(first), {
+      kind: "movement",
+      action: "add",
+      type: "Upsell",
+      lineId: "old",
+      month: "2026-08",
+      amount: "300",
+      scope: "future",
+    }).afterLines;
+    const plan = shiftAmount(both, "2026-06", "2026-08", "Upsell", "700");
+    expect(bridge(plan.afterLines, "2026-08")?.upsell.toFixed(2)).toBe("1000.00");
+    expect(plan.notes.join(" ")).toContain("comporte déjà un mouvement");
+    expect(plan.notes.join(" ")).toContain("+1");
+  });
+
+  it("changement d'année de création avec un nouveau montant : le reclassement tient compte du montant", () => {
+    const lines = planEdit(ctx(), {
+      kind: "movement",
+      action: "add",
+      type: "Upsell",
+      lineId: "late",
+      month: "2027-02",
+      amount: "50",
+      scope: "future",
+    }).afterLines;
+    const plan = planEdit(ctx(lines), {
+      kind: "movement",
+      action: "shift",
+      type: "New",
+      lineId: "late",
+      month: "2026-12",
+      toMonth: "2027-01",
+      amount: "120",
+      scope: "future",
+    });
+    const out = plan.afterLines;
+    expect(mrrOf(out, "late", "2026-12")).toBe("0");
+    expect(mrrOf(out, "late", "2027-01")).toBe("120.00");
+    expect(bridge(out, "2027-01")?.newMrr.toFixed(2)).toBe("120.00");
+    expect(bridge(out, "2027-02")?.newMrr.toFixed(2)).toBe("50.00");
+    expect(plan.notes.join(" ")).toContain("l'année de création passe de 2026 à 2027");
+  });
+
+  it("valide le signe du montant, le non-zéro et les niveaux négatifs", () => {
+    const lines = withUpsellJune();
+    expect(() => shiftAmount(lines, "2026-06", "2026-08", "Upsell", "-100")).toThrow(/positifs/);
+    expect(() => shiftAmount(lines, "2026-06", "2026-08", "Upsell", "0")).toThrow(/non nul/);
+    const down = planEdit(ctx(), {
+      kind: "movement",
+      action: "add",
+      type: "Downsell",
+      lineId: "old",
+      month: "2026-09",
+      amount: "-200",
+      scope: "future",
+    }).afterLines;
+    expect(() => shiftAmount(down, "2026-09", "2026-06", "Downsell", "-5000")).toThrow(/négatif/);
+    expect(shiftAmount(down, "2026-09", "2026-06", "Downsell", "-300").meta).toMatchObject({
+      before: "-200.00",
+      after: "-300.00",
+    });
+  });
+
+  it("le montant seul (même mois) et le décalage seul gardent leur comportement", () => {
+    const lines = withUpsellJune();
+    const modify = planEdit(ctx(lines), {
+      kind: "movement",
+      action: "modify",
+      type: "Upsell",
+      lineId: "old",
+      month: "2026-06",
+      amount: "700",
+      scope: "future",
+    });
+    expect(mrrOf(modify.afterLines, "old", "2026-06")).toBe("1700.00");
+    expect(() => shiftAmount(lines, "2026-06", "2026-06", "Upsell", "700")).toThrow(/rien à décaler/);
+  });
+
+  it("annulation : le patch inverse restaure les valeurs d'origine", () => {
+    const lines = withUpsellJune();
+    const plan = shiftAmount(lines, "2026-06", "2026-08", "Upsell", "800");
+    const undo = inversePatch(lines, plan.patch, {});
+    const restored = lines.map((l) => ({ ...l, values: { ...l.values } }));
+    for (const v of undo.values ?? []) {
+      const target = restored.find((l) => l.id === v.lineId);
+      if (!target) throw new Error("ligne absente");
+      if (v.amount === "0") delete target.values[v.month];
+      else target.values[v.month] = v.amount;
+    }
+    expect(restored.find((l) => l.id === "old")?.values).toEqual(lines.find((l) => l.id === "old")?.values);
+  });
+
+  it("l'anglais : résumé, erreurs et notes sont rédigés en anglais", () => {
+    const lines = withUpsellJune();
+    const plan = shiftAmount(lines, "2026-06", "2026-08", "Upsell", "800", "en");
+    expect(plan.summary).toMatch(/^Shift of the Upsell from June to August 2026 and amount \+€500 → \+€800/);
+    expect(plan.notes.join(" ")).toContain("MRR level");
+    expect(() => shiftAmount(lines, "2026-06", "2026-04", "Upsell", "800", "en")).toThrow(/actual month/);
+    expect(() => shiftAmount(lines, "2026-06", "2026-08", "Upsell", "-1", "en")).toThrow(/positive/);
+  });
+});

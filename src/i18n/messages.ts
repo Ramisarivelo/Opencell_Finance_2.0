@@ -1,0 +1,23 @@
+import type { Locale } from "./config";
+import enBilling from "./messages/en/billing.json";
+import enCutoff from "./messages/en/cutoff.json";
+import enMrr from "./messages/en/mrr.json";
+import enOverdue from "./messages/en/overdue.json";
+import enShell from "./messages/en/shell.json";
+import frBilling from "./messages/fr/billing.json";
+import frCutoff from "./messages/fr/cutoff.json";
+import frMrr from "./messages/fr/mrr.json";
+import frOverdue from "./messages/fr/overdue.json";
+import frShell from "./messages/fr/shell.json";
+
+/**
+ * Un fichier de messages par module (espace de noms) et par langue : chaque module ne modifie que
+ * ses propres fichiers `messages/<langue>/<module>.json`. L'anglais est la référence : le test
+ * `messages.test.ts` vérifie que le français porte exactement les mêmes clés.
+ */
+export const MESSAGES = {
+  en: { shell: enShell, mrr: enMrr, billing: enBilling, cutoff: enCutoff, overdue: enOverdue },
+  fr: { shell: frShell, mrr: frMrr, billing: frBilling, cutoff: frCutoff, overdue: frOverdue },
+} satisfies Record<Locale, Record<string, unknown>>;
+
+export type Messages = (typeof MESSAGES)["en"];

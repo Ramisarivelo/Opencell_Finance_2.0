@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db";
 import { requirePowerBiConfig } from "@/lib/integrations/powerbi/client";
 import { fetchFactRevenueInvoices, storeFactRevenueSnapshot } from "@/lib/integrations/powerbi/fact-revenue";
 import { getCurrentUser } from "@/lib/server/session";
+import { currentLang } from "@/modules/mrr/server/lang";
 import { refreshSanityWarnings } from "@/modules/mrr/server/sanity-snapshot";
 
 // Extraction Power BI potentiellement longue (groupes de périodes, puis préfixes de Long code).
@@ -40,7 +41,7 @@ export async function POST() {
           warnings: extraction.warnings,
           stats: extraction.stats,
         });
-        const sanity = await refreshSanityWarnings(db).catch(() => []);
+        const sanity = await refreshSanityWarnings(db, await currentLang()).catch(() => []);
         send({
           type: "done",
           rowCount: snapshot.rowCount,

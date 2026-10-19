@@ -28,7 +28,7 @@ describe("règle de blocage de l'écriture", () => {
   const base = { type: "PCA" as EntryType, existing: [], registry: null, verified: true };
 
   it("laisse passer quand rien n'existe", () => {
-    expect(entryBlockers(base)).toEqual({ blocked: false, resumable: false, messages: [] });
+    expect(entryBlockers(base)).toEqual({ blocked: false, resumable: false, messages: [], blockers: [] });
   });
 
   it("bloque dès qu'une écriture existe dans Pennylane", () => {

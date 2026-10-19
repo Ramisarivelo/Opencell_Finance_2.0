@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, PackagePlus, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,9 +15,9 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import type { MrrLine } from "../engine/model";
-import { FREQUENCY_LABELS } from "../engine/schema";
 import type { CatalogItem } from "../server/actions";
-import { eur, ProjectText } from "./format";
+import { ProjectText } from "./format";
+import { useAmounts } from "./use-amounts";
 
 /**
  * Sélecteur de ligne MRR (client × projet × produit) avec recherche : lignes du scénario
@@ -56,6 +57,8 @@ export function LinePicker({
   disabled?: boolean;
   id?: string;
 }) {
+  const t = useTranslations("mrr.picker");
+  const { eur } = useAmounts();
   const [open, setOpen] = useState(false);
   const known = useMemo(() => new Set(options.map((o) => catalogKeyOf(o.line))), [options]);
   const extra = useMemo(
@@ -90,7 +93,7 @@ export function LinePicker({
           ) : value?.kind === "new" ? (
             <span className="block min-w-0">
               <span className="block truncate font-medium text-ink">
-                {picked ? picked.client : "Nouvelle ligne manuelle"}
+                {picked ? picked.client : t("newManual")}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {picked ? (
@@ -98,22 +101,22 @@ export function LinePicker({
                     <ProjectText code={picked.projectCode} name={picked.projectName} /> · {picked.product}
                   </>
                 ) : (
-                  "À décrire ci-dessous"
+                  t("describeBelow")
                 )}
               </span>
             </span>
           ) : (
-            <span className="text-muted-foreground">Choisir un client, un projet et un produit…</span>
+            <span className="text-muted-foreground">{t("placeholder")}</span>
           )}
         </span>
         <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-60" aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(560px,92vw)] gap-0 p-0">
         <Command>
-          <CommandInput placeholder="Rechercher un client, un code projet, un produit…" />
+          <CommandInput placeholder={t("search")} />
           <CommandList className="max-h-[320px]">
-            <CommandEmpty>Aucune ligne trouvée. Créez-la manuellement ci-dessous.</CommandEmpty>
-            <CommandGroup heading="Nouvelle ligne">
+            <CommandEmpty>{t("empty")}</CommandEmpty>
+            <CommandGroup heading={t("newGroup")}>
               <CommandItem
                 value="__nouvelle_ligne_manuelle"
                 onSelect={() => {
@@ -122,11 +125,11 @@ export function LinePicker({
                 }}
               >
                 <Plus className="size-4 text-brand-text" aria-hidden />
-                <span className="font-medium">Créer une ligne manuellement</span>
+                <span className="font-medium">{t("createManual")}</span>
               </CommandItem>
             </CommandGroup>
             {options.length > 0 && (
-              <CommandGroup heading="Lignes du scénario">
+              <CommandGroup heading={t("scenarioLines")}>
                 {options.map((option) => (
                   <CommandItem
                     key={option.line.id}
@@ -149,7 +152,7 @@ export function LinePicker({
                       <span className="block truncate font-medium">{option.line.client}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         <ProjectText code={option.line.projectCode} name={option.line.projectName} /> ·{" "}
-                        {option.line.product} · {FREQUENCY_LABELS[option.line.frequency]}
+                        {option.line.product} · {t(`frequency.${option.line.frequency}`)}
                       </span>
                       {option.disabledReason && (
                         <span className="block text-xs text-warning">{option.disabledReason}</span>
@@ -163,9 +166,9 @@ export function LinePicker({
               </CommandGroup>
             )}
             {(extra.length > 0 || catalogLoading) && (
-              <CommandGroup heading="Connus de Fact_Revenue (pas encore dans ce scénario)">
+              <CommandGroup heading={t("knownGroup")}>
                 {catalogLoading && extra.length === 0 && (
-                  <div className="px-2 py-2 text-xs text-muted-foreground">Chargement des factures…</div>
+                  <div className="px-2 py-2 text-xs text-muted-foreground">{t("loading")}</div>
                 )}
                 {extra.map((item) => (
                   <CommandItem

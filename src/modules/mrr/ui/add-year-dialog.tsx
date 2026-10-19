@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarPlus, Info, Minus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,12 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { frMonth } from "@/lib/core/format";
+import { useFormat } from "@/i18n/use-format";
 import { defaultHorizon } from "../engine/actuals";
 import { versionToContent } from "../engine/content";
 import { addableYears, extendHorizonWithCarryOver, planLastYearRemoval } from "../engine/horizon";
 import type { VersionData } from "../engine/model";
-import { int } from "./format";
+import { useAmounts } from "./use-amounts";
 
 /**
  * Budget d'une année future : choix de l'année cible (les années intermédiaires sont créées),
@@ -37,6 +38,9 @@ export function AddYearDialog({
   onAdd: (year: number) => Promise<boolean>;
   onRemove: () => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.addYear");
+  const f = useFormat();
+  const { int } = useAmounts();
   const years = useMemo(() => addableYears(data.horizon), [data.horizon]);
   const [target, setTarget] = useState(years[0] ?? 0);
 
@@ -65,23 +69,21 @@ export function AddYearDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] gap-4 overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-semibold text-ink">
-            Budget d'une année future
-          </DialogTitle>
+          <DialogTitle className="font-heading text-lg font-semibold text-ink">{t("title")}</DialogTitle>
           <DialogDescription>
-            L'horizon va aujourd'hui jusqu'à <strong>{frMonth(data.horizon.end, true)}</strong>. Ajoutez
-            l'année suivante, ou sautez plusieurs années : les années intermédiaires sont créées.
+            {t.rich("description", {
+              end: f.month(data.horizon.end, true),
+              b: (chunks) => <strong>{chunks}</strong>,
+            })}
           </DialogDescription>
         </DialogHeader>
 
         {years.length === 0 ? (
-          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
-            L'horizon a atteint sa durée maximale (dix ans).
-          </p>
+          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{t("maxHorizon")}</p>
         ) : (
           <div className="space-y-3">
             <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium text-ink">Dernière année du budget</legend>
+              <legend className="text-sm font-medium text-ink">{t("lastYear")}</legend>
               <div className="flex flex-wrap gap-1.5">
                 {years.slice(0, 8).map((year) => (
                   <button
@@ -103,22 +105,24 @@ export function AddYearDialog({
             {preview && (
               <div className="space-y-1.5 rounded-lg bg-muted/50 px-3 py-2.5 text-sm">
                 <p className="text-ink">
-                  {preview.addedYears.length === 1
-                    ? `L'année ${preview.addedYears[0]} est ajoutée`
-                    : `Les années ${preview.addedYears.join(", ")} sont ajoutées`}
-                  {" : "}
-                  <span className="figure">{int(preview.addedMonths.length)}</span> mois de prévision, jusqu'à{" "}
-                  {frMonth(preview.horizon.end, true)}.
+                  {t.rich("previewSummary", {
+                    added: t("added", {
+                      count: preview.addedYears.length,
+                      years: preview.addedYears.join(", "),
+                    }),
+                    months: int(preview.addedMonths.length),
+                    end: f.month(preview.horizon.end, true),
+                    figure: (chunks) => <span className="figure">{chunks}</span>,
+                  })}
                 </p>
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden strokeWidth={1.8} />
                   <span>
-                    Chaque ligne, dans tous les scénarios, reprend le MRR de{" "}
-                    {frMonth(preview.sourceMonth, true)} sur tous les mois ajoutés (
-                    <span className="figure">{int(preview.carriedLines)}</span> ligne
-                    {preview.carriedLines > 1 ? "s" : ""} active{preview.carriedLines > 1 ? "s" : ""} ; une
-                    ligne à 0 reste à 0). Les Professional Services ne sont pas reportés : ils ne sont pas
-                    récurrents. Tout est modifiable.
+                    {t.rich("carryOver", {
+                      month: f.month(preview.sourceMonth, true),
+                      lines: preview.carriedLines,
+                      figure: (chunks) => <span className="figure">{chunks}</span>,
+                    })}
                   </span>
                 </p>
               </div>
@@ -130,11 +134,9 @@ export function AddYearDialog({
           <div className="rounded-lg border px-3 py-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 text-sm">
-                <p className="font-medium text-ink">Retirer {lastYear}</p>
+                <p className="font-medium text-ink">{t("removeTitle", { year: lastYear })}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {removal.ok
-                    ? `${lastYear} est intacte (report de décembre ${lastYear - 1}, aucun PS) : elle peut être retirée.`
-                    : removal.reason}
+                  {removal.ok ? t("removeOk", { year: lastYear, previous: lastYear - 1 }) : removal.reason}
                 </p>
               </div>
               <Button
@@ -145,7 +147,7 @@ export function AddYearDialog({
                   if (await onRemove()) onOpenChange(false);
                 }}
               >
-                <Minus aria-hidden /> Retirer
+                <Minus aria-hidden /> {t("remove")}
               </Button>
             </div>
           </div>
@@ -153,7 +155,7 @@ export function AddYearDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Fermer
+            {t("close")}
           </Button>
           <Button
             disabled={busy || !preview}
@@ -163,8 +165,8 @@ export function AddYearDialog({
           >
             <CalendarPlus aria-hidden />
             {preview && preview.addedYears.length > 1
-              ? `Ajouter ${preview.addedYears[0]} à ${target}`
-              : `Ajouter l'année ${target}`}
+              ? t("addRange", { from: preview.addedYears[0], to: target })
+              : t("addOne", { year: target })}
           </Button>
         </DialogFooter>
       </DialogContent>

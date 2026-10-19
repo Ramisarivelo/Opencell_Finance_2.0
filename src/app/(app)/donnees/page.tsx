@@ -1,10 +1,11 @@
 import { desc } from "drizzle-orm";
+import { getTranslations } from "next-intl/server";
 import { FactRevenueRefreshButton } from "@/components/shared/fact-revenue-refresh-button";
 import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import { getFormat } from "@/i18n/get-format";
 import { addMonths, todayParis } from "@/lib/core/dates";
-import { frDate, frNumber } from "@/lib/core/format";
 import { getDb } from "@/lib/db";
 import { factRevenueSnapshot } from "@/lib/db/schema";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
@@ -12,10 +13,17 @@ import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
 import { loadDiagnostics, lookupCodes } from "@/modules/mrr/server/diagnostics";
 import { FactDiagnosticsPanel } from "@/modules/mrr/ui/fact-diagnostics";
 
-export const metadata = { title: "Sources de données" };
+export async function generateMetadata() {
+  const t = await getTranslations("shell");
+  return { title: t("data.title") };
+}
 
-function Status({ ok, label }: { ok: boolean; label?: string }) {
-  return <Badge variant={ok ? "success" : "warning"}>{label ?? (ok ? "Configuré" : "Non configuré")}</Badge>;
+function Status({ ok, label, t }: { ok: boolean; label?: string; t: (key: string) => string }) {
+  return (
+    <Badge variant={ok ? "success" : "warning"}>
+      {label ?? (ok ? t("data.status.configured") : t("data.status.notConfigured"))}
+    </Badge>
+  );
 }
 
 export default async function DataSourcesPage({
@@ -24,6 +32,8 @@ export default async function DataSourcesPage({
   searchParams: Promise<{ code?: string; closing?: string }>;
 }) {
   const params = await searchParams;
+  const t = await getTranslations("shell");
+  const f = await getFormat();
   const query = (params.code ?? "").trim().slice(0, 60);
   const closing = /^20\d{2}-(0[1-9]|1[0-2])$/.test(params.closing ?? "")
     ? (params.closing as string)
@@ -57,74 +67,80 @@ export default async function DataSourcesPage({
   return (
     <>
       <PageHeader
-        title="Sources de données"
-        description="Factures réelles Fact_Revenue (Power BI) et état des connexions externes."
+        title={t("data.title")}
+        description={t("data.description")}
         actions={powerBi ? <FactRevenueRefreshButton variant="default" /> : undefined}
       />
 
       <div className="mb-8 grid gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          label="Lignes de factures"
-          value={snapshot ? frNumber(snapshot.rowCount, 0) : "—"}
-          context={snapshot ? "Source = Pennylane ou Legacy" : "Aucune extraction"}
+          label={t("data.kpi.lines")}
+          value={snapshot ? f.number(snapshot.rowCount, 0) : "—"}
+          context={snapshot ? t("data.kpi.linesContext") : t("data.kpi.noExtraction")}
         />
         <KpiCard
-          label="Dernière facture"
-          value={frDate(snapshot?.latestInvoiceDate)}
-          context="Date de facture la plus récente"
+          label={t("data.kpi.lastInvoice")}
+          value={f.date(snapshot?.latestInvoiceDate)}
+          context={t("data.kpi.lastInvoiceContext")}
         />
         <KpiCard
-          label="Extraction"
-          value={snapshot ? frDate(snapshot.fetchedAt.toISOString().slice(0, 10)) : "—"}
-          context={snapshot ? `par ${snapshot.fetchedBy}` : "Actualiser pour charger"}
+          label={t("data.kpi.extraction")}
+          value={snapshot ? f.date(snapshot.fetchedAt.toISOString().slice(0, 10)) : "—"}
+          context={snapshot ? t("data.kpi.by", { user: snapshot.fetchedBy }) : t("data.kpi.refreshToLoad")}
         />
         <KpiCard
-          label="Jeu de données"
+          label={t("data.kpi.dataset")}
           value={snapshot ? snapshot.datasetId.slice(0, 8) : "—"}
-          context="Modèle sémantique Opencell"
+          context={t("data.kpi.datasetContext")}
         />
       </div>
 
-      <SectionTitle className="mb-3">Connexions</SectionTitle>
+      <SectionTitle className="mb-3">{t("data.connections")}</SectionTitle>
       <div className="glass divide-y divide-line">
-        <Row
-          title="Microsoft Entra ID"
-          detail="Connexion des utilisateurs et accès applicatif Power BI (TENANT_ID, CLIENT_ID, CLIENT_SECRET)."
-          status={<Status ok={!!microsoft} />}
-        />
+        <Row title="Microsoft Entra ID" detail={t("data.entra")} status={<Status ok={!!microsoft} t={t} />} />
         <Row
           title="Power BI"
           detail={
             powerBiError ??
             (powerBi
-              ? `Espace de travail ${powerBi.workspaceId}${powerBi.datasetId ? `, jeu ${powerBi.datasetId}` : ", jeu découvert automatiquement"}.`
-              : "Requêtes DAX sur Fact_Revenue (factures, délais de paiement).")
+              ? t("data.powerBiConfigured", {
+                  workspace: powerBi.workspaceId,
+                  dataset: powerBi.datasetId ?? "",
+                  hasDataset: powerBi.datasetId ? "yes" : "no",
+                })
+              : t("data.powerBiHelp"))
           }
-          status={<Status ok={!!powerBi} />}
+          status={<Status ok={!!powerBi} t={t} />}
         />
         <Row
           title="Pennylane"
-          detail={`Environnement ${pennylane.environment} · ${pennylane.readOnly ? "lecture seule" : "écriture autorisée"} · ${pennylane.dryRun ? "simulation" : "publication réelle"}.`}
+          detail={t("data.pennylaneDetail", {
+            environment: pennylane.environment,
+            mode: pennylane.readOnly ? "readOnly" : "write",
+            publication: pennylane.dryRun ? "dryRun" : "live",
+          })}
           status={
             <Status
+              t={t}
               ok={pennylane.configured}
               label={
                 pennylane.configured
                   ? pennylane.writesEnabled
-                    ? "Écriture active"
-                    : "Lecture seule"
+                    ? t("data.status.writeEnabled")
+                    : t("data.status.readOnly")
                   : undefined
               }
             />
           }
         />
         <Row
-          title="Base Neon (Power BI)"
-          detail="Tables lues par Power BI : dates de paiement attendues (retards) et accruals FAE validés."
+          title={t("data.neonTitle")}
+          detail={t("data.neonDetail")}
           status={
             <Status
+              t={t}
               ok={!!process.env.DATABASE_URL}
-              label={process.env.DATABASE_URL ? "Connectée" : "Locale"}
+              label={process.env.DATABASE_URL ? t("data.status.connected") : t("data.status.local")}
             />
           }
         />

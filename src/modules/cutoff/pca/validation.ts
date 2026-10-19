@@ -27,8 +27,14 @@ function text(value: unknown): string {
   return isBlank(value) ? "" : cleanText(value);
 }
 
-function problem(line: number, code: string, severity: Severity, message: string): Problem {
-  return { line, code, severity, message };
+function problem(
+  line: number,
+  code: string,
+  severity: Severity,
+  message: string,
+  params?: Problem["params"],
+): Problem {
+  return params ? { line, code, severity, message, params } : { line, code, severity, message };
 }
 
 function invoiceMultiple(invoice: string): boolean {
@@ -148,6 +154,7 @@ export function validatePca(
           "P11_INVOICE_SHARED",
           "avertissement",
           `même numéro de facture que la/les ligne(s) ${others.join(", ")} pour un autre client`,
+          { lines: others.join(", "), count: others.length },
         ),
       );
     }
@@ -168,7 +175,7 @@ export function validatePca(
     ]);
     const first = duplicates.get(duplicateKey);
     if (first !== undefined) {
-      found.push(problem(line, "P13_DUPLICATE", "bloquant", `doublon exact de la ligne ${first}`));
+      found.push(problem(line, "P13_DUPLICATE", "bloquant", `doublon exact de la ligne ${first}`, { first }));
     } else {
       duplicates.set(duplicateKey, line);
     }

@@ -1,6 +1,6 @@
 import { type IsoMonth, monthRange } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { type Dec, ZERO } from "@/lib/core/money";
+import { type Lang, mrrFormat, mrrT } from "../i18n";
 import { buildCodeSeries } from "./codes";
 import type { MrrContent } from "./model";
 import { toMrrLines } from "./reconcile";
@@ -48,7 +48,9 @@ export function psYearTotals(content: MrrContent): Map<string, Map<string, Dec>>
  * l'ouverture de l'horizon, réduite à décembre, n'est jamais une référence). Signe d'un montant de contrat
  * répété à chaque période plutôt que d'un revenu mensuel.
  */
-export function psYearWarnings(content: MrrContent): SanityWarning[] {
+export function psYearWarnings(content: MrrContent, lang: Lang = "fr"): SanityWarning[] {
+  const t = mrrT(lang);
+  const f = mrrFormat(lang);
   const out: SanityWarning[] = [];
   const firstFullYear = Number(content.horizon.start.slice(0, 4)) + 1;
   for (const [scenarioKey, years] of psYearTotals(content)) {
@@ -61,7 +63,13 @@ export function psYearWarnings(content: MrrContent): SanityWarning[] {
           level: "warning",
           code: "ps_jump",
           scenario: label,
-          message: `${label} · PS ${year} : ${fmtNumber(total)} contre ${fmtNumber(previous)} en ${Number(year) - 1} (plus de 3 fois). Comparer avec la somme de Revenue MTD dans Power BI (Contrôle Fact_Revenue).`,
+          message: t("engine.sanity.psJump", {
+            label,
+            year,
+            total: f.number(total, 0),
+            previous: f.number(previous, 0),
+            previousYear: Number(year) - 1,
+          }),
         });
       }
     }
@@ -70,9 +78,6 @@ export function psYearWarnings(content: MrrContent): SanityWarning[] {
 }
 
 const MAX_PER_KIND = 8;
-const fmtNumber = (value: Dec) =>
-  new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value.toNumber());
-const pct = (value: Dec) => `${value.times(100).toFixed(0)} %`;
 
 /** Maximum des MRR totaux mensuels (tous scénarios) d'un contenu, pour servir de référence. */
 export function maxTotalMrr(content: MrrContent): Dec {
@@ -93,8 +98,12 @@ export function maxTotalMrr(content: MrrContent): Dec {
 
 export function sanityWarnings(
   content: MrrContent,
-  options: { referenceMax?: Dec | null; referenceLabel?: string } = {},
+  options: { referenceMax?: Dec | null; referenceLabel?: string; lang?: Lang } = {},
 ): SanityWarning[] {
+  const lang = options.lang ?? "fr";
+  const t = mrrT(lang);
+  const f = mrrFormat(lang);
+  const fmtNumber = (value: Dec) => f.number(value, 0);
   const months = monthRange(content.horizon.start, content.horizon.end);
   const out: SanityWarning[] = [];
   const lines = toMrrLines(content);
@@ -119,7 +128,13 @@ export function sanityWarnings(
             code: "total_jump",
             scenario: scenario.code,
             month: months[i],
-            message: `${scenario.code} · ${frMonth(months[i], true)} : le MRR total passe de ${fmtNumber(prev)} à ${fmtNumber(totals[i])} (${change.gt(0) ? "+" : ""}${pct(change)}), au-delà de ±20 %.`,
+            message: t("engine.sanity.totalJump", {
+              scenario: scenario.code,
+              month: f.month(months[i], true),
+              from: fmtNumber(prev),
+              to: fmtNumber(totals[i]),
+              change: `${change.gt(0) ? "+" : ""}${f.percent(change, 0)}`,
+            }),
           });
         }
       }
@@ -129,7 +144,10 @@ export function sanityWarnings(
         level: "warning",
         code: "total_jump",
         scenario: scenario.code,
-        message: `${scenario.code} : ${jumpCount - MAX_PER_KIND} autre(s) mois avec une variation du MRR total supérieure à ±20 %.`,
+        message: t("engine.sanity.totalJumpMore", {
+          scenario: scenario.code,
+          count: jumpCount - MAX_PER_KIND,
+        }),
       });
     }
     let codeJumps = 0;
@@ -149,7 +167,14 @@ export function sanityWarnings(
               scenario: scenario.code,
               month: months[i],
               projectCode: s.code,
-              message: `${scenario.code} · ${frMonth(months[i], true)} · ${s.code} : ${type} de ${fmtNumber(delta)} pour un MRR précédent de ${fmtNumber(prev)} (plus de 3 fois).`,
+              message: t("engine.sanity.codeJump", {
+                scenario: scenario.code,
+                month: f.month(months[i], true),
+                code: s.code,
+                type,
+                delta: fmtNumber(delta),
+                previous: fmtNumber(prev),
+              }),
             });
           }
         } else if (
@@ -166,7 +191,14 @@ export function sanityWarnings(
               scenario: scenario.code,
               month: months[i],
               projectCode: s.code,
-              message: `${scenario.code} · ${frMonth(months[i], true)} · ${s.code} : ${type} de ${fmtNumber(s.mrr[i])}, plus de 25 % du MRR total du mois précédent (${fmtNumber(totals[i - 1])}).`,
+              message: t("engine.sanity.newCodeLarge", {
+                scenario: scenario.code,
+                month: f.month(months[i], true),
+                code: s.code,
+                type,
+                amount: fmtNumber(s.mrr[i]),
+                total: fmtNumber(totals[i - 1]),
+              }),
             });
           }
         }
@@ -177,7 +209,10 @@ export function sanityWarnings(
         level: "warning",
         code: "code_jump",
         scenario: scenario.code,
-        message: `${scenario.code} : ${codeJumpCount - MAX_PER_KIND} autre(s) mouvement(s) de code supérieur(s) à 3 fois le MRR précédent.`,
+        message: t("engine.sanity.codeJumpMore", {
+          scenario: scenario.code,
+          count: codeJumpCount - MAX_PER_KIND,
+        }),
       });
     }
     const reference = options.referenceMax;
@@ -188,24 +223,32 @@ export function sanityWarnings(
           level: "critical",
           code: "total_vs_reference",
           scenario: scenario.code,
-          message: `${scenario.code} : le MRR total atteint ${fmtNumber(peak)}, plus de 3 fois le maximum de référence (${fmtNumber(reference)}${options.referenceLabel ? `, ${options.referenceLabel}` : ""}). Vérifier Fact_Revenue (Contrôle Fact_Revenue, Sources de données).`,
+          message: t("engine.sanity.totalVsReference", {
+            scenario: scenario.code,
+            peak: fmtNumber(peak),
+            reference: fmtNumber(reference),
+            label: options.referenceLabel ? `, ${options.referenceLabel}` : "",
+          }),
         });
       }
     }
   }
-  out.push(...psYearWarnings(content));
+  out.push(...psYearWarnings(content, lang));
   return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "critical" ? -1 : 1));
 }
 
 /** Les mêmes messages, pour les avis affichés à l'utilisateur. */
-export const sanityNotices = (warnings: SanityWarning[]): string[] =>
-  warnings.map((w) => `${w.level === "critical" ? "ATTENTION" : "Contrôle"} : ${w.message}`);
+export const sanityNotices = (warnings: SanityWarning[], lang: Lang = "fr"): string[] => {
+  const t = mrrT(lang);
+  return warnings.map((w) =>
+    t(w.level === "critical" ? "engine.sanity.noticeCritical" : "engine.sanity.notice", {
+      message: w.message,
+    }),
+  );
+};
 
 /** Limite le nombre d'avis affichés (le détail complet reste dans le journal de la version). */
-export function capNotices(notices: string[], max = 8): string[] {
+export function capNotices(notices: string[], max = 8, lang: Lang = "fr"): string[] {
   if (notices.length <= max) return notices;
-  return [
-    ...notices.slice(0, max),
-    `Contrôle : ${notices.length - max} autre(s) avis de vraisemblance, détaillés dans le journal de la version.`,
-  ];
+  return [...notices.slice(0, max), mrrT(lang)("engine.sanity.capMore", { count: notices.length - max })];
 }

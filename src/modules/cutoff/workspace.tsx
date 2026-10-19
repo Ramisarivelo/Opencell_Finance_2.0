@@ -1,5 +1,6 @@
 "use client";
 import { Download, FileSpreadsheet, Plus, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KpiCard } from "@/components/shell/kpi-card";
@@ -9,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFormat } from "@/i18n/use-format";
 import { addMonths, lastDay } from "@/lib/core/dates";
-import { frMoney } from "@/lib/core/format";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { cutoffState, saveCutoff, simulateCutoff } from "./actions";
 import { checkBalance } from "./core/journal";
@@ -20,17 +21,14 @@ import { EntryPanel } from "./ui/entry-panel";
 import { FaePanel } from "./ui/fae-panel";
 import { FaeValidationCard } from "./ui/fae-validation";
 import { CutoffGrid } from "./ui/grid";
+import { localizeMessage, problemMessage } from "./ui/localize";
 import { PcaPanel } from "./ui/pca-panel";
-
-const TAB_LABEL: Record<ActionCode, string> = {
-  PCA: "PCA · Produits constatés d’avance",
-  FAE: "FAE · Factures à établir",
-  AAE: "AAE · Avoirs à établir",
-};
 
 type State = Awaited<ReturnType<typeof cutoffState>>;
 
 export function CutoffWorkspace() {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
   const [action, setAction] = useState<ActionCode>("PCA");
   const [month, setMonth] = useState(addMonths(new Date().toISOString().slice(0, 7), -1));
   const [state, setState] = useState<State | null>(null);
@@ -47,7 +45,7 @@ export function CutoffWorkspace() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
     }
@@ -69,7 +67,7 @@ export function CutoffWorkspace() {
         }
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active) setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
       })
       .finally(() => {
         if (active) setBusy(false);
@@ -85,7 +83,7 @@ export function CutoffWorkspace() {
   try {
     computed = engine.compute(rows, context);
   } catch (e) {
-    calculationError = String(e);
+    calculationError = localizeMessage(t, String(e));
   }
   const validation = engine.validate(computed, context);
   const journal = engine.buildJournal(computed, context, validation);
@@ -93,17 +91,17 @@ export function CutoffWorkspace() {
   const balance = checkBalance(journal.lines);
   const canGenerate =
     !validation.hasBlocking && journal.exportAllowed && balance.balanced && journal.lines.length > 0;
-  const generateHint = !rows.length
-    ? "Ajoutez ou extrayez des lignes."
+  const generateHintKey = !rows.length
+    ? "addRows"
     : validation.hasBlocking
-      ? "Corrigez les contrôles bloquants."
+      ? "fixBlocking"
       : !journal.lines.length
-        ? "Le brouillon ne produit aucune écriture."
+        ? "noEntry"
         : !balance.balanced
-          ? "L’écriture est déséquilibrée."
+          ? "unbalanced"
           : null;
-  const entryHint =
-    generateHint ?? ((state?.revision ?? 0) === 0 ? "Enregistrez d’abord le brouillon." : null);
+  const entryHintKey = generateHintKey ?? ((state?.revision ?? 0) === 0 ? "saveFirst" : null);
+  const entryHint = entryHintKey ? t(`hints.${entryHintKey}`) : null;
 
   function edit(index: number, key: string, value: string) {
     setRows(rows.map((r, i) => (i === index ? { ...r, [key]: value } : r)));
@@ -113,7 +111,7 @@ export function CutoffWorkspace() {
     const next = await saveCutoff(action, month, state?.revision ?? 0, rows);
     setState((s) => (s ? { ...s, revision: next.revision } : s));
     setDirty(false);
-    toast.success("Brouillon enregistré.");
+    toast.success(t("toast.saved"));
   }
   const exportBook = (variant: "input" | "both", file: string) =>
     run(async () =>
@@ -134,11 +132,11 @@ export function CutoffWorkspace() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Écritures de cut-off"
-        description="Contrôlez les PCA, FAE et AAE du mois de clôture, puis générez les écritures dans Pennylane."
+        title={t("page.title")}
+        description={t("page.description")}
         actions={
           <Button disabled={busy || !state || !dirty} onClick={() => run(save)}>
-            Enregistrer le brouillon
+            {t("page.save")}
           </Button>
         }
       />
@@ -147,22 +145,21 @@ export function CutoffWorkspace() {
           <Tabs
             value={action}
             onValueChange={(value) => !dirty && !busy && setAction(value as ActionCode)}
-            aria-label="Type d’écriture"
+            aria-label={t("type.ariaLabel")}
           >
             <TabsList>
               {ACTION_CODES.map((a) => (
-                <TabsTrigger key={a} value={a} disabled={busy || dirty} title={TAB_LABEL[a]}>
+                <TabsTrigger key={a} value={a} disabled={busy || dirty} title={t(`type.title.${a}`)}>
                   {a}
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-          <span className="hidden text-sm text-muted-foreground md:inline">
-            {TAB_LABEL[action].split(" · ")[1]}
-          </span>
+          <span className="hidden text-sm text-muted-foreground md:inline">{t(`type.name.${action}`)}</span>
           <div className="ml-auto flex flex-wrap items-center gap-3">
             <Input
-              aria-label="Mois de clôture"
+              aria-label={t("closingMonth")}
+              lang={f.lang}
               className="w-44"
               type="month"
               value={month}
@@ -173,21 +170,17 @@ export function CutoffWorkspace() {
             />
             {pennylane &&
               (pennylane.writesEnabled ? (
-                <Badge variant="danger">Pennylane : écriture activée</Badge>
+                <Badge variant="danger">{t("pennylane.writes")}</Badge>
               ) : (
                 <Badge variant="warning" title="PENNYLANE_READ_ONLY / PENNYLANE_DRY_RUN">
                   <ShieldCheck strokeWidth={1.8} />
-                  Pennylane : lecture seule · simulation
+                  {t("pennylane.readOnly")}
                 </Badge>
               ))}
           </div>
         </CardContent>
       </Card>
-      {dirty && (
-        <p className="text-sm text-brand-text">
-          Modifications non enregistrées. Enregistrez avant de changer de période ou de type.
-        </p>
-      )}
+      {dirty && <p className="text-sm text-brand-text">{t("page.unsaved")}</p>}
       {action === "PCA" && (
         <PcaPanel
           key={month}
@@ -222,14 +215,15 @@ export function CutoffWorkspace() {
         </div>
       ) : null}
       <div className="grid gap-4 md:grid-cols-3">
-        {totals.items.map((t) => (
-          <KpiCard key={t.key} label={t.label} value={frMoney(t.value)} />
+        {totals.items.map((total) => (
+          <KpiCard key={total.key} label={t(`totals.${total.key}`)} value={f.money(total.value)} />
         ))}
       </div>
       <Card size="sm" className="gap-0 py-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
           <SectionTitle>
-            Lignes {action} <span className="figure text-muted-foreground">({rows.length})</span>
+            {t("lines.title", { action })}{" "}
+            <span className="figure text-muted-foreground">({rows.length})</span>
           </SectionTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -241,7 +235,7 @@ export function CutoffWorkspace() {
               }}
             >
               <Plus strokeWidth={1.8} />
-              Ajouter une ligne
+              {t("lines.add")}
             </Button>
             <Button
               variant="outline"
@@ -249,7 +243,7 @@ export function CutoffWorkspace() {
               onClick={() => exportBook("input", `${action}-${month}-saisie.xlsx`)}
             >
               <FileSpreadsheet strokeWidth={1.8} />
-              Exporter la saisie
+              {t("lines.exportInput")}
             </Button>
             <Button
               variant="outline"
@@ -257,7 +251,7 @@ export function CutoffWorkspace() {
               onClick={() => exportBook("both", `${action}-${month}.xlsx`)}
             >
               <Download strokeWidth={1.8} />
-              Exporter l’écriture
+              {t("lines.exportEntry")}
             </Button>
             {action === "AAE" && (
               <Button
@@ -265,11 +259,12 @@ export function CutoffWorkspace() {
                 disabled={busy || dirty || !canGenerate}
                 onClick={() =>
                   run(async () => {
-                    toast.success((await simulateCutoff(action, month)).message);
+                    const result = await simulateCutoff(action, month);
+                    toast.success(t("toast.simulation", { count: result.lines }));
                   })
                 }
               >
-                Simuler (journal local)
+                {t("lines.simulate")}
               </Button>
             )}
           </div>
@@ -290,36 +285,54 @@ export function CutoffWorkspace() {
         ) : (
           <p className="p-10 text-center text-muted-foreground">
             {state
-              ? `Aucune ligne. Ajoutez une ligne de ${action}${action === "PCA" ? " ou extrayez les factures depuis Pennylane" : ""}.`
-              : "Chargement…"}
+              ? action === "PCA"
+                ? t("lines.emptyPca")
+                : t("lines.empty", { action })
+              : t("page.loading")}
           </p>
         )}
       </Card>
       <Card size="sm">
         <CardContent className="space-y-2">
-          <SectionTitle>Contrôles et équilibre</SectionTitle>
+          <SectionTitle>{t("checks.title")}</SectionTitle>
           <p className="figure">
-            Débit {frMoney(balance.totalDebit)} · Crédit {frMoney(balance.totalCredit)} · Écart{" "}
-            {frMoney(balance.difference)}{" "}
+            {t("checks.balance", {
+              debit: f.money(balance.totalDebit),
+              credit: f.money(balance.totalCredit),
+              difference: f.money(balance.difference),
+            })}{" "}
             <Badge variant={balance.balanced ? "success" : "danger"}>
-              {balance.balanced ? "Équilibrée" : "Déséquilibrée"}
+              {balance.balanced ? t("checks.balanced") : t("checks.unbalanced")}
             </Badge>
           </p>
           {totals.coherenceMessage && rows.length > 0 && (
             <p className={`text-sm ${totals.coherent ? "text-success" : "text-destructive"}`}>
-              {totals.coherenceMessage}
+              {t(`coherence.${action as "PCA" | "AAE"}.${totals.coherent ? "ok" : "ko"}`)}
             </p>
           )}
           {validation.problems.length === 0 && (
-            <p className="text-sm text-muted-foreground">Aucun contrôle en alerte.</p>
+            <p className="text-sm text-muted-foreground">{t("checks.none")}</p>
           )}
           <div className="max-h-56 overflow-auto">
             {validation.problems.map((p) => (
               <p
                 key={`${p.line}-${p.code}-${p.message}`}
-                className={`mt-1 text-sm ${p.severity === "bloquant" ? "text-destructive" : "text-muted-foreground"}`}
+                className={`mt-1 flex items-start gap-2 text-sm ${p.severity === "bloquant" ? "text-destructive" : "text-muted-foreground"}`}
               >
-                Ligne {p.line} · {p.code} · {p.message}
+                <Badge
+                  variant={
+                    p.severity === "bloquant" ? "danger" : p.severity === "avertissement" ? "warning" : "info"
+                  }
+                >
+                  {t(`checks.severity.${p.severity}`)}
+                </Badge>
+                <span>
+                  {t(p.line > 0 ? "checks.problemLine" : "checks.problemGlobal", {
+                    line: p.line,
+                    code: p.code,
+                    message: problemMessage(t, p),
+                  })}
+                </span>
               </p>
             ))}
           </div>
@@ -346,13 +359,13 @@ export function CutoffWorkspace() {
         />
       )}
       <details className="glass overflow-auto p-4">
-        <summary className="cursor-pointer">Aperçu de l’écriture ({journal.lines.length} lignes)</summary>
+        <summary className="cursor-pointer">{t("preview.summary", { count: journal.lines.length })}</summary>
         <table className="mt-4 w-full text-sm">
           <thead>
             <tr>
-              {["Date", "Compte", "Libellé", "Débit", "Crédit", "Analytique"].map((h) => (
-                <th key={h} className={`p-2 ${h === "Débit" || h === "Crédit" ? "text-right" : "text-left"}`}>
-                  {h}
+              {(["date", "account", "label", "debit", "credit", "analytic"] as const).map((h) => (
+                <th key={h} className={`p-2 ${h === "debit" || h === "credit" ? "text-right" : "text-left"}`}>
+                  {t(`preview.${h}`)}
                 </th>
               ))}
             </tr>
@@ -361,11 +374,11 @@ export function CutoffWorkspace() {
             {journal.lines.map((l, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: lignes d'aperçu en lecture seule, sans identifiant propre.
               <tr key={i} className="border-t">
-                <td className="p-2">{l.date}</td>
+                <td className="p-2">{f.date(l.date)}</td>
                 <td>{l.account}</td>
                 <td>{l.lineLabel}</td>
-                <td className="figure text-right">{frMoney(l.debit)}</td>
-                <td className="figure text-right">{frMoney(l.credit)}</td>
+                <td className="figure text-right">{f.money(l.debit)}</td>
+                <td className="figure text-right">{f.money(l.credit)}</td>
                 <td>{l.category ?? "—"}</td>
               </tr>
             ))}

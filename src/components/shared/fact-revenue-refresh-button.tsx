@@ -2,10 +2,10 @@
 
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { plural } from "@/lib/core/format";
 
 type Done = {
   rowCount?: number;
@@ -65,6 +65,7 @@ export function FactRevenueRefreshButton({
   variant?: "default" | "secondary" | "outline";
   onRefreshed?: () => void;
 }) {
+  const t = useTranslations("shell");
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [progress, setProgress] = useState("");
@@ -87,7 +88,7 @@ export function FactRevenueRefreshButton({
             toast.error(body.error);
             return;
           }
-          toast.success(`Factures actualisées : ${plural(body.rowCount ?? 0, "ligne")}.`);
+          toast.success(t("refresh.success", { count: body.rowCount ?? 0 }));
           for (const notice of [...(body.sanity ?? []), ...(body.warnings ?? [])]) {
             toast.warning(notice, { duration: 15000 });
           }
@@ -97,7 +98,7 @@ export function FactRevenueRefreshButton({
       }
     >
       <RefreshCw className={pending ? "animate-spin" : undefined} />
-      {pending ? `Actualisation…${progress ? ` ${progress}` : ""}` : "Actualiser les factures"}
+      {pending ? `${t("refresh.pending")}${progress ? ` ${progress}` : ""}` : t("refresh.label")}
     </Button>
   );
 }

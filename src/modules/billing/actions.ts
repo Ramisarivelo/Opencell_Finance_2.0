@@ -1,5 +1,6 @@
 "use server";
 import { eq } from "drizzle-orm";
+import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { auditLog, billingCompletion } from "@/lib/db/schema";
@@ -57,7 +58,7 @@ export async function saveCompletion(
       .where(eq(billingCompletion.key, key))
       .for("update");
     if ((before?.updatedAt.toISOString() ?? null) !== expectedUpdatedAt)
-      throw new Error("Complément modifié entre-temps : rechargez les données.");
+      throw new Error((await getTranslations("billing"))("errors.completionStale"));
     const row = { key, projectCode, customer, values: parsed, updatedBy: user.email, updatedAt: new Date() };
     if (before) await tx.update(billingCompletion).set(row).where(eq(billingCompletion.key, key));
     else await tx.insert(billingCompletion).values(row);

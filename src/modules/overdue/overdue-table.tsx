@@ -1,5 +1,6 @@
 "use client";
 import { Calendar, CheckCircle2, CircleAlert, History, Sparkles, TriangleAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,15 +8,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useFormat } from "@/i18n/use-format";
 import type { IsoDate } from "@/lib/core/dates";
-import { frDate, frMoney, frNumber } from "@/lib/core/format";
+import type { Format } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
 import { parseFrDate, type RowVisual } from "./row-state";
+import { DEFAULT_RULE_DAYS } from "./rules";
 import type { OverdueRow } from "./types";
 
 /** Montant avec sa devise (« 1 234,50 € », « 1 234,50 USD »). */
-export function money(value: string, currency: string): string {
-  return currency === "EUR" ? frMoney(value) : `${frNumber(value)} ${currency}`;
+export function money(value: string, currency: string, f: Format): string {
+  return currency === "EUR" ? f.money(value) : `${f.number(value)} ${currency}`;
 }
 
 export type RowDraft = { date: IsoDate; origin: "manual" | "rule"; ruleDays: number | null };
@@ -31,15 +34,20 @@ function DateCell({
   visual: RowVisual;
   onCommit: (date: IsoDate) => void;
 }) {
-  const [text, setText] = useState(frDate(value));
+  const t = useTranslations("overdue");
+  const f = useFormat();
+  const [text, setText] = useState(f.date(value));
   const picker = useRef<HTMLInputElement>(null);
-  useEffect(() => setText(frDate(value)), [value]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `f` est recréé à chaque rendu ; seul `value` ou la langue réinitialise la saisie.
+  useEffect(() => setText(f.date(value)), [value, f.lang]);
   function commit() {
+    // La saisie « jj/mm/aaaa » est acceptée dans les deux langues ; l'affichage est identique.
     const parsed = parseFrDate(text);
     if (parsed && parsed !== value) onCommit(parsed);
-    else setText(frDate(value));
+    else setText(f.date(value));
   }
   const level = visual.alertLevel;
+  const alertText = visual.alert ? t("grid.alertPast") : t("grid.alertFallback");
   return (
     <div className="flex items-center justify-end gap-1">
       {level && (
@@ -48,7 +56,7 @@ function DateCell({
             render={
               <button
                 type="button"
-                aria-label={visual.alertMessage ?? "Alerte"}
+                aria-label={alertText}
                 className={cn(
                   "inline-flex size-6 items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   level === "danger" ? "text-destructive" : "text-warning",
@@ -58,20 +66,20 @@ function DateCell({
           >
             {level === "danger" ? <CircleAlert className="size-4" /> : <TriangleAlert className="size-4" />}
           </TooltipTrigger>
-          <TooltipContent side="left">{visual.alertMessage}</TooltipContent>
+          <TooltipContent side="left">{alertText}</TooltipContent>
         </Tooltip>
       )}
       <div className="relative">
         <Input
           aria-label={label}
           inputMode="numeric"
-          placeholder="jj/mm/aaaa"
+          placeholder={t("grid.datePlaceholder")}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setText(frDate(value));
+            if (e.key === "Escape") setText(f.date(value));
           }}
           className={cn(
             "figure h-8 w-[8.75rem] pr-8 text-right text-[13px]",
@@ -83,7 +91,7 @@ function DateCell({
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`Calendrier : ${label}`}
+          aria-label={t("grid.calendar", { label })}
           className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
           onClick={() => picker.current?.showPicker?.()}
         >
@@ -104,13 +112,14 @@ function DateCell({
 }
 
 export function StatusBadge({ treatment }: { treatment: OverdueRow["treatment"] }) {
+  const t = useTranslations("overdue");
   return treatment === "Traité" ? (
     <Badge variant="success">
       <CheckCircle2 />
-      Traité
+      {t("status.processed")}
     </Badge>
   ) : (
-    <Badge variant="brand">À traiter</Badge>
+    <Badge variant="brand">{t("status.todo")}</Badge>
   );
 }
 
@@ -133,6 +142,8 @@ export function OverdueTable({
   onDate: (row: OverdueRow, date: IsoDate) => void;
   onHistory: (row: OverdueRow) => void;
 }) {
+  const t = useTranslations("overdue");
+  const f = useFormat();
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.invoiceId));
   const someSelected = rows.some((r) => selected.has(r.invoiceId));
   return (
@@ -142,26 +153,26 @@ export function OverdueTable({
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-10 pl-4">
               <Checkbox
-                aria-label="Sélectionner toutes les factures affichées"
+                aria-label={t("grid.selectAll")}
                 checked={allSelected}
                 indeterminate={!allSelected && someSelected}
                 onCheckedChange={(checked) => onToggleAll(checked === true)}
               />
             </TableHead>
-            <TableHead>Facture</TableHead>
-            <TableHead>Client</TableHead>
-            <TableHead>Échéance</TableHead>
-            <TableHead className="text-right">Retard</TableHead>
-            <TableHead className="text-right">Solde restant</TableHead>
+            <TableHead>{t("grid.invoice")}</TableHead>
+            <TableHead>{t("grid.customer")}</TableHead>
+            <TableHead>{t("grid.dueDate")}</TableHead>
+            <TableHead className="text-right">{t("grid.daysLate")}</TableHead>
+            <TableHead className="text-right">{t("grid.balance")}</TableHead>
             <TableHead className="text-right">
-              Paiement attendu
+              {t("grid.expected")}
               <span className="block text-[11px] font-normal text-muted-foreground">
-                proposé : échéance + 60 j
+                {t("grid.suggested", { days: DEFAULT_RULE_DAYS })}
               </span>
             </TableHead>
-            <TableHead>Statut</TableHead>
+            <TableHead>{t("grid.status")}</TableHead>
             <TableHead className="w-10 pr-4">
-              <span className="sr-only">Historique</span>
+              <span className="sr-only">{t("grid.history")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -185,7 +196,7 @@ export function OverdueTable({
               >
                 <TableCell className={cn("pl-4", row.isNew && "shadow-[inset_3px_0_0_var(--brand)]")}>
                   <Checkbox
-                    aria-label={`Sélectionner la facture ${row.invoiceNumber}`}
+                    aria-label={t("grid.selectRow", { number: row.invoiceNumber })}
                     checked={isSelected}
                     onCheckedChange={() => onToggle(row.invoiceId)}
                   />
@@ -196,7 +207,7 @@ export function OverdueTable({
                     {row.isNew && (
                       <Badge variant="ink">
                         <Sparkles />
-                        Nouvelle
+                        {t("grid.isNew")}
                       </Badge>
                     )}
                   </div>
@@ -204,22 +215,22 @@ export function OverdueTable({
                 <TableCell className="max-w-56 truncate" title={row.customer}>
                   {row.customer}
                 </TableCell>
-                <TableCell className="figure text-[13px] whitespace-nowrap">{frDate(row.dueDate)}</TableCell>
+                <TableCell className="figure text-[13px] whitespace-nowrap">{f.date(row.dueDate)}</TableCell>
                 <TableCell className="text-right whitespace-nowrap">
-                  <span className="figure text-[13px]">{row.daysPastDue} j</span>
+                  <span className="figure text-[13px]">{t("grid.days", { count: row.daysPastDue })}</span>
                 </TableCell>
                 <TableCell className="figure text-right text-[13px] whitespace-nowrap">
-                  {money(row.remaining, row.currency)}
+                  {money(row.remaining, row.currency, f)}
                 </TableCell>
                 <TableCell className="text-right">
                   <DateCell
                     value={draft?.date ?? row.expectedDate}
-                    label={`Paiement attendu, facture ${row.invoiceNumber}`}
+                    label={t("grid.expectedOf", { number: row.invoiceNumber })}
                     visual={visual}
                     onCommit={(date) => onDate(row, date)}
                   />
                   {draft && (
-                    <span className="mt-0.5 block text-[11px] text-brand-text">modifiée, à valider</span>
+                    <span className="mt-0.5 block text-[11px] text-brand-text">{t("grid.modified")}</span>
                   )}
                 </TableCell>
                 <TableCell>
@@ -229,7 +240,7 @@ export function OverdueTable({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Historique de la facture ${row.invoiceNumber}`}
+                    aria-label={t("grid.historyOf", { number: row.invoiceNumber })}
                     onClick={() => onHistory(row)}
                   >
                     <History className="size-4" />

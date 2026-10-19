@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import {
   Bar,
@@ -15,11 +16,10 @@ import {
   YAxis,
 } from "recharts";
 import type { IsoMonth } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
 import type { MonthBridge } from "../engine/scenario";
 import type { MovementType } from "../engine/schema";
-import { eur, int, shortMonth, signedEur } from "./format";
+import { useMrrFormat } from "./format";
 
 /**
  * Graphiques du tableau de bord (recharts), valeurs en euros entiers.
@@ -62,9 +62,6 @@ const MOVEMENT_COLORS: Record<MovementType, string> = {
   Churn: "var(--mv-churn)",
 };
 export const MOVEMENT_DOT: Record<MovementType, string> = MOVEMENT_COLORS;
-
-const axisMoney = (value: number) =>
-  Math.abs(value) >= 1000 ? `${int(value / 1000)} k€` : `${int(value)} €`;
 
 /** Graduations régulières (pas 1 / 2 / 2,5 / 5 × 10ⁿ) autour des valeurs, jamais sous zéro. */
 function niceScale(values: number[], count = 5): { domain: [number, number]; ticks: number[] } {
@@ -151,19 +148,21 @@ function ChartCard({
 type TooltipPoint = { payload?: { month: IsoMonth; actual: boolean; value: number; delta: number | null } };
 
 function LineTooltip({ active, payload }: { active?: boolean; payload?: TooltipPoint[] }) {
+  const t = useTranslations("mrr");
+  const { f, eur, signedEur } = useMrrFormat();
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   return (
     <div className="rounded-lg bg-popover px-3 py-2 text-xs shadow-md ring-1 ring-foreground/10">
       <div className="flex items-center gap-2">
-        <span className="font-medium text-ink">{frMonth(point.month, true)}</span>
+        <span className="font-medium text-ink">{f.month(point.month, true)}</span>
         <span
           className={cn(
             "rounded px-1.5 py-px text-[10px] font-medium",
             point.actual ? "bg-info-tint text-info" : "bg-warning-tint text-warning",
           )}
         >
-          {point.actual ? "Réel" : "Prévision"}
+          {point.actual ? t("shared.actual") : t("shared.forecast")}
         </span>
       </div>
       <div className="figure mt-1 text-sm text-ink">{eur(point.value)}</div>
@@ -178,10 +177,10 @@ function LineTooltip({ active, payload }: { active?: boolean; payload?: TooltipP
                 : "text-destructive",
           )}
         >
-          {signedEur(point.delta)} vs mois précédent
+          {t("charts.line.vsPrevious", { amount: signedEur(point.delta) })}
         </div>
       )}
-      <div className="mt-1 text-muted-foreground">Cliquer pour voir les mouvements du mois</div>
+      <div className="mt-1 text-muted-foreground">{t("charts.line.clickHint")}</div>
     </div>
   );
 }
@@ -195,6 +194,8 @@ export function MrrLineChart({
   closingMonth: IsoMonth;
   onSelectMonth: (month: IsoMonth) => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, shortMonth } = useMrrFormat();
   const reduced = useReducedMotion();
   const id = useId();
   const data = months.map((bridge, index) => {
@@ -213,15 +214,22 @@ export function MrrLineChart({
   const scale = niceScale(data.map((d) => d.value));
   const lastForecast = data[data.length - 1]?.month;
   const closingIndex = data.find((d) => d.month === closingMonth);
-  const summary = `Évolution mensuelle du MRR de ${frMonth(data[0]?.month)} à ${frMonth(lastForecast)} ; mois réels jusqu'à ${frMonth(closingMonth)}, prévision ensuite.`;
+  const summary = t("charts.line.summary", {
+    from: f.month(data[0]?.month),
+    to: f.month(lastForecast),
+    closing: f.month(closingMonth),
+  });
   return (
     <ChartCard
-      title="Évolution du MRR"
-      hint="MRR de clôture de chaque mois, réel puis prévision."
+      title={t("charts.line.title")}
+      hint={t("charts.line.hint")}
       legend={
         <>
-          <LegendItem color="var(--mv-line)" label={`Réel (jusqu'à ${frMonth(closingMonth)})`} />
-          <LegendItem color="var(--mv-line)" label="Prévision" dashed />
+          <LegendItem
+            color="var(--mv-line)"
+            label={t("charts.line.legendActual", { closing: f.month(closingMonth) })}
+          />
+          <LegendItem color="var(--mv-line)" label={t("shared.forecast")} dashed />
         </>
       }
     >
@@ -242,7 +250,9 @@ export function MrrLineChart({
               width={58}
               tickLine={false}
               axisLine={false}
-              tickFormatter={axisMoney}
+              tickFormatter={(value: number) =>
+                `${value < 0 ? "−" : ""}${Math.abs(value) >= 1000 ? t("charts.axisThousands", { value: f.number(Math.abs(value) / 1000, 0) }) : t("charts.axisUnits", { value: f.number(Math.abs(value), 0) })}`
+              }
               domain={scale.domain}
               ticks={scale.ticks}
             />
@@ -260,7 +270,12 @@ export function MrrLineChart({
                 x={closingIndex.label}
                 stroke="var(--brand)"
                 strokeDasharray="3 3"
-                label={{ value: "Clôture", position: "top", fill: "var(--brand-text)", fontSize: 11 }}
+                label={{
+                  value: t("shared.closing"),
+                  position: "top",
+                  fill: "var(--brand-text)",
+                  fontSize: 11,
+                }}
               />
             )}
             <Tooltip
@@ -269,7 +284,7 @@ export function MrrLineChart({
             />
             <Line
               id={`${id}-forecast`}
-              name="Prévision"
+              name={t("shared.forecast")}
               dataKey="forecast"
               type="monotone"
               stroke="var(--mv-line)"
@@ -286,7 +301,7 @@ export function MrrLineChart({
             />
             <Line
               id={`${id}-real`}
-              name="Réel"
+              name={t("shared.actual")}
               dataKey="real"
               type="monotone"
               stroke="var(--mv-line)"
@@ -321,28 +336,30 @@ type BarPoint = {
 };
 
 function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload?: BarPoint }[] }) {
+  const t = useTranslations("mrr");
+  const { f, eur } = useMrrFormat();
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   const rows: [string, string, number][] = [
-    ["Report", "var(--mv-carry)", point.carry],
-    ["New", MOVEMENT_COLORS.New, point.newMrr],
-    ["Reactivation", MOVEMENT_COLORS.Reactivation, point.reactivation],
-    ["Upsell", MOVEMENT_COLORS.Upsell, point.upsell],
-    ["Downsell", MOVEMENT_COLORS.Downsell, point.downsell],
-    ["Churn", MOVEMENT_COLORS.Churn, point.churn],
+    [t("shared.carryOver"), "var(--mv-carry)", point.carry],
+    [t("shared.movementTypes.New"), MOVEMENT_COLORS.New, point.newMrr],
+    [t("shared.movementTypes.Reactivation"), MOVEMENT_COLORS.Reactivation, point.reactivation],
+    [t("shared.movementTypes.Upsell"), MOVEMENT_COLORS.Upsell, point.upsell],
+    [t("shared.movementTypes.Downsell"), MOVEMENT_COLORS.Downsell, point.downsell],
+    [t("shared.movementTypes.Churn"), MOVEMENT_COLORS.Churn, point.churn],
   ];
   const total = point.carry + point.newMrr + point.reactivation + point.upsell;
   return (
     <div className="min-w-44 rounded-lg bg-popover px-3 py-2 text-xs shadow-md ring-1 ring-foreground/10">
       <div className="flex items-center gap-2">
-        <span className="font-medium text-ink">{frMonth(point.month, true)}</span>
+        <span className="font-medium text-ink">{f.month(point.month, true)}</span>
         <span
           className={cn(
             "rounded px-1.5 py-px text-[10px] font-medium",
             point.actual ? "bg-info-tint text-info" : "bg-warning-tint text-warning",
           )}
         >
-          {point.actual ? "Réel" : "Prévision"}
+          {point.actual ? t("shared.actual") : t("shared.forecast")}
         </span>
       </div>
       <ul className="mt-1.5 space-y-0.5">
@@ -357,7 +374,7 @@ function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload
         ))}
       </ul>
       <div className="mt-1.5 flex items-center justify-between gap-4 border-t pt-1.5">
-        <span className="text-muted-foreground">MRR de clôture</span>
+        <span className="text-muted-foreground">{t("charts.bars.closingMrr")}</span>
         <span className="figure font-medium text-ink">{eur(total)}</span>
       </div>
     </div>
@@ -373,6 +390,8 @@ export function MovementsChart({
   closingMonth: IsoMonth;
   onSelect: (month: IsoMonth, type: MovementType | "all") => void;
 }) {
+  const t = useTranslations("mrr");
+  const { f, shortMonth } = useMrrFormat();
   const reduced = useReducedMotion();
   const [withCarry, setWithCarry] = useState(true);
   const data: BarPoint[] = months.slice(1).map((bridge) => ({
@@ -411,8 +430,8 @@ export function MovementsChart({
   );
   return (
     <ChartCard
-      title="Décomposition mensuelle"
-      hint="Report + New + Reactivation + Upsell = MRR de clôture ; Downsell et Churn (déjà déduits du report) en dessous de zéro."
+      title={t("charts.bars.title")}
+      hint={t("charts.bars.hint")}
       actions={
         <button
           type="button"
@@ -420,25 +439,21 @@ export function MovementsChart({
           aria-pressed={!withCarry}
           className="rounded-md border border-input bg-secondary px-2 py-1 text-xs text-ink-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {withCarry ? "Masquer le report" : "Afficher le report"}
+          {withCarry ? t("charts.bars.hideCarry") : t("charts.bars.showCarry")}
         </button>
       }
       legend={
         <>
-          {withCarry && <Swatch color="var(--mv-carry)" label="Report" />}
-          <Swatch color={MOVEMENT_COLORS.New} label="New" />
-          <Swatch color={MOVEMENT_COLORS.Reactivation} label="Reactivation" />
-          <Swatch color={MOVEMENT_COLORS.Upsell} label="Upsell" />
-          <Swatch color={MOVEMENT_COLORS.Downsell} label="Downsell" />
-          <Swatch color={MOVEMENT_COLORS.Churn} label="Churn" />
+          {withCarry && <Swatch color="var(--mv-carry)" label={t("shared.carryOver")} />}
+          <Swatch color={MOVEMENT_COLORS.New} label={t("shared.movementTypes.New")} />
+          <Swatch color={MOVEMENT_COLORS.Reactivation} label={t("shared.movementTypes.Reactivation")} />
+          <Swatch color={MOVEMENT_COLORS.Upsell} label={t("shared.movementTypes.Upsell")} />
+          <Swatch color={MOVEMENT_COLORS.Downsell} label={t("shared.movementTypes.Downsell")} />
+          <Swatch color={MOVEMENT_COLORS.Churn} label={t("shared.movementTypes.Churn")} />
         </>
       }
     >
-      <div
-        role="img"
-        aria-label="Histogramme empilé mensuel : report, New, Upsell au-dessus de zéro, Downsell et Churn en dessous."
-        className="h-[280px] w-full"
-      >
+      <div role="img" aria-label={t("charts.bars.ariaLabel")} className="h-[280px] w-full">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <BarChart
             data={data}
@@ -448,14 +463,26 @@ export function MovementsChart({
           >
             <CartesianGrid stroke="var(--line)" vertical={false} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={14} />
-            <YAxis width={58} tickLine={false} axisLine={false} tickFormatter={axisMoney} />
+            <YAxis
+              width={58}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={(value: number) =>
+                `${value < 0 ? "−" : ""}${Math.abs(value) >= 1000 ? t("charts.axisThousands", { value: f.number(Math.abs(value) / 1000, 0) }) : t("charts.axisUnits", { value: f.number(Math.abs(value), 0) })}`
+              }
+            />
             <ReferenceLine y={0} stroke="var(--mv-zero)" strokeWidth={1} />
             {closingMonth && data.some((d) => d.month === closingMonth) && (
               <ReferenceLine
                 x={shortMonth(closingMonth)}
                 stroke="var(--brand)"
                 strokeDasharray="3 3"
-                label={{ value: "Clôture", position: "top", fill: "var(--brand-text)", fontSize: 11 }}
+                label={{
+                  value: t("shared.closing"),
+                  position: "top",
+                  fill: "var(--brand-text)",
+                  fontSize: 11,
+                }}
               />
             )}
             <Tooltip content={<BarTooltip />} cursor={{ fill: "var(--muted)", fillOpacity: 0.7 }} />

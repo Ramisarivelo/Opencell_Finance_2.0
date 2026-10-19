@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Info, Loader2, TriangleAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,10 +14,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { addMonths } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import type { VersionData } from "../engine/model";
 import type { previewClosingChange } from "../server/actions";
-import { eur, ProjectText } from "./format";
+import { ProjectText } from "./format";
+import { useAmounts } from "./use-amounts";
 
 type Preview = Awaited<ReturnType<typeof previewClosingChange>>;
 
@@ -40,6 +41,8 @@ export function ClosingDialog({
   onPreview: (closing: string) => Promise<Preview>;
   onConfirm: (closing: string) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.closing");
+  const { f, eur } = useAmounts();
   const [closing, setClosing] = useState(data.closingMonth);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,7 +70,7 @@ export function ClosingDialog({
       .then((result) => active && setPreview(result))
       .catch(
         (e) =>
-          active && setPreview({ ok: false, message: e instanceof Error ? e.message : "Aperçu impossible." }),
+          active && setPreview({ ok: false, message: e instanceof Error ? e.message : t("previewFailed") }),
       )
       .finally(() => active && setLoading(false));
     return () => {
@@ -83,18 +86,18 @@ export function ClosingDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] gap-4 overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-semibold text-ink">
-            Changer le mois de clôture
-          </DialogTitle>
+          <DialogTitle className="font-heading text-lg font-semibold text-ink">{t("title")}</DialogTitle>
           <DialogDescription>
-            Clôture actuelle : <strong>{frMonth(data.closingMonth, true)}</strong>. La limite entre mois réels
-            et prévisionnels se déplace ; le changement est enregistré dans le journal.
+            {t.rich("current", {
+              month: f.month(data.closingMonth, true),
+              b: (chunks) => <strong>{chunks}</strong>,
+            })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-1">
           <label htmlFor="mrr-closing-month" className="text-sm font-medium text-ink">
-            Nouveau mois de clôture
+            {t("newLabel")}
           </label>
           <Input
             id="mrr-closing-month"
@@ -107,17 +110,12 @@ export function ClosingDialog({
 
         <div className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden strokeWidth={1.8} />
-          <p>
-            <strong className="text-ink-2">Règle.</strong> Clôture repoussée : les mois ajoutés deviennent
-            réels et sont recalculés depuis Fact_Revenue — les prévisions déjà saisies sur ces mois sont
-            remplacées par les factures. Clôture avancée : les mois retirés redeviennent prévisionnels et
-            modifiables, leurs valeurs sont conservées.
-          </p>
+          <p>{t.rich("rule", { b: (chunks) => <strong className="text-ink-2">{chunks}</strong> })}</p>
         </div>
 
         {loading && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> Calcul de l'impact…
+            <Loader2 className="size-4 animate-spin" aria-hidden /> {t("loading")}
           </p>
         )}
         {preview && !preview.ok && (
@@ -128,20 +126,19 @@ export function ClosingDialog({
         {preview?.ok && preview.direction === "later" && (
           <div className="space-y-2 rounded-lg border p-3 text-sm">
             <p className="font-medium text-ink">
-              {preview.becomesActual.length} mois deviennent réels :{" "}
-              <span className="text-ink-2">{preview.becomesActual.map((m) => frMonth(m)).join(", ")}</span>
+              {t("becomesActual", {
+                count: preview.becomesActual.length,
+                months: preview.becomesActual.map((m) => f.month(m)).join(", "),
+              })}
             </p>
             {preview.overwrittenCount + preview.psReplaced === 0 ? (
-              <p className="text-muted-foreground">
-                Aucune prévision saisie sur ces mois : rien n'est remplacé.
-              </p>
+              <p className="text-muted-foreground">{t("nothingReplaced")}</p>
             ) : (
               <div className="space-y-2 rounded-md bg-warning-tint/70 p-2.5">
                 <p className="flex items-start gap-2 font-medium text-warning">
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>
-                    {preview.overwrittenCount} valeur(s) de prévision et {preview.psReplaced} ligne(s) PS
-                    prévisionnelle(s) seront remplacées par les factures.
+                    {t("replaced", { overwritten: preview.overwrittenCount, ps: preview.psReplaced })}
                   </span>
                 </p>
                 <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
@@ -156,7 +153,7 @@ export function ClosingDialog({
                         name={o.projectName}
                         className="text-muted-foreground"
                       />
-                      <span className="text-muted-foreground">{frMonth(o.month)}</span>
+                      <span className="text-muted-foreground">{f.month(o.month)}</span>
                       <span className="figure ml-auto flex items-center gap-1">
                         {eur(o.before)} <ArrowRight className="size-3" aria-hidden /> {eur(o.after)}
                       </span>
@@ -165,7 +162,7 @@ export function ClosingDialog({
                 </ul>
                 {preview.overwrittenCount > 12 && (
                   <p className="text-xs text-muted-foreground">
-                    … et {preview.overwrittenCount - 12} autre(s) (détail dans le journal).
+                    {t("andMore", { count: preview.overwrittenCount - 12 })}
                   </p>
                 )}
                 <label className="flex items-start gap-2 text-sm text-ink">
@@ -175,13 +172,13 @@ export function ClosingDialog({
                     checked={ack}
                     onChange={(e) => setAck(e.target.checked)}
                   />
-                  Je comprends que ces prévisions seront remplacées par les montants facturés.
+                  {t("ack")}
                 </label>
               </div>
             )}
             {preview.addedLines > 0 && (
               <p className="text-xs text-muted-foreground">
-                {preview.addedLines} ligne(s) facturée(s) absente(s) du MRR seront ajoutées.
+                {t("addedLines", { count: preview.addedLines })}
               </p>
             )}
           </div>
@@ -189,18 +186,18 @@ export function ClosingDialog({
         {preview?.ok && preview.direction === "earlier" && (
           <div className="rounded-lg border p-3 text-sm">
             <p className="font-medium text-ink">
-              {preview.becomesForecast.length} mois redeviennent prévisionnels :{" "}
-              <span className="text-ink-2">{preview.becomesForecast.map((m) => frMonth(m)).join(", ")}</span>
+              {t("becomesForecast", {
+                count: preview.becomesForecast.length,
+                months: preview.becomesForecast.map((m) => f.month(m)).join(", "),
+              })}
             </p>
-            <p className="mt-1 text-muted-foreground">
-              Leurs valeurs actuelles sont conservées comme point de départ et deviennent modifiables.
-            </p>
+            <p className="mt-1 text-muted-foreground">{t("kept")}</p>
           </div>
         )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Annuler
+            {t("cancel")}
           </Button>
           <Button
             disabled={!canConfirm}
@@ -208,7 +205,7 @@ export function ClosingDialog({
               if (await onConfirm(closing)) onOpenChange(false);
             }}
           >
-            {busy ? "Enregistrement…" : "Changer la clôture"}
+            {busy ? t("saving") : t("confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -9,6 +9,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { KpiCard } from "@/components/shell/kpi-card";
@@ -24,23 +25,25 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFormat } from "@/i18n/use-format";
 import type { IsoDate } from "@/lib/core/dates";
-import { frDate, frNumber } from "@/lib/core/format";
 import { downloadWorkbook, newWorkbook } from "@/lib/excel/workbook";
 import { cn } from "@/lib/utils";
 import { overdueState, simulatePennylane, validateOverdue } from "./actions";
 import { HistoryDialog } from "./history-dialog";
 import { money, OverdueTable, type RowDraft } from "./overdue-table";
 import {
+  bucketKey,
   filterRows,
   type RowVisual,
   refreshDue,
   rowVisual,
+  SEGMENT_KEY,
   SEGMENTS,
   type Segment,
   segmentCounts,
   summarize,
-  syncAgeLabel,
+  syncAge,
 } from "./row-state";
 import { expectedDate } from "./rules";
 import type { OverdueRow, SyncStats } from "./types";
@@ -48,28 +51,29 @@ import type { OverdueRow, SyncStats } from "./types";
 type State = Awaited<ReturnType<typeof overdueState>>;
 type SyncMode = "auto" | "incremental" | "full";
 type Success = { validated: number; unchanged: number };
+type Translate = ReturnType<typeof useTranslations<"overdue">>;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BUCKET_SHADES = ["bg-navy/20", "bg-navy/35", "bg-navy/55", "bg-navy/75", "bg-navy"];
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
-function syncSummary(stats: SyncStats): string[] {
+function syncSummary(stats: SyncStats, t: Translate): string[] {
   const parts: string[] = [];
-  if (stats.added)
-    parts.push(plural(stats.added, "nouvelle facture à traiter", "nouvelles factures à traiter"));
-  if (stats.updated) parts.push(plural(stats.updated, "facture mise à jour", "factures mises à jour"));
-  if (stats.dropped)
-    parts.push(plural(stats.dropped, "facture soldée retirée", "factures soldées ou retirées"));
+  if (stats.added) parts.push(t("sync.added", { count: stats.added }));
+  if (stats.updated) parts.push(t("sync.updated", { count: stats.updated }));
+  if (stats.dropped) parts.push(t("sync.dropped", { count: stats.dropped }));
   return parts;
 }
 
 export function OverdueWorkspace() {
+  const t = useTranslations("overdue");
+  const f = useFormat();
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [progress, setProgress] = useState<{ label: string; ratio: number | null } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, RowDraft>>({});
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Les segments gardent leurs codes internes (« À traiter », « Traité », « Toutes ») ; seul l'affichage est traduit.
   const [segment, setSegment] = useState<Segment>("À traiter");
   const [query, setQuery] = useState("");
   const [customDays, setCustomDays] = useState("45");
@@ -103,7 +107,7 @@ export function OverdueWorkspace() {
             body: JSON.stringify(body),
           });
           const result = await response.json();
-          if (!response.ok) throw new Error(result.error ?? "Synchronisation impossible.");
+          if (!response.ok) throw new Error(result.error ?? t("errors.syncFailed"));
           if (result.skipped) return;
           if (result.conflict) {
             await sleep(800);
@@ -112,28 +116,19 @@ export function OverdueWorkspace() {
           }
           if (result.phase === "details" && result.total > 0) {
             setProgress({
-              label: `Lecture des factures et des lignes : ${result.done} sur ${result.total}`,
+              label: t("sync.progressDetails", { done: result.done, total: result.total }),
               ratio: result.done / result.total,
             });
           } else {
-            setProgress({
-              label: `Interrogation de Pennylane : ${result.scanned} factures parcourues`,
-              ratio: null,
-            });
+            setProgress({ label: t("sync.progressScan", { scanned: result.scanned }), ratio: null });
           }
           if (result.complete) {
             const next = await reload();
-            const parts = result.stats ? syncSummary(result.stats) : [];
+            const parts = result.stats ? syncSummary(result.stats, t) : [];
             if (parts.length) toast.success(parts.join(" · "));
-            else if (mode !== "auto") toast.success("Déjà à jour.");
+            else if (mode !== "auto") toast.success(t("sync.upToDate"));
             if (result.stats?.anomalies && next) {
-              toast.warning(
-                plural(
-                  result.stats.anomalies,
-                  "donnée Pennylane inexploitable",
-                  "données Pennylane inexploitables",
-                ),
-              );
+              toast.warning(t("sync.anomalies", { count: result.stats.anomalies }));
             }
             return;
           }
@@ -147,7 +142,7 @@ export function OverdueWorkspace() {
         setProgress(null);
       }
     },
-    [reload],
+    [reload, t],
   );
 
   useEffect(() => {
@@ -185,6 +180,7 @@ export function OverdueWorkspace() {
   const summary = useMemo(() => summarize(rows), [rows]);
   const alertCount = rows.filter((r) => visuals[r.invoiceId]?.alert).length;
   const visible = useMemo(() => filterRows(rows, segment, query), [rows, segment, query]);
+  const age = syncAge(state?.sync.lastSyncAt ?? null, now);
 
   // Première ouverture : s'il n'y a rien à traiter, montrer directement les factures traitées.
   useEffect(() => {
@@ -218,7 +214,7 @@ export function OverdueWorkspace() {
   }
   function applyRule(days: number) {
     if (!Number.isInteger(days) || days < 0 || days > 730) {
-      setError("Délai attendu : 0 à 730 jours.");
+      setError(t("selection.daysRange"));
       return;
     }
     setError("");
@@ -269,6 +265,10 @@ export function OverdueWorkspace() {
     }
   }
 
+  /**
+   * Export Excel : les en-têtes reprennent ceux de Fact_Revenue / de la table Power BI et le statut
+   * et la tranche gardent leurs valeurs d'origine (échange de données, pas d'interface) : non traduits.
+   */
   async function exportExcel() {
     const book = await newWorkbook();
     const sheet = book.addWorksheet("overdue_invoices");
@@ -310,14 +310,12 @@ export function OverdueWorkspace() {
         ]);
       }
     }
-    await downloadWorkbook(book, "Factures-en-retard.xlsx");
+    await downloadWorkbook(book, t("export.fileName"));
   }
 
   async function simulate(action: "new" | "paid" | "partial" | "reset") {
     await simulatePennylane(action);
-    toast.message(
-      action === "reset" ? "Faux Pennylane réinitialisé." : "Modification simulée côté Pennylane.",
-    );
+    toast.message(action === "reset" ? t("demo.resetDone") : t("demo.changed"));
   }
 
   const total = summary.total[0];
@@ -328,8 +326,8 @@ export function OverdueWorkspace() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Factures en retard"
-        description="Factures échues et impayées de Pennylane. Validez les dates de paiement attendues : Power BI les reprend aussitôt."
+        title={t("title")}
+        description={t("description")}
         actions={
           <>
             <span
@@ -341,7 +339,7 @@ export function OverdueWorkspace() {
                 className={cn("size-2 rounded-full", syncing ? "animate-pulse bg-brand" : "bg-success")}
                 aria-hidden
               />
-              {syncing ? "Synchronisation…" : syncAgeLabel(state?.sync.lastSyncAt ?? null, now)}
+              {syncing ? t("sync.running") : t(`sync.age.${age.kind}`, { count: age.count })}
             </span>
             <Button
               variant="outline"
@@ -349,22 +347,22 @@ export function OverdueWorkspace() {
               onClick={() => runSync("incremental")}
             >
               <RefreshCw className={cn(syncing && "animate-spin")} />
-              Actualiser
+              {t("sync.refresh")}
             </Button>
             <Button variant="outline" disabled={visible.length === 0} onClick={exportExcel}>
               <Download />
-              Exporter Excel
+              {t("sync.exportExcel")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" aria-label="Plus d’actions" disabled={syncing} />}
+                render={
+                  <Button variant="ghost" size="icon" aria-label={t("sync.moreActions")} disabled={syncing} />
+                }
               >
                 <Ellipsis />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => runSync("full")}>
-                  Resynchroniser tout (lecture complète de Pennylane)
-                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runSync("full")}>{t("sync.fullResync")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </>
@@ -375,8 +373,10 @@ export function OverdueWorkspace() {
         <div className="glass flex items-start gap-3 p-4 text-sm" role="alert">
           <TriangleAlert className="mt-0.5 size-4 text-warning" aria-hidden />
           <div>
-            <p className="font-medium text-ink">Pennylane n’est pas configuré</p>
-            <p className="text-muted-foreground">{state.setup.error}</p>
+            <p className="font-medium text-ink">{t("setup.notConfigured")}</p>
+            <p className="text-muted-foreground">
+              {state.setup.errorCode === "credentials" ? t("errors.credentials") : state.setup.error}
+            </p>
           </div>
         </div>
       )}
@@ -384,7 +384,7 @@ export function OverdueWorkspace() {
         <div className="glass flex items-start gap-3 border-destructive/30 p-4 text-sm" role="alert">
           <TriangleAlert className="mt-0.5 size-4 text-destructive" aria-hidden />
           <p className="flex-1 text-destructive">{error}</p>
-          <Button variant="ghost" size="icon-xs" aria-label="Fermer" onClick={() => setError("")}>
+          <Button variant="ghost" size="icon-xs" aria-label={t("common.close")} onClick={() => setError("")}>
             <X />
           </Button>
         </div>
@@ -406,65 +406,69 @@ export function OverdueWorkspace() {
         >
           <CheckCircle2 className="size-5 shrink-0" aria-hidden />
           <p className="flex-1">
-            <span className="font-semibold">
-              {plural(success.validated, "date validée", "dates validées")}, disponibles dans Power BI.
-            </span>
+            <span className="font-semibold">{t("success.validated", { count: success.validated })}</span>
             {success.unchanged > 0 && (
-              <span className="ml-1 opacity-80">
-                {plural(success.unchanged, "facture inchangée", "factures inchangées")}.
-              </span>
+              <span className="ml-1 opacity-80">{t("success.unchanged", { count: success.unchanged })}</span>
             )}
           </p>
-          <Button variant="ghost" size="icon-xs" aria-label="Fermer" onClick={() => setSuccess(null)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t("common.close")}
+            onClick={() => setSuccess(null)}
+          >
             <X />
           </Button>
         </output>
       )}
 
-      <section aria-label="Indicateurs" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={t("kpi.label")} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Total en retard"
-          value={state ? (total ? money(total.amount, total.currency) : "—") : "…"}
+          label={t("kpi.total")}
+          value={state ? (total ? money(total.amount, total.currency, f) : "—") : "…"}
           context={
             state
-              ? `${plural(summary.count, "facture", "factures")}${summary.otherCurrencies ? " · autres devises à part" : ""}`
+              ? t("kpi.totalContext", {
+                  count: summary.count,
+                  mixed: summary.otherCurrencies ? "yes" : "no",
+                })
               : undefined
           }
         />
         <KpiCard
-          label="À traiter"
+          label={t("kpi.todo")}
           tone="brand"
           value={state ? String(counts["À traiter"]) : "…"}
           context={
             state ? (
               summary.todo[0] ? (
-                <span className="figure">{money(summary.todo[0].amount, summary.todo[0].currency)}</span>
+                <span className="figure">{money(summary.todo[0].amount, summary.todo[0].currency, f)}</span>
               ) : (
-                "Rien à traiter"
+                t("kpi.nothingToProcess")
               )
             ) : undefined
           }
         />
         <KpiCard
-          label="Traitées"
+          label={t("kpi.processed")}
           value={state ? String(counts.Traité) : "…"}
-          context="Date attendue validée, lue par Power BI"
+          context={t("kpi.processedContext")}
         />
         <KpiCard
-          label="Dates à corriger"
+          label={t("kpi.toFix")}
           tone={alertCount > 0 ? "negative" : "neutral"}
           value={state ? String(alertCount) : "…"}
-          context="Date attendue avant le mois en cours"
+          context={t("kpi.toFixContext")}
         />
       </section>
 
       {state && rows.length > 0 && (
-        <section className="glass space-y-3 p-[18px]" aria-label="Ancienneté des retards">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-heading text-base font-semibold text-ink">Ancienneté des retards</h2>
+        <section className="glass space-y-3 p-[18px]" aria-label={t("aging.title")}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 className="font-heading text-base font-semibold text-ink">{t("aging.title")}</h2>
             <span className="text-xs text-muted-foreground">
-              Soldes en {summary.bucketCurrency}
-              {summary.otherCurrencies ? " (autres devises exclues)" : ""}
+              {t("aging.balancesIn", { currency: summary.bucketCurrency })}
+              {summary.otherCurrencies ? t("aging.otherExcluded") : ""}
             </span>
           </div>
           <div className="flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -480,11 +484,13 @@ export function OverdueWorkspace() {
             {summary.buckets.map((b, i) => (
               <div key={b.bucket} className="min-w-0">
                 <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className={cn("size-2 rounded-full", BUCKET_SHADES[i])} aria-hidden />
-                  {b.bucket}
+                  <span className={cn("size-2 shrink-0 rounded-full", BUCKET_SHADES[i])} aria-hidden />
+                  {t(`aging.buckets.${bucketKey(b.bucket)}`)}
                 </dt>
-                <dd className="figure mt-0.5 text-sm text-ink">{money(b.amount, summary.bucketCurrency)}</dd>
-                <dd className="text-xs text-muted-foreground">{plural(b.count, "facture", "factures")}</dd>
+                <dd className="figure mt-0.5 text-sm text-ink">
+                  {money(b.amount, summary.bucketCurrency, f)}
+                </dd>
+                <dd className="text-xs text-muted-foreground">{t("aging.invoices", { count: b.count })}</dd>
               </div>
             ))}
           </dl>
@@ -499,10 +505,10 @@ export function OverdueWorkspace() {
             setSegment(value as Segment);
           }}
         >
-          <TabsList aria-label="Statut de traitement">
+          <TabsList aria-label={t("segments.label")}>
             {SEGMENTS.map((s) => (
               <TabsTrigger key={s} value={s} className="px-3">
-                {s}
+                {t(`segments.${SEGMENT_KEY[s]}`)}
                 <span className="figure rounded-md bg-ink/8 px-1.5 text-[11px] text-ink-2">{counts[s]}</span>
               </TabsTrigger>
             ))}
@@ -511,25 +517,25 @@ export function OverdueWorkspace() {
         <div className="flex flex-wrap items-center gap-4">
           <ul
             className="hidden items-center gap-4 text-xs text-muted-foreground lg:flex"
-            aria-label="Légende"
+            aria-label={t("legend.label")}
           >
             <li className="flex items-center gap-1.5">
               <span
                 className="h-3.5 w-5 rounded-[4px] outline-[1.5px] -outline-offset-[1.5px] outline-success/60"
                 aria-hidden
               />
-              Règlement attendu ce mois-ci
+              {t("legend.ring")}
             </li>
             <li className="flex items-center gap-1.5">
               <TriangleAlert className="size-3.5 text-warning" aria-hidden />
-              Date avant le mois en cours
+              {t("legend.past")}
             </li>
           </ul>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Rechercher une facture ou un client"
-              placeholder="Facture ou client"
+              aria-label={t("search.label")}
+              placeholder={t("search.placeholder")}
               className="w-64 pl-8"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -544,13 +550,13 @@ export function OverdueWorkspace() {
           data-testid="selection-bar"
         >
           <span className="text-sm font-medium text-ink">
-            {plural(selectedRows.length, "facture sélectionnée", "factures sélectionnées")}
+            {t("selection.count", { count: selectedRows.length })}
           </span>
           <span className="h-5 w-px bg-line" aria-hidden />
-          <span className="text-xs text-muted-foreground">Échéance +</span>
+          <span className="text-xs text-muted-foreground">{t("selection.dueDatePlus")}</span>
           {[30, 60, 90].map((days) => (
             <Button key={days} variant="outline" size="sm" onClick={() => applyRule(days)}>
-              {days} j
+              {t("selection.days", { days })}
             </Button>
           ))}
           <form
@@ -561,7 +567,7 @@ export function OverdueWorkspace() {
             }}
           >
             <Input
-              aria-label="Délai personnalisé en jours"
+              aria-label={t("selection.customDays")}
               className="figure h-7 w-16 text-right text-[13px]"
               type="number"
               min={0}
@@ -570,21 +576,21 @@ export function OverdueWorkspace() {
               onChange={(e) => setCustomDays(e.target.value)}
             />
             <Button type="submit" variant="outline" size="sm">
-              Appliquer
+              {t("selection.apply")}
             </Button>
           </form>
           {selectedAlerts > 0 && (
             <span className="flex items-center gap-1 text-xs text-warning">
               <TriangleAlert className="size-3.5" aria-hidden />
-              {plural(selectedAlerts, "date avant le mois en cours", "dates avant le mois en cours")}
+              {t("selection.alerts", { count: selectedAlerts })}
             </span>
           )}
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
-              Désélectionner
+              {t("selection.clear")}
             </Button>
             <Button disabled={validating} onClick={validateSelection}>
-              {validating ? "Validation…" : "Valider la sélection"}
+              {validating ? t("selection.validating") : t("selection.validate")}
             </Button>
           </div>
         </div>
@@ -612,26 +618,26 @@ export function OverdueWorkspace() {
           <p className="font-heading text-base font-semibold text-ink">
             {empty
               ? syncing
-                ? "Première synchronisation avec Pennylane…"
-                : "Aucune facture en retard"
+                ? t("empty.firstSync")
+                : t("empty.none")
               : segment === "À traiter" && !query
-                ? "Tout est traité"
-                : "Aucun résultat"}
+                ? t("empty.allDone")
+                : t("empty.noResult")}
           </p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             {empty
               ? syncing
-                ? "Les factures échues apparaissent dès la fin de la lecture."
+                ? t("empty.firstSyncBody")
                 : configured
-                  ? "Aucune facture échue et impayée n’est connue. Cliquez sur Actualiser pour interroger Pennylane."
-                  : "Configurez Pennylane pour lire les factures."
+                  ? t("empty.noneBody")
+                  : t("empty.notConfiguredBody")
               : segment === "À traiter" && !query
-                ? `Les ${counts.Traité} factures en retard ont une date de paiement attendue validée. Une nouvelle facture échue apparaîtra ici.`
-                : "Modifiez la recherche ou le statut affiché."}
+                ? t("empty.allDoneBody", { count: counts.Traité })
+                : t("empty.noResultBody")}
           </p>
           {segment !== "Toutes" && !empty && counts.Toutes > 0 && (
             <Button variant="outline" className="mt-4" onClick={() => setSegment("Toutes")}>
-              Voir toutes les factures
+              {t("empty.showAll")}
             </Button>
           )}
         </div>
@@ -639,15 +645,19 @@ export function OverdueWorkspace() {
 
       {state && rows.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {plural(visible.length, "facture affichée", "factures affichées")} · échéance dépassée avant le{" "}
-          <span className="figure">{frDate(today)}</span>
+          {t("footer.shown", { count: visible.length, date: f.date(today) })}
           {state.sync.lastStats && (
             <>
-              {" "}
-              · dernière synchronisation {state.sync.lastStats.mode === "full" ? "complète" : "incrémentale"}{" "}
-              : {frNumber(state.sync.lastStats.scanned, 0)} lues, {state.sync.lastStats.added} ajoutées,{" "}
-              {state.sync.lastStats.updated} mises à jour, {state.sync.lastStats.dropped} retirées
-              {state.sync.lastStats.anomalies > 0 && `, ${state.sync.lastStats.anomalies} anomalies`}
+              {" · "}
+              {t("sync.lastRun", {
+                mode: state.sync.lastStats.mode,
+                scanned: f.number(state.sync.lastStats.scanned, 0),
+                added: state.sync.lastStats.added,
+                updated: state.sync.lastStats.updated,
+                dropped: state.sync.lastStats.dropped,
+              })}
+              {state.sync.lastStats.anomalies > 0 &&
+                t("sync.lastRunAnomalies", { count: state.sync.lastStats.anomalies })}
             </>
           )}
         </p>
@@ -656,18 +666,18 @@ export function OverdueWorkspace() {
       {state?.setup.fixture && (
         <div className="glass flex flex-wrap items-center gap-2 border-dashed p-3 text-xs">
           <FlaskConical className="size-4 text-info" aria-hidden />
-          <span className="mr-2 font-medium text-ink">Démonstration (faux Pennylane local) : simuler</span>
+          <span className="mr-2 font-medium text-ink">{t("demo.title")}</span>
           <Button size="xs" variant="outline" onClick={() => simulate("new")}>
-            Nouvelle facture échue
+            {t("demo.newInvoice")}
           </Button>
           <Button size="xs" variant="outline" onClick={() => simulate("paid")}>
-            Règlement total
+            {t("demo.paidInFull")}
           </Button>
           <Button size="xs" variant="outline" onClick={() => simulate("partial")}>
-            Règlement partiel
+            {t("demo.partial")}
           </Button>
           <Button size="xs" variant="ghost" onClick={() => simulate("reset")}>
-            Réinitialiser
+            {t("demo.reset")}
           </Button>
         </div>
       )}

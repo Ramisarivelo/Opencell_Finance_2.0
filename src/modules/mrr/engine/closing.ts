@@ -1,6 +1,7 @@
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, ZERO } from "@/lib/core/money";
+import { type Lang, mrrT } from "../i18n";
 import { type AlignReport, alignActuals, defaultHorizon, deriveActuals, reframeContent } from "./actuals";
 import { versionToContent } from "./content";
 import { identityKey } from "./edit";
@@ -53,14 +54,14 @@ export function planClosingChange(
   data: VersionData,
   newClosing: IsoMonth,
   facts: FactRevenueLine[] | null,
+  lang: Lang = "fr",
 ): ClosingChangePlan {
+  const t = mrrT(lang);
   if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(newClosing))
-    throw new ClosingChangeError("Mois de clôture invalide.");
+    throw new ClosingChangeError(t("engine.closing.invalid"));
   const from = data.closingMonth;
   if (newClosing <= data.horizon.start) {
-    throw new ClosingChangeError(
-      `La clôture doit être postérieure au mois d'ouverture de l'horizon (${data.horizon.start}).`,
-    );
+    throw new ClosingChangeError(t("engine.closing.beforeOpening", { start: data.horizon.start }));
   }
   let horizon = data.horizon;
   if (newClosing > horizon.end) horizon = { start: horizon.start, end: defaultHorizon(newClosing).end };
@@ -88,15 +89,11 @@ export function planClosingChange(
   }
   plan.becomesActual = monthRange(addMonths(from, 1), newClosing);
   if (!facts) {
-    throw new ClosingChangeError(
-      "Actualisez Fact_Revenue (Sources de données) : les nouveaux mois réels sont recalculés depuis les factures.",
-    );
+    throw new ClosingChangeError(t("engine.closing.needFacts"));
   }
   const actuals = deriveActuals(facts, { closingMonth: newClosing, fromMonth: horizon.start });
   if (actuals.report.noMrrData) {
-    throw new ClosingChangeError(
-      "Fact_Revenue ne contient aucune valeur de la colonne MRR : actualisez Fact_Revenue (Sources de données).",
-    );
+    throw new ClosingChangeError(t("engine.closing.noMrrData"));
   }
   const aligned = alignActuals(content, actuals);
   const original = new Map(

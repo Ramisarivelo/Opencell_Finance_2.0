@@ -1,7 +1,9 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import type { ControlReport } from "../engine/controls";
+import { journalText } from "../journal-text";
 import type { ChangeEntry } from "../server/repository";
 
 /** Contrôles avant validation et journal des modifications de la famille de versions. */
@@ -12,13 +14,13 @@ export function HistoryView({
   controls: ControlReport | null;
   changes: ChangeEntry[];
 }) {
+  const t = useTranslations("mrr");
+  const lang = useLocale() === "en" ? "en" : "fr";
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <section className="glass p-4">
-        <h2 className="font-heading text-base font-semibold text-ink">Contrôles avant validation</h2>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Une anomalie bloquante empêche de valider la version ; les autres sont des avertissements.
-        </p>
+        <h2 className="font-heading text-base font-semibold text-ink">{t("history.controlsTitle")}</h2>
+        <p className="mb-2 text-xs text-muted-foreground">{t("history.controlsHint")}</p>
         <ul className="divide-y">
           {controls?.controls.map((c) => (
             <li key={c.code} className="py-2.5 text-sm">
@@ -36,22 +38,24 @@ export function HistoryView({
         </ul>
       </section>
       <section className="glass p-4">
-        <h2 className="font-heading text-base font-semibold text-ink">Journal des modifications</h2>
-        <p className="mb-2 text-xs text-muted-foreground">
-          Toutes les versions de ce MRR, de la plus récente à la plus ancienne.
-        </p>
+        <h2 className="font-heading text-base font-semibold text-ink">{t("history.journalTitle")}</h2>
+        <p className="mb-2 text-xs text-muted-foreground">{t("history.journalHint")}</p>
         <ul className="max-h-[60vh] divide-y overflow-y-auto">
           {changes.map((c) => (
             <li key={c.id} className="py-2.5 text-sm">
-              <p className="text-ink">{c.summary}</p>
+              <p className="text-ink">{journalText(c, lang)}</p>
               <p className="text-xs text-muted-foreground">
                 {c.versionNumber !== null && <Badge variant="secondary">v{c.versionNumber}</Badge>} {c.actor}{" "}
-                · {new Date(c.at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
+                ·{" "}
+                {new Date(c.at).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
               </p>
             </li>
           ))}
           {changes.length === 0 && (
-            <li className="py-6 text-center text-sm text-muted-foreground">Aucune modification.</li>
+            <li className="py-6 text-center text-sm text-muted-foreground">{t("history.noChanges")}</li>
           )}
         </ul>
       </section>

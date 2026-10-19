@@ -19,6 +19,7 @@ import {
 } from "./engine/reconcile";
 import { moduleCode, SCENARIO_KNOWN_CODES, slugCode } from "./engine/scenario-codes";
 import { normalizeFrequency, vatString } from "./engine/schema";
+import { type Lang, mrrT } from "./i18n";
 
 /**
  * Import d'un classeur dans le module MRR, avec les lecteurs de la Base de facturation
@@ -39,6 +40,7 @@ export type ImportedMrr = {
   format: "v6" | "v2";
   /** Clôture détectée (null si indéterminée : à saisir). */
   closingMonth: IsoMonth | null;
+  /** Code de la source de la clôture (`wbImport.closingSource.<code>`) ; texte brut si inconnu. */
   closingSource: string | null;
   scenarios: { code: string; label: string; lines: number }[];
   psRows: number;
@@ -62,13 +64,20 @@ function aliasesFor(sheets: { name: string; scenario: boolean }[]): ScenarioAlia
   return aliases;
 }
 
+/** Sources de clôture du lecteur de la Base de facturation (texte français) → codes traduisibles. */
+const CLOSING_SOURCE_CODES: Record<string, string> = {
+  forcé: "forced",
+  feuilles: "sheets",
+  "nom du fichier": "fileName",
+};
+
 const idKey = (client: string, code: string | null, product: string | null) =>
   [client, code, product].map((v) => (v ?? "").trim().toLowerCase()).join("\u0000");
 
 export async function parseMrrWorkbook(
   input: File | ArrayBuffer,
   fileName: string,
-  options: { closing?: string | null } = {},
+  options: { closing?: string | null; lang?: Lang } = {},
 ): Promise<ImportedMrr> {
   const buffer: ArrayBuffer =
     typeof File !== "undefined" && input instanceof File ? await input.arrayBuffer() : (input as ArrayBuffer);
@@ -174,7 +183,7 @@ export async function parseMrrWorkbook(
     if (amount.eq(0)) continue;
     line.values[month] = new D(line.values[month] ?? ZERO).plus(amount).toFixed(2);
   }
-  if (!lines.size && !ps.size) throw new Error("Aucune ligne MRR ni Professional Services reconnue.");
+  if (!lines.size && !ps.size) throw new Error(mrrT(options.lang)("wbImport.noLines"));
   months.sort();
   // « Forecast 20261005_Cloture du 20260930.xlsx » : la date qui suit « Clôture du » fait foi sur le Summary.
   const named = /cl[oô]ture[\s_-]+du[\s_-]+(20\d{2})(\d{2})\d{2}/i.exec(fileName);
@@ -204,10 +213,10 @@ export async function parseMrrWorkbook(
     format: source.metadata.format === "v2" ? "v2" : "v6",
     closingMonth: closing ? monthOf(`${closing}-01`) : null,
     closingSource: options.closing
-      ? "choisie"
+      ? "chosen"
       : fromName
-        ? "nom du fichier (« Clôture du »)"
-        : source.metadata.closingSource,
+        ? "fileNameClosing"
+        : (CLOSING_SOURCE_CODES[source.metadata.closingSource ?? ""] ?? source.metadata.closingSource),
     scenarios: perScenario,
     psRows: content.ps.length,
     warnings,

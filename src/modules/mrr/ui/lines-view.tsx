@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Plus, Search } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,13 +15,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
-import { frMonth } from "@/lib/core/format";
 import { cn } from "@/lib/utils";
 import { type EditRequest, planEdit, previewImpact } from "../engine/edit";
 import type { MrrLine, Scenario, VersionData } from "../engine/model";
 import type { ScenarioComputation } from "../engine/scenario";
-import { FREQUENCIES, FREQUENCY_LABELS } from "../engine/schema";
-import { eur, int, LockedMark, ProjectText, shortMonth, signClass, signedEur } from "./format";
+import { FREQUENCIES } from "../engine/schema";
+import { LockedMark, ProjectText, signClass } from "./format";
+import { useAmounts } from "./use-amounts";
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
@@ -50,6 +51,8 @@ export function LinesView({
   onAdd: () => void;
   onSave: (request: EditRequest) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.lines");
+  const { f, int, shortMonth } = useAmounts();
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<{ line: MrrLine; month: IsoMonth } | null>(null);
   const [attrs, setAttrs] = useState<MrrLine | null>(null);
@@ -65,10 +68,8 @@ export function LinesView({
     <section className="glass p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-heading text-base font-semibold text-ink">Lignes MRR {year}</h2>
-          <p className="text-xs text-muted-foreground">
-            Cliquez sur un mois de prévision pour changer le MRR de la ligne à partir de ce mois.
-          </p>
+          <h2 className="font-heading text-base font-semibold text-ink">{t("title", { year })}</h2>
+          <p className="text-xs text-muted-foreground">{t("hint")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
@@ -77,15 +78,15 @@ export function LinesView({
               aria-hidden
             />
             <Input
-              aria-label="Rechercher une ligne"
-              placeholder="Client, projet, produit…"
+              aria-label={t("searchLabel")}
+              placeholder={t("searchPlaceholder")}
               className="w-64 pl-8"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           <Button variant="outline" onClick={onAdd} disabled={!editable || busy}>
-            <Plus aria-hidden /> Ajouter une ligne
+            <Plus aria-hidden /> {t("add")}
           </Button>
         </div>
       </div>
@@ -93,9 +94,7 @@ export function LinesView({
         <Table className="min-w-[960px]">
           <TableHeader className="sticky top-0 z-10 bg-popover">
             <TableRow>
-              <TableHead className="sticky left-0 z-20 min-w-64 bg-popover">
-                Client / Projet / Produit
-              </TableHead>
+              <TableHead className="sticky left-0 z-20 min-w-64 bg-popover">{t("colIdentity")}</TableHead>
               {months.map((m) => (
                 <TableHead key={m} className="text-right">
                   <span className="block">{shortMonth(m)}</span>
@@ -111,7 +110,7 @@ export function LinesView({
                   <div className="truncate font-medium text-ink">{l.client}</div>
                   <div className="truncate text-xs text-muted-foreground">
                     <ProjectText code={l.projectCode} name={l.projectName} /> · {l.product} ·{" "}
-                    {FREQUENCY_LABELS[l.frequency]}
+                    {t(`frequency.${l.frequency}`)}
                   </div>
                   <button
                     type="button"
@@ -119,7 +118,7 @@ export function LinesView({
                     className="text-xs text-brand-text underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
                     onClick={() => setAttrs(l)}
                   >
-                    Modifier la ligne
+                    {t("editLine")}
                   </button>
                 </TableCell>
                 {months.map((m) => {
@@ -134,7 +133,7 @@ export function LinesView({
                           type="button"
                           disabled={busy}
                           onClick={() => setLevel({ line: l, month: m })}
-                          title={`Modifier le MRR de ${frMonth(m)}`}
+                          title={t("editMonth", { month: f.month(m) })}
                           className="figure block w-full px-2 py-2 text-right transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none"
                         >
                           {text}
@@ -151,9 +150,7 @@ export function LinesView({
                   colSpan={months.length + 1}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
-                  {lines.length === 0
-                    ? "Aucune ligne dans ce scénario."
-                    : "Aucune ligne ne correspond à la recherche."}
+                  {lines.length === 0 ? t("emptyScenario") : t("emptySearch")}
                 </TableCell>
               </TableRow>
             )}
@@ -205,6 +202,9 @@ function LevelDialog({
   onClose: () => void;
   onSave: (request: EditRequest) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.lines.level");
+  const lang = useLocale() === "en" ? "en" : "fr";
+  const { f, int, eur, signedEur } = useAmounts();
   const current = target.line.values[target.month] ?? "0";
   const [amount, setAmount] = useState(current === "0" ? "" : current.replace(/\.00$/, ""));
   const [scope, setScope] = useState<"future" | "month" | "period">("future");
@@ -224,10 +224,10 @@ function LevelDialog({
   );
   const outcome = useMemo(() => {
     if (request.kind !== "level" || !/^\d+(\.\d{1,2})?$/.test(request.value))
-      return { error: "Saisissez un montant positif (deux décimales au plus).", impact: null };
+      return { error: t("invalidAmount"), impact: null };
     try {
       const plan = planEdit(
-        { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: data.closingMonth },
+        { lines, scenarioId: scenario.id, horizon: data.horizon, closingMonth: data.closingMonth, lang },
         request,
       );
       return {
@@ -242,16 +242,16 @@ function LevelDialog({
         ),
       };
     } catch (e) {
-      return { error: e instanceof Error ? e.message : "Saisie incomplète.", impact: null };
+      return { error: e instanceof Error ? e.message : t("incomplete"), impact: null };
     }
-  }, [request, lines, scenario.id, data.horizon, data.closingMonth, computed.monthly]);
+  }, [request, lines, scenario.id, data.horizon, data.closingMonth, computed.monthly, lang, t]);
   const first = outcome.impact?.yearEnds[0];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-heading text-lg font-semibold text-ink">
-            MRR de {frMonth(target.month, true)}
+            {t("title", { month: f.month(target.month, true) })}
           </DialogTitle>
           <DialogDescription>
             {target.line.client} ·{" "}
@@ -261,7 +261,7 @@ function LevelDialog({
         </DialogHeader>
         <div className="space-y-1">
           <label htmlFor="mrr-level-amount" className="text-sm font-medium text-ink">
-            Nouveau MRR mensuel (0 pour arrêter la ligne)
+            {t("newMrr")}
           </label>
           <div className="relative">
             <Input
@@ -277,26 +277,26 @@ function LevelDialog({
             </span>
           </div>
           <span className="figure block text-xs font-normal text-muted-foreground">
-            Actuellement {eur(current)}
+            {t("current", { amount: eur(current) })}
           </span>
         </div>
         <label className="block space-y-1 text-sm font-medium text-ink">
-          Durée de l'effet
+          {t("scopeLabel")}
           <select className={field} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
-            <option value="future">À partir de ce mois, jusqu'à la fin de l'horizon</option>
-            <option value="month">Ce mois uniquement</option>
-            <option value="period">Sur une période</option>
+            <option value="future">{t("scopeFuture")}</option>
+            <option value="month">{t("scopeMonth")}</option>
+            <option value="period">{t("scopePeriod")}</option>
           </select>
         </label>
         {scope === "period" && (
           <label className="block space-y-1 text-sm font-medium text-ink">
-            Dernier mois concerné
+            {t("lastMonth")}
             <select className={field} value={endMonth} onChange={(e) => setEndMonth(e.target.value)}>
               {forecast
                 .filter((m) => m >= target.month)
                 .map((m) => (
                   <option key={m} value={m}>
-                    {frMonth(m, true)}
+                    {f.month(m, true)}
                   </option>
                 ))}
             </select>
@@ -307,7 +307,7 @@ function LevelDialog({
             <p className="text-destructive">{outcome.error}</p>
           ) : first ? (
             <p className="figure flex flex-wrap items-center gap-1.5">
-              <span className="font-sans text-muted-foreground">MRR fin {first.year} :</span>{" "}
+              <span className="font-sans text-muted-foreground">{t("yearEnd", { year: first.year })}</span>{" "}
               {eur(first.before)}
               <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />
               <span className="font-medium">{eur(first.after)}</span>
@@ -316,12 +316,12 @@ function LevelDialog({
               </span>
             </p>
           ) : (
-            <p className="text-muted-foreground">Aucun effet sur le MRR de fin d'exercice.</p>
+            <p className="text-muted-foreground">{t("noEffect")}</p>
           )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>
-            Annuler
+            {t("cancel")}
           </Button>
           <Button
             disabled={busy || outcome.error !== ""}
@@ -329,7 +329,7 @@ function LevelDialog({
               if (await onSave(request)) onClose();
             }}
           >
-            Enregistrer
+            {t("save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -350,6 +350,7 @@ function AttributesDialog({
   onClose: () => void;
   onSave: (request: EditRequest) => Promise<boolean>;
 }) {
+  const t = useTranslations("mrr.lines");
   const hasActuals = Object.keys(line.values).some((m) => m <= data.closingMonth);
   const [draft, setDraft] = useState({
     client: line.client,
@@ -365,25 +366,23 @@ function AttributesDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg font-semibold text-ink">Modifier la ligne</DialogTitle>
+          <DialogTitle className="font-heading text-lg font-semibold text-ink">{t("attr.title")}</DialogTitle>
           <DialogDescription>
-            {hasActuals
-              ? "Cette ligne porte des mois réels : client, code projet et produit sont verrouillés. Le nom du projet, la fréquence, la TVA et la date de début restent modifiables."
-              : "Les modifications sont tracées dans le journal."}
+            {hasActuals ? t("attr.lockedDescription") : t("attr.journalDescription")}
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           {(
             [
-              ["client", "Client", true],
-              ["projectCode", "Code projet (Long code)", true],
-              ["projectName", "Nom du projet", false],
-              ["product", "Produit", true],
+              ["client", true],
+              ["projectCode", true],
+              ["projectName", false],
+              ["product", true],
             ] as const
-          ).map(([key, label, identity]) => (
+          ).map(([key, identity]) => (
             <div key={key} className="space-y-1">
               <label htmlFor={`mrr-attr-${key}`} className="text-xs font-medium text-ink-2">
-                {label}
+                {t(`attr.${key}`)}
               </label>
               <Input
                 id={`mrr-attr-${key}`}
@@ -394,7 +393,7 @@ function AttributesDialog({
             </div>
           ))}
           <label className="space-y-1 text-xs font-medium text-ink-2">
-            Fréquence de facturation
+            {t("attr.frequency")}
             <select
               className={field}
               value={draft.frequency}
@@ -402,13 +401,13 @@ function AttributesDialog({
             >
               {FREQUENCIES.map((f) => (
                 <option key={f} value={f}>
-                  {FREQUENCY_LABELS[f]}
+                  {t(`frequency.${f}`)}
                 </option>
               ))}
             </select>
           </label>
           <label className="space-y-1 text-xs font-medium text-ink-2">
-            TVA
+            {t("attr.vat")}
             <select
               className={field}
               value={draft.vatPercent ?? ""}
@@ -419,14 +418,14 @@ function AttributesDialog({
                 })
               }
             >
-              <option value="">À compléter</option>
-              <option value="0">0 %</option>
-              <option value="20">20 %</option>
+              <option value="">{t("attr.vatUnknown")}</option>
+              <option value="0">{t("attr.vatValue", { value: 0 })}</option>
+              <option value="20">{t("attr.vatValue", { value: 20 })}</option>
             </select>
           </label>
           <div className="col-span-2 space-y-1">
             <label htmlFor="mrr-attr-start" className="text-xs font-medium text-ink-2">
-              Date de début de facturation (facultative)
+              {t("attr.startDate")}
             </label>
             <Input
               id="mrr-attr-start"
@@ -446,11 +445,11 @@ function AttributesDialog({
                   if (await onSave({ kind: "delete-line", lineId: line.id })) onClose();
                 }}
               >
-                Confirmer la suppression de la ligne
+                {t("attr.confirmDelete")}
               </Button>
             ) : (
               <Button variant="ghost" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-                Supprimer la ligne
+                {t("attr.delete")}
               </Button>
             )
           ) : (
@@ -458,7 +457,7 @@ function AttributesDialog({
           )}
           <span className="flex gap-2">
             <Button variant="outline" onClick={onClose} disabled={busy}>
-              Annuler
+              {t("level.cancel")}
             </Button>
             <Button
               disabled={busy || !draft.client.trim() || !draft.projectCode.trim() || !draft.product.trim()}
@@ -479,7 +478,7 @@ function AttributesDialog({
                 if (ok) onClose();
               }}
             >
-              Enregistrer
+              {t("level.save")}
             </Button>
           </span>
         </DialogFooter>
