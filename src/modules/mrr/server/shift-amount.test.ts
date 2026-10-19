@@ -126,7 +126,11 @@ describe("décalage + montant en une seule édition (base)", () => {
     const shiftEntries = changes.filter((c) => c.summary.startsWith("Décalage"));
     expect(shiftEntries).toHaveLength(1);
     expect(shiftEntries[0].summary).toMatch(/de juin à août 2026 et montant \+1\s000\s€ → \+1\s500\s€/);
-    const entry = { kind: "mrr.edit", summary: shiftEntries[0].summary, meta: { ...plan.meta, scenarioCode: "BC" } };
+    const entry = {
+      kind: "mrr.edit",
+      summary: shiftEntries[0].summary,
+      meta: { ...plan.meta, scenarioCode: "BC" },
+    };
     expect(journalText(entry, "en")).toMatch(
       /^Shift of the Upsell from June to August 2026 and amount \+€1,000 → \+€1,500/,
     );

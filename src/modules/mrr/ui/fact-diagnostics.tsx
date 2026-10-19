@@ -306,7 +306,7 @@ export function FactDiagnosticsPanel({
             />
             <KpiCard
               label={t("diagnostics.kpi.realExtraction")}
-              value={data.real.snapshot ? data.real.snapshot.fetchedAt.slice(0, 10) : "—"}
+              value={data.real.snapshot ? f.date(data.real.snapshot.fetchedAt.slice(0, 10)) : "—"}
               context={
                 data.real.snapshot ? t("diagnostics.kpi.by", { name: data.real.snapshot.fetchedBy }) : "—"
               }
@@ -405,7 +405,10 @@ export function FactDiagnosticsPanel({
                     {data.ps.byCategory.map((g) => (
                       <tr key={`${g.origin}${g.source}${g.category}`} className="border-t border-line">
                         <td className="py-1 pr-3">
-                          {g.origin} · {g.source} · {g.category} {g.ps && <Badge variant="brand">PS</Badge>}
+                          {g.origin === "Réel"
+                            ? t("diagnostics.origin.real")
+                            : t("diagnostics.origin.forecast")}{" "}
+                          · {g.source} · {g.category} {g.ps && <Badge variant="brand">PS</Badge>}
                         </td>
                         {g.totals.map((t, i) => (
                           <td key={data.ps.rawYears[i]} className="figure py-1 pl-3 text-right">

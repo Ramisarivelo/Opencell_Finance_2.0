@@ -323,6 +323,15 @@
       "onlyValidatedArchive": "Only a validated version can be archived."
     }
   },
+  "actions": {
+    "horizonInvalid": "The horizon must include the closing (after the opening month) and not exceed ten years.",
+    "frozenEdit": "This version is frozen: first create a new version from it.",
+    "unknownAction": "Unknown action.",
+    "reloadDraft": "Reload the draft before refreshing.",
+    "noSnapshot": "No Fact_Revenue snapshot.",
+    "noMrrColumn": "Fact_Revenue contains no value in the MRR column: refresh Fact_Revenue from Data sources before aligning.",
+    "onlyDraftClosing": "Only a draft can change its closing."
+  },
   "edit": {
     "scope": {
       "future": "through the end of the horizon",

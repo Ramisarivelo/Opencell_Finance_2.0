@@ -251,9 +251,7 @@ export function MrrLineChart({
               tickLine={false}
               axisLine={false}
               tickFormatter={(value: number) =>
-                Math.abs(value) >= 1000
-                  ? t("charts.axisThousands", { value: f.number(value / 1000, 0) })
-                  : t("charts.axisUnits", { value: f.number(value, 0) })
+                `${value < 0 ? "−" : ""}${Math.abs(value) >= 1000 ? t("charts.axisThousands", { value: f.number(Math.abs(value) / 1000, 0) }) : t("charts.axisUnits", { value: f.number(Math.abs(value), 0) })}`
               }
               domain={scale.domain}
               ticks={scale.ticks}
@@ -470,9 +468,7 @@ export function MovementsChart({
               tickLine={false}
               axisLine={false}
               tickFormatter={(value: number) =>
-                Math.abs(value) >= 1000
-                  ? t("charts.axisThousands", { value: f.number(value / 1000, 0) })
-                  : t("charts.axisUnits", { value: f.number(value, 0) })
+                `${value < 0 ? "−" : ""}${Math.abs(value) >= 1000 ? t("charts.axisThousands", { value: f.number(Math.abs(value) / 1000, 0) }) : t("charts.axisUnits", { value: f.number(Math.abs(value), 0) })}`
               }
             />
             <ReferenceLine y={0} stroke="var(--mv-zero)" strokeWidth={1} />

@@ -323,6 +323,15 @@
       "onlyValidatedArchive": "Seule une version validée peut être archivée."
     }
   },
+  "actions": {
+    "horizonInvalid": "L'horizon doit inclure la clôture (après le mois d'ouverture) et ne pas dépasser dix ans.",
+    "frozenEdit": "Cette version est figée : créez d'abord une nouvelle version à partir d'elle.",
+    "unknownAction": "Action inconnue.",
+    "reloadDraft": "Rechargez le brouillon avant l'actualisation.",
+    "noSnapshot": "Aucun instantané Fact_Revenue.",
+    "noMrrColumn": "Fact_Revenue ne contient aucune valeur de la colonne MRR : actualisez Fact_Revenue depuis Sources de données avant d'aligner.",
+    "onlyDraftClosing": "Seul un brouillon peut changer de clôture."
+  },
   "edit": {
     "scope": {
       "future": "jusqu'à la fin de l'horizon",
