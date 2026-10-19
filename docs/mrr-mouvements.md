@@ -91,3 +91,51 @@ Par scénario et mois, les blocs New / Upsell / Downsell / Churn / Closing du cl
 dérivés. Le MRR de clôture doit correspondre au centime. Les écarts de mouvements sont expliqués par catégorie : année de
 création, reprise (Reactivation), nouveau produit sur un code actif, fin d'un produit sur un code actif, compensation
 entre produits, même montant net avec un autre rôle, autre. La règle DAX fait autorité.
+
+## Décalage d'un mouvement dans le temps
+
+Dans l'éditeur, « Modifier » permet de changer le **mois** d'un mouvement (liste déroulante ou boutons mois précédent /
+suivant), sur les seuls mois de prévision (> clôture, dans l'horizon). Le mouvement est celui du **code projet** (écart
+de MRR dérivé par la règle DAX) ; le déplacer de A vers B est **une seule écriture atomique** (une entrée de journal
+« Décalage de l'Upsell de mars à avril 2026 », annulable par le toast « Annuler », visible dans l'historique des deux mois).
+
+Règle de niveau : pour chaque ligne du code qui bouge au mois A (écart `MRR(A) − MRR(A−1)` non nul), le MRR de la ligne
+change **uniquement entre A et B**, le niveau final est inchangé.
+
+* B après A : de A à B−1, le niveau revient au niveau précédent (`−écart`) ; à partir de B, le niveau du mouvement
+  s'applique (comme avant) : mars +1 000 → avril : mars revient, avril porte +1 000, tous les mois suivants gardent le
+  même niveau final.
+* B avant A : de B à A−1, le niveau du mouvement s'applique (`+écart`).
+
+Conséquences, toutes calculées par la règle DAX (jamais devinées) et signalées dans l'aperçu :
+
+* **Collision** : si le code a déjà un mouvement en B, les deux sont combinés (somme des écarts) ; l'aperçu l'indique
+  (« avril comporte déjà un mouvement … : les deux sont combinés (+800) ») et classe le résultat.
+* **Année de création** : si le déplacement change le premier mois d'activité du code (New décalé), l'aperçu affiche
+  l'ancien et le nouveau premier mois ; si l'année change (New de décembre décalé en janvier), les variations de la
+  nouvelle année de création deviennent des New et les anciennes sont reclassées (« Classification recalculée … Upsell → New »).
+* **Bornes** : mois d'arrivée réel (≤ clôture), hors horizon ou identique : refus. Un décalage qui rendrait un niveau
+  négatif (mouvement contraire entre les deux mois) est refusé.
+* L'aperçu du pont montre **les deux mois** (départ et arrivée) : mouvements et clôture, avant / après.
+* Le montant n'est pas modifiable en même temps que le mois : enregistrer d'abord le décalage.
+
+## Budget d'une année future (extension de l'horizon)
+
+Sur un brouillon, « Ajouter l'année N+1 » (ou un saut de plusieurs années : les années intermédiaires sont créées)
+prolonge l'horizon jusqu'à décembre de l'année cible (`src/modules/mrr/engine/horizon.ts`).
+
+* **Report à plat par défaut** : chaque mois des années ajoutées reprend le MRR du dernier mois de l'horizon d'origine
+  (décembre de l'année précédente), pour **chaque scénario et chaque ligne** ; une ligne à 0 en décembre reste à 0. Aucun
+  mouvement n'est créé par le report (le pont des mois ajoutés n'a que du report). Un horizon qui ne finit pas en
+  décembre est d'abord complété avec le même niveau.
+* **Professional Services : non reportés** (non récurrents) ; l'année ajoutée n'en contient aucun.
+* Tous les nouveaux mois sont de la **prévision**, modifiables (mouvements, niveau, PS).
+* Durée maximale : dix ans d'écart entre ouverture et fin, comme à la création. L'horizon n'est jamais raccourci par
+  les autres flux (changement de clôture, actualisation des réels, copie) ; il peut être prolongé par la clôture.
+* **Retrait** de la dernière année : seulement si elle est intacte (chaque mois de chaque ligne = report de décembre
+  précédent, aucun PS) et si elle dépasse l'horizon de base de la clôture ; sinon refus avec l'explication (ligne
+  modifiée, PS présents, horizon de base).
+* Journal : « Ajout de l'année 2028 (report de décembre 2027) », « Suppression de l'année 2028 … ». Les versions
+  validées sont en lecture seule : créer d'abord la version suivante.
+* Export Excel et transfert vers la Base de facturation : colonnes mensuelles et blocs FY (FY27 P, FY28 P…) générés
+  pour toute la durée de l'horizon ; l'aller-retour export → import conserve l'horizon et les valeurs.
