@@ -73,6 +73,11 @@ export type PennylaneConfig = {
   allowProductionWrites: boolean;
 };
 
+/** Jeton porteur de l'export HTTPS lu par Power BI ; `null` = export désactivé. */
+export function powerbiExportToken(): string | null {
+  return value("POWERBI_EXPORT_TOKEN") ?? null;
+}
+
 export const PENNYLANE_DEFAULT_BASE_URL = "https://app.pennylane.com/api/external/v2";
 
 /** Paramètres Pennylane. Lecture seule et simulation sont actives par défaut. */
