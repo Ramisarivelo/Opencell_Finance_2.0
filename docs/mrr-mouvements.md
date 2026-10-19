@@ -115,7 +115,7 @@ Conséquences, toutes calculées par la règle DAX (jamais devinées) et signal�
   l'ancien et le nouveau premier mois ; si l'année change (New de décembre décalé en janvier), les variations de la
   nouvelle année de création deviennent des New et les anciennes sont reclassées (« Classification recalculée … Upsell → New »).
 * **Bornes** : mois d'arrivée réel (≤ clôture), hors horizon ou identique : refus. Un décalage qui rendrait un niveau
-  négatif (mouvement contraire entre les deux mois) est refusé.
+  négatif (mouvement contraire entre les deux mois) n'est pas refusé : l'aperçu avertit (« avoir ? »), voir plus bas.
 * L'aperçu du pont montre **les deux mois** (départ et arrivée) : mouvements et clôture, avant / après.
 * Le montant n'est pas modifiable en même temps que le mois : enregistrer d'abord le décalage.
 
@@ -139,3 +139,42 @@ prolonge l'horizon jusqu'à décembre de l'année cible (`src/modules/mrr/engine
   validées sont en lecture seule : créer d'abord la version suivante.
 * Export Excel et transfert vers la Base de facturation : colonnes mensuelles et blocs FY (FY27 P, FY28 P…) générés
   pour toute la durée de l'horizon ; l'aller-retour export → import conserve l'horizon et les valeurs.
+
+## MRR négatif (avoirs)
+
+Un MRR négatif (avoir dans Fact_Revenue, clôture négative dans un classeur) est **un avertissement, jamais un blocage**,
+sur les mois réels comme prévisionnels : validation, édition (mouvement, niveau), décalage, ajout d'année, import,
+création depuis Fact_Revenue et transfert vers la Base de facturation ne le refusent plus. Les règles de signe par type de
+mouvement (New / Upsell positifs, Downsell / Churn négatifs) sont indépendantes et inchangées.
+
+* **Contrôle** `NEGATIVE_MRR` (non bloquant) : liste chaque cellule négative (scénario, client, code et nom du projet,
+  produit, mois, montant) **non confirmée**. Onglet « Historique et contrôles » : question « S'agit-il d'un avoir ? »,
+  bouton Confirmer par ligne et « Tout confirmer » pour les lignes filtrées, note facultative.
+* **Confirmation** : table `mrr_negative_ack` (version, code scénario, client, code projet, produit, mois, montant
+  confirmé, note, qui, quand). Elle est liée à l'identité de la ligne et au **montant** : si le montant change, elle est
+  caduque et l'avertissement revient (l'annulation d'une édition la rétablit). Retrait possible tant que la version est un
+  brouillon ; une version validée garde ses confirmations en lecture seule. Chaque confirmation ou retrait est journalisé
+  (qui, quand, ligne, mois, montant, note).
+* **Nouvelle version** : les confirmations dont le montant est inchangé sont reportées dans la nouvelle version (une entrée
+  de journal l'indique) ; les autres ne le sont pas. Renommer un scénario ou changer l'identité d'une ligne déplace ses
+  confirmations.
+* **Aperçus** (éditeur, décalage, ajout d'année) : note « cela donnera un MRR négatif en {mois} — avoir ? » au lieu d'un refus.
+* **En-tête de version** : pastille « N négatifs non confirmés » (ouvre l'onglet des contrôles) ; la validation reste
+  possible et rappelle le nombre de négatifs non confirmés.
+* **Base de facturation** : les valeurs négatives circulent avec leur signe métier dans `BillingSource`
+  (`MrrSourceRecord.negativeMrr?: { confirmed }` sur les enregistrements d'une ligne × mois à clôture négative,
+  `metadata.negativeMrr?: { total, unconfirmed }`). La règle de blocage de la facturation est appliquée côté facturation.
+
+### Effet des négatifs sur les mouvements (règle DAX inchangée)
+
+La classification DAX ci-dessus s'applique telle quelle : un MRR de code `< 0` ne correspond à aucune des branches
+`MRR > 0` / `MRR = 0` et tombe dans la branche par défaut **Downsell**. Conséquences, calculées par la règle :
+
+* positif → négatif (ou plus négatif) : `_delta < 0` et `MRR ≤ 0` → **Downsell** (écart négatif) ; ce n'est pas un Churn
+  (Churn exige `MRR = 0`) ;
+* négatif → moins négatif ou nul : `PrevMRR > 0` est requis pour Upsell et Churn, donc branche par défaut **Downsell**
+  avec un écart positif ; négatif → positif : **New** (année de création) ou, sinon, branche par défaut ; **Reactivation**
+  exige `PrevMRR = 0` ;
+* négatif stable (`_delta = 0`, `PrevMRR < 0`) : branche par défaut, écart nul, donc aucun mouvement ;
+* le pont (Ouverture + mouvements = Clôture) et son identité restent exacts : l'écart suit `_delta` ;
+* `_firstPeriod` ne retient que les mois à `MRR > 0` : un code uniquement négatif n'a pas de première période.
