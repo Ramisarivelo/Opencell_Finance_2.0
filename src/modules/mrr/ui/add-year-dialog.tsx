@@ -112,11 +112,14 @@ export function AddYearDialog({
                 </p>
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden strokeWidth={1.8} />
-                  Chaque ligne, dans tous les scénarios, reprend le MRR de{" "}
-                  {frMonth(preview.sourceMonth, true)} sur tous les mois ajoutés (
-                  <span className="figure">{int(preview.carriedLines)}</span> ligne
-                  {preview.carriedLines > 1 ? "s" : ""} actives ; une ligne à 0 reste à 0). Les Professional
-                  Services ne sont pas reportés : ils ne sont pas récurrents. Tout est modifiable.
+                  <span>
+                    Chaque ligne, dans tous les scénarios, reprend le MRR de{" "}
+                    {frMonth(preview.sourceMonth, true)} sur tous les mois ajoutés (
+                    <span className="figure">{int(preview.carriedLines)}</span> ligne
+                    {preview.carriedLines > 1 ? "s" : ""} active{preview.carriedLines > 1 ? "s" : ""} ; une
+                    ligne à 0 reste à 0). Les Professional Services ne sont pas reportés : ils ne sont pas
+                    récurrents. Tout est modifiable.
+                  </span>
                 </p>
               </div>
             )}

@@ -184,7 +184,7 @@ function ShiftImpact({
                     </span>
                   </li>
                 ))}
-                {row && row.after.closing.eq(row.before.closing) && (
+                {row?.after.closing.eq(row.before.closing) && (
                   <li className="text-xs text-muted-foreground">MRR de clôture inchangé.</li>
                 )}
               </ul>
