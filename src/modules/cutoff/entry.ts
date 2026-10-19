@@ -63,8 +63,16 @@ export type EntryCheck = {
   /** Une publication interrompue peut être reprise sans nouvelle création. */
   resumable: boolean;
   messages: string[];
+  /** Motifs de blocage codés (l'interface les traduit ; `messages` reste le texte français). */
+  blockers: EntryBlocker[];
   requests: number;
 };
+
+export type EntryBlocker =
+  | { code: "published"; params: { type: EntryType; id: string; actor: string } }
+  | { code: "uncertain"; params: Record<string, never> }
+  | { code: "existing"; params: { type: EntryType; count: number } }
+  | { code: "unverifiable"; params: Record<string, never> };
 
 /** Règle de blocage (pure) : écriture existante, publication enregistrée ou contrôle impossible. */
 export function entryBlockers(input: {
@@ -72,27 +80,35 @@ export function entryBlockers(input: {
   existing: ExistingEntry[];
   registry: RegistryInfo | null;
   verified: boolean;
-}): { blocked: boolean; resumable: boolean; messages: string[] } {
+}): { blocked: boolean; resumable: boolean; messages: string[]; blockers: EntryBlocker[] } {
   const messages: string[] = [];
+  const blockers: EntryBlocker[] = [];
   const resumable = input.registry?.status === "created";
   if (input.registry?.status === "complete") {
     messages.push(
       `Une publication ${input.type} est déjà enregistrée pour cette clôture (écriture Pennylane ${input.registry.remoteId ?? "?"}, par ${input.registry.actor}). Republication interdite.`,
     );
+    blockers.push({
+      code: "published",
+      params: { type: input.type, id: input.registry.remoteId ?? "?", actor: input.registry.actor },
+    });
   } else if (input.registry?.status === "pending") {
     messages.push(
       "Le résultat d'un précédent envoi est incertain. Vérifiez Pennylane avant toute nouvelle création.",
     );
+    blockers.push({ code: "uncertain", params: {} });
   }
   if (input.existing.length > 0 && !resumable) {
     messages.push(
       `${input.existing.length === 1 ? `Une écriture ${input.type} existe` : `${input.existing.length} écritures ${input.type} existent`} déjà dans Pennylane à cette clôture : génération et publication bloquées.`,
     );
+    blockers.push({ code: "existing", params: { type: input.type, count: input.existing.length } });
   }
   if (!input.verified && !input.registry) {
     messages.push("Le contrôle des écritures existantes dans Pennylane est impossible : génération bloquée.");
+    blockers.push({ code: "unverifiable", params: {} });
   }
-  return { blocked: !resumable && messages.length > 0, resumable, messages };
+  return { blocked: !resumable && messages.length > 0, resumable, messages, blockers };
 }
 
 function registryInfo(record: PublicationRecord | null): RegistryInfo | null {

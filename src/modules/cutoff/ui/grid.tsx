@@ -1,23 +1,26 @@
 "use client";
 import { Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { frNumber } from "@/lib/core/format";
+import { useFormat } from "@/i18n/use-format";
 import type { CutoffEngine } from "../core/engine";
 import type { Row } from "../core/types";
+import { columnLabel } from "./columns";
+import { localizeSource } from "./localize";
 
 const PAGE_SIZE = 100;
 
-const STATUS: Record<string, { label: string; variant: "success" | "warning" | "danger" | "secondary" }> = {
-  valide: { label: "Valide", variant: "success" },
-  valide_avertissement: { label: "Avertissement", variant: "warning" },
-  invalide: { label: "Invalide", variant: "danger" },
-  exclue: { label: "Exclue", variant: "secondary" },
-  sans_pca: { label: "Sans PCA", variant: "secondary" },
-  vide: { label: "Vide", variant: "secondary" },
+const STATUS: Record<string, "success" | "warning" | "danger" | "secondary"> = {
+  valide: "success",
+  valide_avertissement: "warning",
+  invalide: "danger",
+  exclue: "secondary",
+  sans_pca: "secondary",
+  vide: "secondary",
 };
 
 const NUMERIC = new Set(["money", "rate", "percentage", "integer", "ratio"]);
@@ -40,6 +43,8 @@ export function CutoffGrid({
   onEdit: (index: number, key: string, value: string) => void;
   onDelete: (index: number) => void;
 }) {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(computed.length / PAGE_SIZE));
   const current = Math.min(page, pages - 1);
@@ -52,14 +57,14 @@ export function CutoffGrid({
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               <TableHead className="w-10">#</TableHead>
-              <TableHead>Statut</TableHead>
+              <TableHead>{t("grid.status")}</TableHead>
               {engine.columns.map((c) => (
                 <TableHead
                   key={c.key}
                   style={{ minWidth: c.width }}
                   className={`whitespace-nowrap ${NUMERIC.has(c.kind) ? "text-right" : ""}`}
                 >
-                  {c.label ?? c.key}
+                  {columnLabel(t, c.key)}
                 </TableHead>
               ))}
               <TableHead className="w-10" />
@@ -68,12 +73,12 @@ export function CutoffGrid({
           <TableBody>
             {visible.map((row, offset) => {
               const i = start + offset;
-              const status = STATUS[statuses[i] ?? "vide"] ?? STATUS.vide;
+              const statusCode = statuses[i] && STATUS[statuses[i]] ? statuses[i] : "vide";
               return (
                 <TableRow key={`${i}-${row.Source ?? ""}`}>
                   <TableCell className="figure text-muted-foreground">{i + 1}</TableCell>
                   <TableCell>
-                    <Badge variant={status.variant}>{status.label}</Badge>
+                    <Badge variant={STATUS[statusCode]}>{t(`grid.statuses.${statusCode}`)}</Badge>
                   </TableCell>
                   {engine.columns.map((c) => {
                     const numeric = NUMERIC.has(c.kind);
@@ -84,11 +89,15 @@ export function CutoffGrid({
                             className={`block px-2 ${numeric ? "figure text-right" : "max-w-56 truncate text-muted-foreground"}`}
                             title={row[c.key] ?? undefined}
                           >
-                            {c.kind === "money" ? frNumber(row[c.key]) : (row[c.key] ?? "—")}
+                            {c.kind === "money"
+                              ? f.number(row[c.key])
+                              : c.key === "Source"
+                                ? localizeSource(t, row[c.key])
+                                : (row[c.key] ?? "—")}
                           </span>
                         ) : (
                           <Input
-                            aria-label={`${c.label ?? c.key}, ligne ${i + 1}`}
+                            aria-label={t("grid.cellAria", { column: columnLabel(t, c.key), line: i + 1 })}
                             style={{ minWidth: c.width }}
                             className={`h-8 ${numeric ? "figure text-right" : ""}`}
                             disabled={disabled}
@@ -104,7 +113,7 @@ export function CutoffGrid({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Supprimer la ligne ${i + 1}`}
+                      aria-label={t("grid.delete", { line: i + 1 })}
                       disabled={disabled}
                       onClick={() => onDelete(i)}
                     >
@@ -120,10 +129,14 @@ export function CutoffGrid({
       {pages > 1 && (
         <div className="flex items-center justify-end gap-2 border-t border-border px-4 py-2 text-sm">
           <span className="text-muted-foreground">
-            Lignes {start + 1} à {Math.min(start + PAGE_SIZE, computed.length)} sur {computed.length}
+            {t("grid.range", {
+              from: f.number(start + 1, 0),
+              to: f.number(Math.min(start + PAGE_SIZE, computed.length), 0),
+              total: f.number(computed.length, 0),
+            })}
           </span>
           <Button variant="outline" size="sm" disabled={current === 0} onClick={() => setPage(current - 1)}>
-            Précédent
+            {t("grid.previous")}
           </Button>
           <Button
             variant="outline"
@@ -131,7 +144,7 @@ export function CutoffGrid({
             disabled={current >= pages - 1}
             onClick={() => setPage(current + 1)}
           >
-            Suivant
+            {t("grid.next")}
           </Button>
         </div>
       )}

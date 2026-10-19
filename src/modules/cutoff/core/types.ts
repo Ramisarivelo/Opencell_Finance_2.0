@@ -23,7 +23,10 @@ export type Problem = {
   line: number;
   code: string;
   severity: Severity;
+  /** Message français (tests, exports) ; l'interface le traduit à partir de `code` et `params`. */
   message: string;
+  /** Valeurs insérées dans le message traduit (numéros de ligne, taux…). */
+  params?: Record<string, string | number>;
 };
 
 export type RowStatus = "vide" | "valide" | "valide_avertissement" | "invalide" | "exclue" | "sans_pca";

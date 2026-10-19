@@ -1,5 +1,6 @@
 "use client";
 import { DatabaseZap } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -15,9 +16,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { frMoney, frMonth, plural } from "@/lib/core/format";
+import { useFormat } from "@/i18n/use-format";
 import type { ActiveFaeValidation } from "../accruals";
 import { validateFaeAction } from "../actions";
+import { localizeMessage } from "./localize";
 
 /**
  * Validation de la FAE : écrit les accruals dans la table lue par Power BI
@@ -40,6 +42,9 @@ export function FaeValidationCard({
   current: ActiveFaeValidation | null;
   onValidated: () => void;
 }) {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
@@ -50,15 +55,10 @@ export function FaeValidationCard({
     setConfirm(false);
     try {
       const result = await validateFaeAction(month, revision);
-      toast.success(
-        `FAE validée : ${plural(result.inserted, "accrual")} écrit${result.inserted > 1 ? "s" : ""} pour Power BI` +
-          (result.superseded
-            ? ` (${plural(result.superseded, "ligne")} précédente${result.superseded > 1 ? "s" : ""} remplacée${result.superseded > 1 ? "s" : ""}).`
-            : "."),
-      );
+      toast.success(t("faeValidation.toast", { inserted: result.inserted, superseded: result.superseded }));
       onValidated();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
     }
@@ -67,29 +67,36 @@ export function FaeValidationCard({
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Validation de la FAE · accruals Power BI</CardTitle>
+        <CardTitle>{t("faeValidation.title")}</CardTitle>
         <CardDescription>
-          La validation écrit les accruals de {frMonth(month, true)} dans la table <code>fae_accrual</code> de
-          la base, lue par Power BI pour mettre à jour les accruals de Fact_Revenue. Valider à nouveau le même
-          mois remplace la validation précédente (conservée en historique).
+          {t.rich("faeValidation.description", {
+            month: f.month(month, true),
+            code: (chunks) => <code>{chunks}</code>,
+          })}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {current ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Badge variant="success">Validée</Badge>
+            <Badge variant="success">{t("faeValidation.validated")}</Badge>
             <span>
-              par {current.validatedBy} le{" "}
-              {new Date(current.validatedAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
+              {t("faeValidation.by", {
+                user: current.validatedBy,
+                when: new Date(current.validatedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-GB", {
+                  timeZone: "Europe/Paris",
+                }),
+              })}
             </span>
-            <Badge variant="info">{plural(current.rows, "ligne")}</Badge>
-            <Badge variant="info">HT {frMoney(current.totalHt)}</Badge>
-            <Badge variant="info">TVA {frMoney(current.totalVat)}</Badge>
-            <Badge variant="info">TTC {frMoney(current.totalTtc)}</Badge>
-            <Badge variant="secondary">brouillon rév. {current.draftRevision}</Badge>
+            <Badge variant="info">{t("faeValidation.rows", { count: current.rows })}</Badge>
+            <Badge variant="info">{t("faeValidation.ht", { amount: f.money(current.totalHt) })}</Badge>
+            <Badge variant="info">{t("faeValidation.vat", { amount: f.money(current.totalVat) })}</Badge>
+            <Badge variant="info">{t("faeValidation.ttc", { amount: f.money(current.totalTtc) })}</Badge>
+            <Badge variant="secondary">
+              {t("faeValidation.revision", { revision: current.draftRevision })}
+            </Badge>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Aucune validation active pour ce mois.</p>
+          <p className="text-sm text-muted-foreground">{t("faeValidation.none")}</p>
         )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -103,26 +110,25 @@ export function FaeValidationCard({
             onClick={() => (current ? setConfirm(true) : validate())}
           >
             <DatabaseZap strokeWidth={1.8} />
-            {current ? "Valider à nouveau la FAE" : "Valider la FAE"}
+            {current ? t("faeValidation.validateAgain") : t("faeValidation.validate")}
           </Button>
-          {dirty && (
-            <span className="text-sm text-muted-foreground">Enregistrez le brouillon avant de valider.</span>
-          )}
+          {dirty && <span className="text-sm text-muted-foreground">{t("hints.saveToValidate")}</span>}
           {!dirty && !canValidate && hint && <span className="text-sm text-muted-foreground">{hint}</span>}
         </div>
       </CardContent>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remplacer la validation de {frMonth(month, true)} ?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("faeValidation.confirmTitle", { month: f.month(month, true) })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Les accruals actuellement actifs ({plural(current?.rows ?? 0, "ligne")}) seront marqués
-              remplacés et Power BI ne lira plus que le nouveau jeu.
+              {t("faeValidation.confirmBody", { count: current?.rows ?? 0 })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={validate}>Remplacer</AlertDialogAction>
+            <AlertDialogCancel>{t("faeValidation.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={validate}>{t("faeValidation.replace")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
