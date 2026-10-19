@@ -89,6 +89,29 @@ function mrrProject(name: string | null): Resolved {
   return name && name !== "-" ? { value: name, source: "mrr" } : { value: null, source: null };
 }
 
+export const MID_PERIOD_NOTE = "Hausse de MRR pendant une période facturée";
+
+/**
+ * Hausse de MRR d'un mois non facturé par rapport au MRR du mois de début de la période en cours
+ * (périodes alignées sur l'ancrage), ou `null` s'il n'y en a pas.
+ */
+export function midPeriodChange(line: MrrLine, month: IsoMonth, anchor: IsoDate, count: number): Dec | null {
+  const back = mod(monthIndex(month) - monthIndex(anchor.slice(0, 7)), count);
+  const base = line.closing.get(addMonths(month, -back));
+  if (base === undefined) return null;
+  const change = (line.closing.get(month) ?? ZERO).minus(base);
+  // Seule une hausse est facturée : une baisse en cours de période n'est pas remboursée (le Revenue
+  // validé n'en contient aucune).
+  return change.gt(EPS) ? change : null;
+}
+
+/** Sous-catégorie des factures identique à celle du MRR à la casse près : on garde l'écriture du MRR. */
+function sameSpelling(resolved: Resolved, mrr: string | null): Resolved {
+  if (resolved.value && mrr && resolved.value !== mrr && norm(resolved.value) === norm(mrr))
+    return { value: mrr, source: resolved.source };
+  return resolved;
+}
+
 /** Équivalent de `add_months` : même jour, borné à la fin du mois. */
 export function addMonthsToDate(date: IsoDate, count: number): IsoDate {
   const { year, month, day } = parts(date);
@@ -552,6 +575,13 @@ class Builder {
         ) {
           chunks.push([count, total, regime]);
         }
+        // Hausse de MRR au milieu d'une période déjà facturée d'avance : l'écart au MRR de
+        // début de période est facturé mensuellement jusqu'au prochain ancrage.
+        let midPeriod: Dec | null = null;
+        if (!chunks.length && count > 1 && regime.anchor) {
+          midPeriod = midPeriodChange(line, month, regime.anchor, count);
+          if (midPeriod !== null) chunks.push([1, midPeriod, regime]);
+        }
         if (!chunks.length) {
           this.decide({ ...decision, status: "NOT_DUE", issues: [], refs: baseRefs });
           continue;
@@ -600,14 +630,21 @@ class Builder {
             // est souvent un nom générique ou obsolète).
             project: mrrProject(line.projectName),
             revenueCategory: withFallback(profile.fields.revenueCategory, null, "License"),
-            revenueSubCategory: withFallback(
-              profile.fields.revenueSubCategory,
-              line.subCategory && line.subCategory !== "(vide)" ? line.subCategory : null,
+            revenueSubCategory: sameSpelling(
+              withFallback(
+                profile.fields.revenueSubCategory,
+                line.subCategory && line.subCategory !== "(vide)" ? line.subCategory : null,
+              ),
+              line.subCategory,
             ),
             dealStatus: deal,
           };
           if (v6 && !deal.value) missingDeal += 1;
-          for (const [statusName, value] of scaleSplit(split, amount)) {
+          const pieces: [string, Dec][] =
+            midPeriod === null
+              ? scaleSplit(split, amount)
+              : [["Upsell", midPeriod]];
+          for (const [statusName, value] of pieces) {
             const rounded = cents(value.times(countMonths));
             if (rounded.abs().lt(EPS)) continue;
             const result = this.row({
@@ -615,7 +652,11 @@ class Builder {
               start,
               end,
               amount: rounded,
-              fields: { ...fields, salesStatus: { value: statusName, source: "mrr" } },
+              fields: {
+                ...fields,
+                salesStatus: { value: statusName, source: "mrr" },
+                ...(midPeriod === null ? {} : { note: { value: MID_PERIOD_NOTE, source: "mrr" } as Resolved }),
+              },
               mrrCustomer: line.customer,
               issues: [...cust.issues, ...anchorIssues],
               refs,
