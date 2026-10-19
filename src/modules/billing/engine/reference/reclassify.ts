@@ -144,7 +144,11 @@ export function resolveLineProfile(
   const hint = reference.customerHints[norm(input.customer)];
   for (const field of FIELDS) {
     const contractLevel = field === "billableCustomer" || field === "vatRate";
-    let fromInvoice = pick(contractLevel && codeLevel ? [codeLevel, ...invoices] : invoices, field, sameProduct);
+    let fromInvoice = pick(
+      contractLevel && codeLevel ? [codeLevel, ...invoices] : invoices,
+      field,
+      sameProduct,
+    );
     if (fromInvoice === null && contractLevel) fromInvoice = hint?.[field] ?? null;
     if (fromInvoice !== null) {
       fields[field] = { value: fromInvoice, source: "invoice" };

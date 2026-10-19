@@ -343,7 +343,9 @@ export function buildInvoiceReference(
     byCustomerServices,
     customerHints,
     delays: computePaymentDelays(
-      (options.delaySources ?? "pennylane") === "all" ? allLines : allLines.filter((l) => norm(l.source) !== "legacy"),
+      (options.delaySources ?? "pennylane") === "all"
+        ? allLines
+        : allLines.filter((l) => norm(l.source) !== "legacy"),
       today,
     ),
   };

@@ -33,9 +33,9 @@ describe("mensuel", () => {
     const { rows } = run([mrrLine({ closing: flat(1000) })]);
     expect(rows).toHaveLength(16); // sept. 2026 -> déc. 2027
     expect(rows.map((r) => r.periodStartDate).sort()[0]).toBe("2026-09-01");
-    expect(rows.every((r) => r.invoiceDate === r.periodStartDate && r.accrualDate === r.periodStartDate)).toBe(
-      true,
-    );
+    expect(
+      rows.every((r) => r.invoiceDate === r.periodStartDate && r.accrualDate === r.periodStartDate),
+    ).toBe(true);
     expect(at(rows, "2026-09-01")[0].periodEndDate).toBe("2026-09-30");
     expect(rows.every((r) => r.salesStatus === "Carry-over")).toBe(true);
   });
@@ -96,7 +96,11 @@ describe("ancrage", () => {
   });
 
   it("un mois non aligné est NOT_DUE, un mois sans MRR est NO_AMOUNT", () => {
-    const line = mrrLine({ mode: "Annual", closing: flat(1000, undefined, "2027-06"), renewal: "2024-12-01" });
+    const line = mrrLine({
+      mode: "Annual",
+      closing: flat(1000, undefined, "2027-06"),
+      renewal: "2024-12-01",
+    });
     const { decisions } = run([line]);
     const status = Object.fromEntries(decisions.map((d) => [d.period, d.status]));
     expect(status["2026-12"]).toBe("INCOMPLETE"); // sans facture : client inconnu, mais généré
@@ -134,7 +138,11 @@ describe("statuts de vente", () => {
 
   it("cumule les mouvements de l'exercice jusqu'au mois facturé", () => {
     const line = mrrLine({
-      closing: { ...flat(1000, undefined, "2026-09"), ...flat(1300, "2026-10", "2026-11"), ...flat(1200, "2026-12") },
+      closing: {
+        ...flat(1000, undefined, "2026-09"),
+        ...flat(1300, "2026-10", "2026-11"),
+        ...flat(1200, "2026-12"),
+      },
       movements: { "Upsell|2026-10": 300, "Downsell|2026-12": -100 },
     });
     const { rows } = run([line]);
@@ -193,7 +201,8 @@ describe("décisions, montants et traçabilité", () => {
     expect(new Set(decisions.map((d) => d.status))).toEqual(new Set(["READY"]));
     const half = run([mrrLine({ closing: flat("1000.005") })], { reference: known }).rows[0];
     expect(half.baseAmountExVat).toBe("1000.01");
-    const negative = run([mrrLine({ customer: "NBN", closing: flat("-1000.005") })], { reference: known }).rows[0];
+    const negative = run([mrrLine({ customer: "NBN", closing: flat("-1000.005") })], { reference: known })
+      .rows[0];
     expect(negative.baseAmountExVat).toBe("-1000.01");
   });
 
@@ -208,8 +217,17 @@ describe("décisions, montants et traçabilité", () => {
   it("conserve la cellule source et l'origine de l'ancrage", () => {
     const line = mrrLine({ mode: "Annual", closing: flat(1000), renewal: "2024-12-15" });
     const row = run([line], { reference: known }).rows[0];
-    expect(row.sourceRefs[0]).toMatchObject({ sheet: "2608_BaseCase", row: 10, cell: "X10", role: "Closing" });
-    expect(row.sourceRefs[1]).toEqual({ role: "Ancrage", origin: "Annual renewal date (MRR)", date: "2024-12-15" });
+    expect(row.sourceRefs[0]).toMatchObject({
+      sheet: "2608_BaseCase",
+      row: 10,
+      cell: "X10",
+      role: "Closing",
+    });
+    expect(row.sourceRefs[1]).toEqual({
+      role: "Ancrage",
+      origin: "Annual renewal date (MRR)",
+      date: "2024-12-15",
+    });
     expect(row.anchorOrigin).toBe("Annual renewal date (MRR)");
   });
 
@@ -249,7 +267,9 @@ describe("décisions, montants et traçabilité", () => {
     expect(row.status).toBe("INCOMPLETE");
     expect(row.alerts).toContain("délai moyen global");
     const none = referenceOf([{ datePaid: null, paymentStatus: "Unpaid" }]);
-    expect(run([mrrLine({ closing: flat(1000) })], { reference: none }).rows[0].datePaymentExpected).toBeNull();
+    expect(
+      run([mrrLine({ closing: flat(1000) })], { reference: none }).rows[0].datePaymentExpected,
+    ).toBeNull();
   });
 
   it("les conditions de paiement ne sont jamais reprises des factures", () => {
@@ -282,7 +302,12 @@ describe("services", () => {
 
   it("PS mensuels (v2) : catégorie Services, statut Upsell, fin de mois", () => {
     const known = referenceOf([
-      { revenueCategory: "Services", revenueSubCategory: "Fixed Fee", longCode: "SECLI-PS", shortCode: "SECLI" },
+      {
+        revenueCategory: "Services",
+        revenueSubCategory: "Fixed Fee",
+        longCode: "SECLI-PS",
+        shortCode: "SECLI",
+      },
     ]);
     const { rows } = generateScenario(withServices("2500"), CLOSING, ctx(known));
     expect(rows).toHaveLength(1);

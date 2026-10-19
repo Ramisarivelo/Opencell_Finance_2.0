@@ -28,7 +28,11 @@ export type LineSpec = {
 };
 
 /** Valeur plate de `start` à `end` (inclus). */
-export function flat(amount: number | string, start: IsoMonth = MONTHS[0], end: IsoMonth = MONTHS[MONTHS.length - 1]) {
+export function flat(
+  amount: number | string,
+  start: IsoMonth = MONTHS[0],
+  end: IsoMonth = MONTHS[MONTHS.length - 1],
+) {
   return Object.fromEntries(MONTHS.filter((m) => m >= start && m <= end).map((m) => [m, amount]));
 }
 
@@ -50,7 +54,10 @@ export function mrrLine(spec: LineSpec): MrrLine {
     previous = closing.get(m) ?? ZERO;
   });
   const cells = new Map(
-    MONTHS.map((m) => [m, { Closing: { sourceId: `id-${row}-${m.replace("-", "")}`, cell: `X${row}`, row } }]),
+    MONTHS.map((m) => [
+      m,
+      { Closing: { sourceId: `id-${row}-${m.replace("-", "")}`, cell: `X${row}`, row } },
+    ]),
   );
   return {
     scenario: "BC",
@@ -146,7 +153,8 @@ export function billingSource(specs: RecordSpec[], closing: IsoMonth | null = CL
         : ["Professional Services"];
     for (const block of blocks) {
       for (const month of MONTHS) {
-        const amount = block === "Closing" || block === "Professional Services" ? (spec.closing[month] ?? 0) : 0;
+        const amount =
+          block === "Closing" || block === "Professional Services" ? (spec.closing[month] ?? 0) : 0;
         records.push({
           scenario,
           endCustomer: spec.customer,

@@ -664,9 +664,7 @@ class Builder {
           };
           if (v6 && !deal.value) missingDeal += 1;
           const pieces: [string, Dec][] =
-            midPeriod === null
-              ? scaleSplit(split, amount)
-              : [["Upsell", midPeriod]];
+            midPeriod === null ? scaleSplit(split, amount) : [["Upsell", midPeriod]];
           for (const [statusName, value] of pieces) {
             const rounded = cents(value.times(countMonths));
             if (rounded.abs().lt(EPS)) continue;
@@ -678,7 +676,9 @@ class Builder {
               fields: {
                 ...fields,
                 salesStatus: { value: statusName, source: "mrr" },
-                ...(midPeriod === null ? {} : { note: { value: MID_PERIOD_NOTE, source: "mrr" } as Resolved }),
+                ...(midPeriod === null
+                  ? {}
+                  : { note: { value: MID_PERIOD_NOTE, source: "mrr" } as Resolved }),
               },
               mrrCustomer: line.customer,
               issues: [...cust.issues, ...anchorIssues],
