@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-import { KpiCard } from "@/components/shell/kpi-card";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -10,27 +10,54 @@ import { useFormat } from "@/i18n/use-format";
 import type { BillingSource } from "@/lib/contracts/billing-source";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import { billingState, billingVersion, saveCompletion } from "./actions";
-import { generateForecast } from "./engine/forecast/generate";
 import { readMrrFile } from "./engine/reader/read-mrr";
 import { buildInvoiceReference } from "./engine/reference/invoice-reference";
 import { MANUAL_FIELDS, type ManualField, type ManualValues } from "./engine/reference/manual";
+import { orderedScenarios } from "./engine/scenarios";
 import { type CompletionCandidate, completionCandidates } from "./engine/views";
 import { buildForecastWorkbook } from "./export/forecast-workbook";
-import { issueText } from "./issue-text";
+import { toRevenueLine } from "./publish/lines";
+import { type Edits, effectiveForecasts, pruneEdits, rowId } from "./ui/explorer-logic";
+import { generateBilling } from "./ui/generate";
+import type { LoadPhase } from "./ui/load-animation";
+import { StepCheck } from "./ui/step-check";
+import { StepGenerate } from "./ui/step-generate";
+import { StepSettings } from "./ui/step-settings";
+import { type SourceMode, StepSource, type VersionInfo } from "./ui/step-source";
+import { Stepper } from "./ui/stepper";
+import {
+  type BillingSettings,
+  DEFAULT_SETTINGS,
+  parseSettings,
+  selectedScenarios,
+  stepStates,
+} from "./ui/steps";
+import { usePublish } from "./ui/use-publish";
+
+const SETTINGS_KEY = "billing.settings";
+const CLOSING_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function BillingWorkspace() {
   const t = useTranslations("billing");
   const f = useFormat();
-  const text = (issue: Parameters<typeof issueText>[2]) => issueText(t, f, issue);
   const fieldLabel = (key: ManualField) => t(`fields.${key}`);
   const [state, setState] = useState<Awaited<ReturnType<typeof billingState>> | null>(null);
+  const [mode, setMode] = useState<SourceMode>("mrr");
   const [source, setSource] = useState<BillingSource | null>(null);
+  const [versionId, setVersionId] = useState<string | null>(null);
+  const [fileInfo, setFileInfo] = useState<{ name: string; size: number } | null>(null);
+  const [phase, setPhase] = useState<LoadPhase>("idle");
   const [closing, setClosing] = useState("");
+  const [settings, setSettings] = useState<BillingSettings>(DEFAULT_SETTINGS);
+  const [edits, setEdits] = useState<Edits>({});
+  const [explorerOpen, setExplorerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [candidate, setCandidate] = useState<CompletionCandidate | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
-  const [strict, setStrict] = useState(true);
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const publisher = usePublish();
+
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -42,34 +69,277 @@ export function BillingWorkspace() {
       setBusy(false);
     }
   }
+
   useEffect(() => {
     billingState()
-      .then(setState)
+      .then((next) => {
+        setState(next);
+        if (!next.versions.length) setMode("import");
+      })
       .catch((e) => setError(e.message));
-  }, []);
-  const reference = state ? buildInvoiceReference(state.facts.lines, state.facts.snapshot) : null;
-  let result: ReturnType<typeof generateForecast> | null = null;
-  let candidates: CompletionCandidate[] = [];
-  let computationError = "";
-  if (source && reference && state)
     try {
-      result = generateForecast(source, {
-        reference,
-        manual: state.manual,
-        closing,
-        allowIncomplete: !strict,
-      });
-      candidates = completionCandidates(
-        source,
-        reference,
-        state.manual,
-        closing || source.metadata.closingMonth,
-      );
-    } catch (e) {
-      computationError = t("errors.computation", { detail: String(e) });
+      const raw = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) ?? "null");
+      const stored = Array.isArray(raw?.scenarios) ? raw.scenarios : [];
+      setSettings(parseSettings(raw, stored));
+    } catch {
+      // Pas de stockage de session (navigation privée) : réglages par défaut.
     }
+  }, []);
+  function changeSettings(next: BillingSettings) {
+    setSettings(next);
+    try {
+      sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // Facultatif.
+    }
+  }
+
+  const versions: VersionInfo[] | null = state
+    ? state.versions.map((v) => ({
+        id: v.id,
+        closingMonth: v.closingMonth,
+        validatedAt: v.validatedAt,
+        number: v.number,
+        validatedBy: v.validatedBy,
+      }))
+    : null;
+
+  function loaded(next: BillingSource) {
+    setSource(next);
+    setClosing(next.metadata.closingMonth ?? "");
+    setEdits({});
+    publisher.reset();
+    setPhase("done");
+  }
+  async function pickVersion(id: string) {
+    setVersionId(id);
+    setFileInfo(null);
+    setPhase("reading");
+    setError("");
+    try {
+      // Durée minimale : l'animation de lecture reste lisible même pour une version légère.
+      const [next] = await Promise.all([billingVersion(id), new Promise((r) => setTimeout(r, 700))]);
+      loaded(next);
+    } catch (e) {
+      setPhase("error");
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+  async function pickFile(file: File) {
+    setVersionId(null);
+    setFileInfo({ name: file.name, size: file.size });
+    setPhase("reading");
+    setError("");
+    try {
+      const [read] = await Promise.all([
+        file.arrayBuffer().then((buffer) => readMrrFile(buffer, file.name)),
+        new Promise((r) => setTimeout(r, 700)),
+      ]);
+      loaded(read.source);
+    } catch (e) {
+      setPhase("error");
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const reference = useMemo(
+    () => (state ? buildInvoiceReference(state.facts.lines, state.facts.snapshot) : null),
+    [state],
+  );
+  const available = useMemo(() => (source ? orderedScenarios(source.metadata.scenarios) : []), [source]);
+  const chosen = useMemo(() => selectedScenarios(settings, available), [settings, available]);
+  const closingValid = CLOSING_RE.test(closing);
+
+  const computed = useMemo(() => {
+    if (!source || !reference || !state || !closingValid) return null;
+    try {
+      const result = chosen.length
+        ? generateBilling(source, reference, state.manual, {
+            closing,
+            strict: settings.strict,
+            scenarios: chosen,
+            paymentDelayMode: settings.paymentDelayMode,
+          })
+        : null;
+      const candidates = completionCandidates(source, reference, state.manual, closing);
+      return { result, candidates, error: "" };
+    } catch (e) {
+      return {
+        result: null,
+        candidates: [] as CompletionCandidate[],
+        error: t("errors.computation", { detail: String(e) }),
+      };
+    }
+  }, [
+    source,
+    reference,
+    state,
+    closing,
+    closingValid,
+    settings.strict,
+    settings.paymentDelayMode,
+    chosen,
+    t,
+  ]);
+
+  const result = computed?.result ?? null;
+  const computationError = computed?.error ?? "";
+  // Les modifications dont la ligne n'existe plus (régénération) sont abandonnées.
+  const forecastsKey = result ? `${result.metadata.generatedRows}|${result.codes.join()}` : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clé de régénération.
+  useEffect(() => {
+    if (result)
+      setEdits((current) => (Object.keys(current).length ? pruneEdits(current, result.forecasts) : current));
+  }, [forecastsKey]);
+
+  const blockingCount = (result?.errors.length ?? 0) + (computationError ? 1 : 0);
+  const steps = stepStates({
+    hasSource: !!source && phase !== "reading",
+    closingValid,
+    computed: !!computed && !computationError && (result !== null || chosen.length === 0),
+    blockingCount,
+    selectedScenarios: chosen.length,
+  });
+  const effective = useMemo(
+    () => (result ? effectiveForecasts(result.forecasts, edits) : null),
+    [result, edits],
+  );
+  const editedIds = useMemo(() => new Set(Object.keys(edits)), [edits]);
+
+  const blockedReason = !result
+    ? null
+    : result.errors.length
+      ? t("generate.blocked.errors")
+      : settings.strict && !result.metadata.complete
+        ? t("generate.blocked.incomplete")
+        : null;
+
+  async function exportExcel(codes?: string[]) {
+    if (!effective || !result) return;
+    await run(async () => {
+      const wanted = codes ?? result.codes;
+      const workbook = await buildForecastWorkbook(
+        Object.fromEntries(wanted.map((c) => [c, effective[c] ?? []])),
+      );
+      await downloadWorkbook(
+        workbook,
+        codes && codes.length === 1 ? `Revenue-${closing}-${codes[0]}.xlsx` : `Revenue-${closing}.xlsx`,
+      );
+      toast.success(t("generate.exported"));
+    });
+  }
+
+  const startPublish = useCallback(() => {
+    if (!effective || !result || !source) return;
+    let n = 0;
+    const lines = result.codes.flatMap((code) =>
+      (effective[code] ?? []).map((row) => toRevenueLine(row, ++n, editedIds.has(rowId(row)))),
+    );
+    const sha = source.metadata.sourceSha256;
+    void publisher.start(
+      {
+        runId: crypto.randomUUID(),
+        closingMonth: closing,
+        sourceKind: source.metadata.sourceVersionId ? "mrr_version" : "import",
+        sourceRef: source.metadata.sourceVersionId ?? source.metadata.sourceName,
+        sourceSha256: /^[0-9a-f]{64}$/.test(sha ?? "") ? sha : null,
+        options: {
+          scenarios: result.codes,
+          paymentDelayMode: settings.paymentDelayMode,
+          strict: settings.strict,
+        },
+      },
+      lines,
+      true,
+    );
+  }, [effective, result, source, editedIds, closing, settings, publisher]);
+
+  const stepDefs = [
+    {
+      id: "source" as const,
+      ...pick(steps, "source"),
+      status: source && phase !== "reading" ? `${source.metadata.sourceName}` : undefined,
+      children: (
+        <StepSource
+          mode={mode}
+          onMode={setMode}
+          versions={versions}
+          selectedVersionId={versionId}
+          onPickVersion={pickVersion}
+          onFile={pickFile}
+          phase={phase}
+          source={source}
+          fileInfo={fileInfo}
+          closing={closing}
+          onClosing={setClosing}
+          factsCount={state?.facts.snapshot?.rowCount || null}
+        />
+      ),
+    },
+    {
+      id: "check" as const,
+      ...pick(steps, "check"),
+      status: result
+        ? blockingCount
+          ? t("check.statusBlocked", { count: blockingCount })
+          : t("check.statusOk")
+        : undefined,
+      children: source && (
+        <StepCheck
+          source={source}
+          closing={closing}
+          result={result}
+          computationError={computationError}
+          candidates={computed?.candidates ?? []}
+          onComplete={(c) => {
+            setCandidate(c);
+            setValues(Object.fromEntries(Object.entries(c.manual ?? {}).map(([k, v]) => [k, String(v)])));
+          }}
+        />
+      ),
+    },
+    {
+      id: "settings" as const,
+      ...pick(steps, "settings"),
+      status: t("settings.status", { count: chosen.length }),
+      children: (
+        <StepSettings
+          settings={settings}
+          onChange={changeSettings}
+          available={available}
+          labels={source?.metadata.scenarioLabels ?? {}}
+          result={result}
+        />
+      ),
+    },
+    {
+      id: "generate" as const,
+      ...pick(steps, "generate"),
+      status: result ? t("generate.status", { rows: f.number(result.metadata.generatedRows, 0) }) : undefined,
+      children: result && (
+        <StepGenerate
+          result={result}
+          forecasts={result.forecasts}
+          edits={edits}
+          onEdits={setEdits}
+          scenarioLabels={source?.metadata.scenarioLabels ?? {}}
+          blockedReason={blockedReason}
+          busy={busy}
+          onExportAll={() => exportExcel()}
+          onExportScenario={(code) => exportExcel([code])}
+          onPublish={() => setConfirmPublish(true)}
+          onRefreshOnly={() => void publisher.requestRefresh()}
+          onRetryPublish={() => publisher.retry(true)}
+          publish={publisher.state}
+          explorerOpen={explorerOpen}
+          onToggleExplorer={() => setExplorerOpen(!explorerOpen)}
+        />
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div>
       <PageHeader
         title={t("header.title")}
         description={t("header.description")}
@@ -83,175 +353,41 @@ export function BillingWorkspace() {
           </Button>
         }
       />
-      {(error || computationError) && (
-        <div role="alert" className="glass p-4 text-destructive">
-          {error || computationError}
+      {error && (
+        <div role="alert" className="glass mb-4 p-4 text-sm text-destructive">
+          {error}
         </div>
       )}
-      <div className="glass grid gap-4 p-5 md:grid-cols-3">
-        <label className="space-y-2 text-sm">
-          {t("source.versionLabel")}
-          <select
-            aria-label={t("source.versionAria")}
-            className="h-9 w-full rounded border bg-background px-2"
-            disabled={busy}
-            defaultValue=""
-            onChange={(e) =>
-              run(async () => {
-                const next = await billingVersion(e.target.value);
-                setSource(next);
-                setClosing(next.metadata.closingMonth ?? "");
-              })
-            }
-          >
-            <option value="" disabled>
-              {t("source.select")}
-            </option>
-            {state?.versions.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label htmlFor="billing-file" className="space-y-2 text-sm">
-          {t("source.importLabel")}
-          <Input
-            disabled={busy}
-            id="billing-file"
-            type="file"
-            accept=".xlsx,.xlsm"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file)
-                run(async () => {
-                  const read = await readMrrFile(await file.arrayBuffer(), file.name);
-                  setSource(read.source);
-                  setClosing(read.source.metadata.closingMonth ?? "");
-                });
-            }}
-          />
-        </label>
-        <label htmlFor="billing-closing" className="space-y-2 text-sm">
-          {t("source.closingLabel")}
-          <Input
-            id="billing-closing"
-            type="month"
-            value={closing}
-            onChange={(e) => setClosing(e.target.value)}
-          />
-        </label>
-        <p className="text-sm text-muted-foreground md:col-span-3">
-          {source?.metadata.sourceName ?? t("source.none")} ·{" "}
-          {state?.facts.snapshot
-            ? t("source.facts", { count: state.facts.snapshot.rowCount })
-            : t("source.factsMissing")}
-        </p>
-      </div>
-      {result && (
-        <>
-          <div className="grid gap-4 md:grid-cols-3">
-            <KpiCard label={t("kpi.rows")} value={f.number(result.metadata.generatedRows, 0)} />
-            <KpiCard
-              label={t("kpi.blocking")}
-              value={f.number(result.errors.length, 0)}
-              tone={result.errors.length ? "negative" : "positive"}
-            />
-            <KpiCard
-              label={t("kpi.toComplete")}
-              value={f.number(candidates.filter((c) => c.needs.length).length, 0)}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex gap-2 text-sm">
-              <input type="checkbox" checked={strict} onChange={(e) => setStrict(e.target.checked)} />
-              {t("export.strict")}
-            </label>
+      <Stepper steps={stepDefs} />
+
+      <Dialog open={confirmPublish} onOpenChange={setConfirmPublish}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("publish.confirm.title")}</DialogTitle>
+            <DialogDescription>
+              {t("publish.confirm.description", {
+                rows: f.number(result?.metadata.generatedRows ?? 0, 0),
+                month: f.month(closing, true),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">{t("publish.quota")}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setConfirmPublish(false)}>
+              {t("publish.confirm.cancel")}
+            </Button>
             <Button
-              disabled={
-                busy || result.errors.some((e) => e.blocking) || (strict && !result.metadata.complete)
-              }
-              onClick={() =>
-                run(async () => {
-                  if (result)
-                    await downloadWorkbook(
-                      await buildForecastWorkbook(result.forecasts),
-                      `Revenue-${closing}.xlsx`,
-                    );
-                })
-              }
+              onClick={() => {
+                setConfirmPublish(false);
+                startPublish();
+              }}
             >
-              {t("export.button")}
+              {t("publish.confirm.go")}
             </Button>
           </div>
-          <div className="glass overflow-auto p-4">
-            <h2 className="mb-3 font-semibold">{t("scenarios.title")}</h2>
-            <table className="w-full text-sm">
-              <tbody>
-                {Object.entries(result.metadata.scenarios).map(([code, s]) => (
-                  <tr key={code} className="border-b">
-                    <td className="p-3">{code}</td>
-                    <td>{t("scenarios.rows", { count: s.generatedRows })}</td>
-                    <td className="figure">{t("scenarios.exVat", { amount: f.money(s.totalExVat) })}</td>
-                    <td>{s.complete ? t("scenarios.complete") : t("scenarios.incomplete")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="glass p-4">
-            <h2 className="mb-3 font-semibold">{t("completion.title")}</h2>
-            {candidates.map((c) => (
-              <div key={c.key} className="flex flex-wrap items-center justify-between gap-3 border-b py-3">
-                <div>
-                  <p>
-                    {c.customer} · {c.projectCode ?? t("completion.noCode")}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {c.needs.map((n) => fieldLabel(n)).join(", ") || t("completion.available")}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setCandidate(c);
-                    setValues(
-                      Object.fromEntries(Object.entries(c.manual ?? {}).map(([k, v]) => [k, String(v)])),
-                    );
-                  }}
-                >
-                  {t("completion.action")}
-                </Button>
-              </div>
-            ))}
-          </div>
-          <details className="glass p-4">
-            <summary>
-              {t("checks.summary", {
-                count: result.errors.length + result.warnings.length,
-              })}
-            </summary>
-            {[...result.errors, ...result.warnings].map((e) => (
-              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}-${e.scenario}`} className="mt-2 text-sm">
-                {e.code} — {text(e)}
-              </p>
-            ))}
-            {result.decisions.map((d) => (
-              <div key={d.decisionId} className="mt-3 border-t pt-2 text-sm">
-                <p className="font-medium">
-                  {d.scenario} · {d.endCustomer} · {d.projectCode} · {f.month(d.period)}
-                </p>
-                <p>{t(`status.${d.status}`)}</p>
-                {d.issues.map((issue) => (
-                  <p key={`${issue.code}-${issue.message}`} className="text-muted-foreground">
-                    {text(issue)}
-                  </p>
-                ))}
-              </div>
-            ))}
-          </details>
-        </>
-      )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={!!candidate}
         onOpenChange={(open) => {
@@ -269,12 +405,12 @@ export function BillingWorkspace() {
             </DialogDescription>
           </DialogHeader>
           {MANUAL_FIELDS.map((key) => (
-            <label htmlFor={`completion-${key}`} key={key} className="text-sm">
+            <label key={key} htmlFor={`completion-${key}`} className="block space-y-1 text-sm">
               {fieldLabel(key)}
               {key === "billingMode" ? (
                 <select
                   id={`completion-${key}`}
-                  className="h-9 w-full rounded border bg-background"
+                  className="h-9 w-full rounded border bg-background px-2"
                   value={values[key] ?? ""}
                   onChange={(e) => setValues({ ...values, [key]: e.target.value })}
                 >
@@ -324,4 +460,8 @@ export function BillingWorkspace() {
       </Dialog>
     </div>
   );
+}
+
+function pick(steps: ReturnType<typeof stepStates>, id: "source" | "check" | "settings" | "generate") {
+  return { complete: steps.complete[id], locked: steps.locked[id] };
 }

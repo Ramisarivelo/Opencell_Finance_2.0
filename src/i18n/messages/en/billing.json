@@ -73,6 +73,265 @@
     "completionStale": "Completion changed in the meantime: reload the data.",
     "computation": "Forecast computation failed: {detail}"
   },
+  "steps": {
+    "nav": "Billing base steps",
+    "done": "completed",
+    "lockedSr": "locked",
+    "locked": "Complete step {step} first: {title}.",
+    "progress": "Step {current} of {total}: {title}",
+    "back": "Back",
+    "next": "Next",
+    "source": {
+      "title": "Source",
+      "short": "MRR and closing month",
+      "description": "Choose the MRR the billing base is built from, then confirm the closing month."
+    },
+    "check": {
+      "title": "Check",
+      "short": "Figures and issues",
+      "description": "Review what the source contains. Blocking issues must be fixed before going on."
+    },
+    "settings": {
+      "title": "Settings",
+      "short": "Scenarios and delays",
+      "description": "Decide which scenarios to generate and how payment dates are estimated."
+    },
+    "generate": {
+      "title": "Generate",
+      "short": "Export or publish",
+      "description": "Export to Excel, publish to Power BI, or explore and adjust the generated lines first."
+    }
+  },
+  "pick": {
+    "aria": "Source type",
+    "loading": "Loading validated versions…",
+    "mrr": {
+      "title": "From a validated MRR",
+      "hint": "A version validated in “Create / manage my MRR”.",
+      "legend": "Validated versions",
+      "empty": "No validated MRR version yet. Import a workbook instead.",
+      "noClosing": "Closing month not set",
+      "version": "v{number}",
+      "validated": "Validated {date} by {author}"
+    },
+    "import": {
+      "title": "From an import",
+      "hint": "An MRR workbook (v6 or v2), read in your browser.",
+      "drop": "Drop the MRR workbook here",
+      "choose": "Choose a file",
+      "formats": ".xlsx or .xlsm, up to 30 MB. Nothing is uploaded until you generate.",
+      "aria": "MRR workbook"
+    },
+    "state": {
+      "idle": "No source yet",
+      "reading": "Reading the source…",
+      "done": "Source loaded",
+      "error": "Source could not be loaded",
+      "hint": "Pick a validated version or import a workbook."
+    },
+    "summary": "{scenarios, plural, one {# scenario} other {# scenarios}} · {lines} lines · format {format}",
+    "blocking": "{count, plural, one {# blocking issue} other {# blocking issues}}",
+    "closing": {
+      "waiting": "Available once a source is loaded.",
+      "prefilled": "Prefilled from the source ({month}). You can change it.",
+      "unknown": "The source does not state a closing month: enter it."
+    }
+  },
+  "check": {
+    "blocked": "{count, plural, one {# blocking issue} other {# blocking issues}} to fix before generating.",
+    "ok": "No blocking issue. {rows} rows can be generated.",
+    "scenarioAria": "Scenario",
+    "mrrClosing": "MRR at {month}",
+    "perMonth": "closing month",
+    "yearEndMrr": "Year {n} · year-end MRR {year}",
+    "decemberEnd": "December",
+    "lastMonth": "Last month available: {month}",
+    "revenue": "Year {n} · revenue {year}",
+    "split": "Licensing {licensing} · Services {services}",
+    "table": {
+      "measure": "Movements and revenue",
+      "year": "Year {n} · {year}",
+      "licensing": "Licensing revenue",
+      "services": "Professional services revenue"
+    },
+    "movements": {
+      "New": "New",
+      "Upsell": "Upsell",
+      "Downsell": "Downsell",
+      "Churn": "Churn"
+    },
+    "note": "Whole calendar years, in euros. Licensing is the sum of the monthly closing MRR; services are the professional services amounts. Reactivation is not a separate movement in the MRR.",
+    "issues": {
+      "title": "Checks ({count})",
+      "none": "The source raised no issue.",
+      "blocking": "Blocking",
+      "warning": "Warning",
+      "more": "Show {count} more",
+      "less": "Show fewer"
+    },
+    "completion": {
+      "onlyMissing": "Only missing data",
+      "showAll": "Show all ({count})",
+      "none": "Nothing to complete."
+    },
+    "statusBlocked": "{count, plural, one {# issue} other {# issues}}",
+    "statusOk": "No blocking issue"
+  },
+  "settings": {
+    "scenarios": {
+      "title": "Scenarios to generate",
+      "all": "All scenarios ({count})",
+      "choose": "Choose scenarios",
+      "none": "Select at least one scenario."
+    },
+    "delay": {
+      "title": "Payment delay",
+      "customer": {
+        "title": "Average of each customer",
+        "hint": "Each customer’s own paid invoices, falling back to the overall average.",
+        "short": "Per customer"
+      },
+      "global": {
+        "title": "Overall average",
+        "hint": "One average delay for every customer.",
+        "short": "Overall"
+      },
+      "model": {
+        "title": "Trained prediction model",
+        "hint": "Delay predicted per invoice by a model trained on payment history."
+      },
+      "soon": "Soon"
+    },
+    "strictHint": "Only fully completed rows are generated; incomplete ones block the export.",
+    "summary": {
+      "title": "What will be generated",
+      "scenarios": "Scenarios",
+      "rows": "Rows",
+      "total": "Total ex. VAT",
+      "delay": "Payment delay",
+      "strict": "Complete rows only",
+      "yes": "Yes",
+      "no": "No",
+      "incomplete": "Some rows are incomplete: complete the items in step 2 or turn the option off."
+    },
+    "status": "{count, plural, one {# scenario} other {# scenarios}}"
+  },
+  "generate": {
+    "rows": "Rows generated",
+    "scenarios": "Scenarios",
+    "edited": "Edited rows",
+    "status": "{rows} rows",
+    "recommended": "Recommended",
+    "exported": "Revenue.xlsx downloaded.",
+    "blocked": {
+      "errors": "Blocking issues remain: go back to step 2.",
+      "incomplete": "Some rows are incomplete. Complete them in step 2 or allow incomplete rows in step 3."
+    },
+    "opt1": {
+      "title": "Generate and export to Excel",
+      "description": "Download Revenue.xlsx with the 30 standard columns, one sheet per scenario.",
+      "perScenario": "Download one scenario only"
+    },
+    "opt2": {
+      "title": "Generate and publish to Power BI",
+      "description": "Store one row per forecast line in Neon, then refresh the Power BI semantic model.",
+      "button": "Publish and refresh"
+    },
+    "opt3": {
+      "title": "Generate and explore",
+      "description": "Browse the lines, filter, sort and correct cells. Excel export and publication use your edits.",
+      "button": "Open the explorer",
+      "close": "Close the explorer",
+      "note": "Edits stay in this session until you export or publish.",
+      "edited": "{count, plural, one {# row edited} other {# rows edited}}"
+    }
+  },
+  "publish": {
+    "running": "Publishing…",
+    "quota": "A shared Power BI capacity allows 8 refreshes per 24 hours.",
+    "retry": "Resume publication",
+    "retryRefresh": "Request the refresh again",
+    "keptInNeon": "Your lines are published in Neon whatever the refresh outcome. Power BI will show them at its next successful refresh.",
+    "confirm": {
+      "title": "Publish to Power BI?",
+      "description": "{rows} rows for {month} will replace the previous publication of that month in Neon (kept as superseded), then the Power BI model will be refreshed.",
+      "cancel": "Cancel",
+      "go": "Publish and refresh"
+    },
+    "timeline": {
+      "title": "Publication progress",
+      "generated": "Generated",
+      "generatedDetail": "{rows} rows ready, edits applied.",
+      "neon": "Published to Neon",
+      "neonError": "Publication interrupted: {detail}",
+      "neonDone": "{rows} rows stored. {superseded, plural, =0 {No previous publication replaced.} one {# previous publication superseded.} other {# previous publications superseded.}}",
+      "neonProgress": "{sent} of {total} rows sent…",
+      "request": "Refresh requested",
+      "requestWaiting": "Waiting for the publication.",
+      "requestDone": "Power BI accepted the refresh request.",
+      "requestSimulated": "Simulated refresh (local test mode, nothing sent to Power BI).",
+      "refresh": "Refresh status",
+      "refreshDone": "Refresh completed. The report shows the new lines.",
+      "refreshFailed": "Refresh failed in Power BI.",
+      "refreshRunning": "Refresh in progress… checking every few seconds.",
+      "refreshWaiting": "Waiting for the request.",
+      "timedOut": "Still running after 10 minutes. We stopped watching; check the refresh history in Power BI.",
+      "state": {
+        "disabled": "Refresh is disabled for this dataset.",
+        "cancelled": "Refresh was cancelled.",
+        "failed": "Refresh failed in Power BI.",
+        "completed": "Refresh completed.",
+        "inProgress": "Refresh in progress…"
+      }
+    },
+    "errors": {
+      "NOT_CONFIGURED": "Power BI is not configured on this server (tenant, client and secret are missing).",
+      "UNAUTHORIZED": "Power BI rejected the application credentials (401). Check the Entra client secret.",
+      "FORBIDDEN": "The Entra application is not allowed to refresh this dataset (403). Add it as a Member or Contributor of the Power BI workspace and make sure it owns or can write to the dataset.",
+      "NOT_FOUND": "Workspace or dataset not found (404). Check POWERBI_WORKSPACE_ID and POWERBI_BILLING_DATASET_ID.",
+      "IN_PROGRESS": "A refresh is already running for this dataset: following it.",
+      "QUOTA": "Refresh limit reached (8 per 24 hours on shared capacity). Try again later; your data is already in Neon.",
+      "NOT_REFRESHABLE": "This dataset cannot be refreshed through the API. Check its data source credentials in Power BI.",
+      "NETWORK": "Power BI could not be reached. Try again in a moment.",
+      "HTTP": "Power BI refused the refresh request."
+    }
+  },
+  "explorer": {
+    "filters": {
+      "scenario": "Scenario",
+      "allScenarios": "All scenarios",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "month": "Month",
+      "allMonths": "All months",
+      "customer": "Customer"
+    },
+    "columns": {
+      "button": "Columns ({count})"
+    },
+    "diff": "{rows, plural, one {# row} other {# rows}} · {cells, plural, one {# cell edited} other {# cells edited}}",
+    "resetAll": "Reset all edits",
+    "count": "{shown} of {total} lines",
+    "row": "Row",
+    "scenario": "Scenario",
+    "statusCol": "Status",
+    "resetRow": "Reset this row",
+    "resetCell": "Reset this cell",
+    "edited": "edited",
+    "edit": "Click to edit",
+    "empty": "No line matches the filters.",
+    "totals": "Totals (filtered)",
+    "prev": "Previous",
+    "nextPage": "Next",
+    "errors": {
+      "amount": "Enter a valid amount.",
+      "rate": "Enter a rate between 0 and 1 (0.2 for 20%).",
+      "date": "Enter a valid date (YYYY-MM-DD).",
+      "dateBeforeInvoice": "The expected payment date cannot precede the invoice date.",
+      "tooLong": "Text is too long (500 characters maximum).",
+      "required": "This value is required."
+    }
+  },
   "issues": {
     "CUSTOMER_UNKNOWN": "{name}: no Fact_Revenue invoice or manual entry for this line (VAT, billable customer and payment delay unknown). To be completed in “Items to complete”.",
     "VAT_MISSING": "{label}: VAT rate missing from invoices and manual entries.",
