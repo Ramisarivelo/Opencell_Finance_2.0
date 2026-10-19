@@ -16,6 +16,7 @@ import {
   readPage,
   triageInvoice,
 } from "@/lib/integrations/pennylane/overdue";
+import { OverdueError } from "./errors";
 import { closePaymentRows, writePaymentRows } from "./payment-dates";
 import {
   beginRun,
@@ -87,7 +88,7 @@ export async function startRun(
 ): Promise<SyncRun> {
   const company = await reader.getCurrentCompany();
   if (String(company.id) !== input.companyId)
-    throw new Error("Société Pennylane différente de la configuration.");
+    throw new OverdueError("companyMismatch", "Société Pennylane différente de la configuration.");
   const { state } = input;
   const full = input.full || !state?.watermark || !state.lastAsOfDate;
   const passes: Pass[] = full

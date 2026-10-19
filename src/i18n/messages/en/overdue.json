@@ -1,1 +1,166 @@
-{}
+{
+  "title": "Overdue invoices",
+  "description": "Overdue, unpaid invoices from Pennylane. Validate the expected payment dates: Power BI picks them up right away.",
+  "common": {
+    "close": "Close",
+    "dash": "—"
+  },
+  "sync": {
+    "running": "Syncing…",
+    "refresh": "Refresh",
+    "exportExcel": "Export to Excel",
+    "moreActions": "More actions",
+    "fullResync": "Resync everything (full read of Pennylane)",
+    "upToDate": "Already up to date.",
+    "added": "{count, plural, one {# new invoice to process} other {# new invoices to process}}",
+    "updated": "{count, plural, one {# invoice updated} other {# invoices updated}}",
+    "dropped": "{count, plural, one {# paid invoice removed} other {# paid or removed invoices}}",
+    "anomalies": "{count, plural, one {# unusable Pennylane record} other {# unusable Pennylane records}}",
+    "progressDetails": "Reading invoices and lines: {done} of {total}",
+    "progressScan": "Querying Pennylane: {scanned} invoices scanned",
+    "age": {
+      "never": "never synced",
+      "now": "updated just now",
+      "minutes": "updated {count} min ago",
+      "hours": "updated {count} h ago",
+      "days": "updated {count, plural, one {# day} other {# days}} ago"
+    },
+    "lastRun": "last sync ({mode, select, full {full read} other {incremental read}}): {scanned} read, {added} added, {updated} updated, {dropped} removed",
+    "lastRunAnomalies": ", {count} anomalies"
+  },
+  "setup": {
+    "notConfigured": "Pennylane is not configured"
+  },
+  "kpi": {
+    "label": "Indicators",
+    "total": "Total overdue",
+    "totalContext": "{count, plural, one {# invoice} other {# invoices}}{mixed, select, yes { · other currencies shown separately} other {}}",
+    "todo": "To process",
+    "nothingToProcess": "Nothing to process",
+    "processed": "Processed",
+    "processedContext": "Date validated, read by Power BI",
+    "toFix": "Dates to fix",
+    "toFixContext": "Expected date before the current month"
+  },
+  "aging": {
+    "title": "Aging of overdue invoices",
+    "balancesIn": "Balances in {currency}",
+    "otherExcluded": " (other currencies excluded)",
+    "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+    "buckets": {
+      "b1": "1–30 days",
+      "b2": "31–60 days",
+      "b3": "61–90 days",
+      "b4": "91–180 days",
+      "b5": ">180 days"
+    }
+  },
+  "segments": {
+    "label": "Processing status",
+    "todo": "To process",
+    "processed": "Processed",
+    "all": "All"
+  },
+  "legend": {
+    "label": "Legend",
+    "ring": "Payment expected this month",
+    "past": "Date before the current month"
+  },
+  "search": {
+    "label": "Search for an invoice or a customer",
+    "placeholder": "Invoice or customer"
+  },
+  "selection": {
+    "count": "{count, plural, one {# invoice selected} other {# invoices selected}}",
+    "dueDatePlus": "Due date +",
+    "days": "{days} d",
+    "customDays": "Custom number of days",
+    "apply": "Apply",
+    "alerts": "{count, plural, one {# date before the current month} other {# dates before the current month}}",
+    "clear": "Deselect",
+    "validate": "Validate selection",
+    "validating": "Validating…",
+    "daysRange": "Expected delay: 0 to 730 days."
+  },
+  "success": {
+    "validated": "{count, plural, one {# date validated} other {# dates validated}}, available in Power BI.",
+    "unchanged": "{count, plural, one {# invoice unchanged} other {# invoices unchanged}}."
+  },
+  "empty": {
+    "firstSync": "First sync with Pennylane…",
+    "firstSyncBody": "Overdue invoices appear as soon as the read is complete.",
+    "none": "No overdue invoices",
+    "noneBody": "No overdue unpaid invoice is known. Click Refresh to query Pennylane.",
+    "notConfiguredBody": "Configure Pennylane to read invoices.",
+    "allDone": "Everything is processed",
+    "allDoneBody": "All {count, plural, one {# overdue invoice has} other {# overdue invoices have}} a validated expected payment date. A newly overdue invoice will show up here.",
+    "noResult": "No results",
+    "noResultBody": "Change the search or the status shown.",
+    "showAll": "Show all invoices"
+  },
+  "footer": {
+    "shown": "{count, plural, one {# invoice shown} other {# invoices shown}} · due before {date}"
+  },
+  "grid": {
+    "selectAll": "Select all displayed invoices",
+    "selectRow": "Select invoice {number}",
+    "invoice": "Invoice",
+    "customer": "Customer",
+    "dueDate": "Due date",
+    "daysLate": "Days late",
+    "balance": "Balance due",
+    "expected": "Expected payment",
+    "suggested": "suggested: due date + {days} d",
+    "status": "Status",
+    "history": "History",
+    "historyOf": "History of invoice {number}",
+    "expectedOf": "Expected payment, invoice {number}",
+    "calendar": "Calendar: {label}",
+    "datePlaceholder": "dd/mm/yyyy",
+    "alertFallback": "Alert",
+    "alertPast": "Expected date earlier than the current month: correct it to reflect the collection you really expect.",
+    "modified": "edited, to validate",
+    "isNew": "New",
+    "days": "{count} d"
+  },
+  "status": {
+    "todo": "To process",
+    "processed": "Processed"
+  },
+  "history": {
+    "title": "History · {number}",
+    "description": "{customer}. Every validation is logged.",
+    "failed": "History unavailable. Try again.",
+    "empty": "No validation: the expected date has never been validated.",
+    "revision": "revision {revision}",
+    "byRule": "Due date + {days} days",
+    "manual": "Manual entry",
+    "unknownActor": "unknown"
+  },
+  "demo": {
+    "title": "Demo (local fake Pennylane): simulate",
+    "newInvoice": "New overdue invoice",
+    "paidInFull": "Full payment",
+    "partial": "Partial payment",
+    "reset": "Reset",
+    "resetDone": "Fake Pennylane reset.",
+    "changed": "Change simulated on the Pennylane side."
+  },
+  "export": {
+    "fileName": "Overdue-invoices.xlsx"
+  },
+  "errors": {
+    "notConfigured": "Pennylane is not configured.",
+    "credentials": "PENNYLANE_API_TOKEN and PENNYLANE_COMPANY_ID are required.",
+    "originRefused": "Origin refused.",
+    "syncFailed": "Synchronization failed.",
+    "validationFailed": "Validation failed.",
+    "conflict": "Another session has changed an invoice. Refresh the list before validating again.",
+    "invoiceGone": "An invoice is no longer overdue (paid or removed): refresh the list.",
+    "invalidDate": "An expected date is empty or invalid.",
+    "invalidOrigin": "Invalid date origin.",
+    "invalidRule": "Invalid rule delay.",
+    "beforeInvoice": "Expected date is earlier than the date of invoice {invoice}.",
+    "companyMismatch": "The Pennylane company differs from the configuration."
+  }
+}

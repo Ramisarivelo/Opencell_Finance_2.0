@@ -1,1 +1,166 @@
-{}
+{
+  "title": "Factures en retard",
+  "description": "Factures échues et impayées de Pennylane. Validez les dates de paiement attendues : Power BI les reprend aussitôt.",
+  "common": {
+    "close": "Fermer",
+    "dash": "—"
+  },
+  "sync": {
+    "running": "Synchronisation…",
+    "refresh": "Actualiser",
+    "exportExcel": "Exporter Excel",
+    "moreActions": "Plus d’actions",
+    "fullResync": "Resynchroniser tout (lecture complète de Pennylane)",
+    "upToDate": "Déjà à jour.",
+    "added": "{count, plural, one {# nouvelle facture à traiter} other {# nouvelles factures à traiter}}",
+    "updated": "{count, plural, one {# facture mise à jour} other {# factures mises à jour}}",
+    "dropped": "{count, plural, one {# facture soldée retirée} other {# factures soldées ou retirées}}",
+    "anomalies": "{count, plural, one {# donnée Pennylane inexploitable} other {# données Pennylane inexploitables}}",
+    "progressDetails": "Lecture des factures et des lignes : {done} sur {total}",
+    "progressScan": "Interrogation de Pennylane : {scanned} factures parcourues",
+    "age": {
+      "never": "jamais synchronisé",
+      "now": "mis à jour à l’instant",
+      "minutes": "mis à jour il y a {count} min",
+      "hours": "mis à jour il y a {count} h",
+      "days": "mis à jour il y a {count, plural, one {# jour} other {# jours}}"
+    },
+    "lastRun": "dernière synchronisation ({mode, select, full {lecture complète} other {lecture incrémentale}}) : {scanned} lues, {added} ajoutées, {updated} mises à jour, {dropped} retirées",
+    "lastRunAnomalies": ", {count} anomalies"
+  },
+  "setup": {
+    "notConfigured": "Pennylane n’est pas configuré"
+  },
+  "kpi": {
+    "label": "Indicateurs",
+    "total": "Total en retard",
+    "totalContext": "{count, plural, one {# facture} other {# factures}}{mixed, select, yes { · autres devises à part} other {}}",
+    "todo": "À traiter",
+    "nothingToProcess": "Rien à traiter",
+    "processed": "Traitées",
+    "processedContext": "Date attendue validée, lue par Power BI",
+    "toFix": "Dates à corriger",
+    "toFixContext": "Date attendue avant le mois en cours"
+  },
+  "aging": {
+    "title": "Ancienneté des retards",
+    "balancesIn": "Soldes en {currency}",
+    "otherExcluded": " (autres devises exclues)",
+    "invoices": "{count, plural, one {# facture} other {# factures}}",
+    "buckets": {
+      "b1": "1–30 jours",
+      "b2": "31–60 jours",
+      "b3": "61–90 jours",
+      "b4": "91–180 jours",
+      "b5": ">180 jours"
+    }
+  },
+  "segments": {
+    "label": "Statut de traitement",
+    "todo": "À traiter",
+    "processed": "Traité",
+    "all": "Toutes"
+  },
+  "legend": {
+    "label": "Légende",
+    "ring": "Règlement attendu ce mois-ci",
+    "past": "Date avant le mois en cours"
+  },
+  "search": {
+    "label": "Rechercher une facture ou un client",
+    "placeholder": "Facture ou client"
+  },
+  "selection": {
+    "count": "{count, plural, one {# facture sélectionnée} other {# factures sélectionnées}}",
+    "dueDatePlus": "Échéance +",
+    "days": "{days} j",
+    "customDays": "Délai personnalisé en jours",
+    "apply": "Appliquer",
+    "alerts": "{count, plural, one {# date avant le mois en cours} other {# dates avant le mois en cours}}",
+    "clear": "Désélectionner",
+    "validate": "Valider la sélection",
+    "validating": "Validation…",
+    "daysRange": "Délai attendu : 0 à 730 jours."
+  },
+  "success": {
+    "validated": "{count, plural, one {# date validée} other {# dates validées}}, disponibles dans Power BI.",
+    "unchanged": "{count, plural, one {# facture inchangée} other {# factures inchangées}}."
+  },
+  "empty": {
+    "firstSync": "Première synchronisation avec Pennylane…",
+    "firstSyncBody": "Les factures échues apparaissent dès la fin de la lecture.",
+    "none": "Aucune facture en retard",
+    "noneBody": "Aucune facture échue et impayée n’est connue. Cliquez sur Actualiser pour interroger Pennylane.",
+    "notConfiguredBody": "Configurez Pennylane pour lire les factures.",
+    "allDone": "Tout est traité",
+    "allDoneBody": "{count, plural, one {La facture en retard a} other {Les # factures en retard ont}} une date de paiement attendue validée. Une nouvelle facture échue apparaîtra ici.",
+    "noResult": "Aucun résultat",
+    "noResultBody": "Modifiez la recherche ou le statut affiché.",
+    "showAll": "Voir toutes les factures"
+  },
+  "footer": {
+    "shown": "{count, plural, one {# facture affichée} other {# factures affichées}} · échéance dépassée avant le {date}"
+  },
+  "grid": {
+    "selectAll": "Sélectionner toutes les factures affichées",
+    "selectRow": "Sélectionner la facture {number}",
+    "invoice": "Facture",
+    "customer": "Client",
+    "dueDate": "Échéance",
+    "daysLate": "Retard",
+    "balance": "Solde restant",
+    "expected": "Paiement attendu",
+    "suggested": "proposé : échéance + {days} j",
+    "status": "Statut",
+    "history": "Historique",
+    "historyOf": "Historique de la facture {number}",
+    "expectedOf": "Paiement attendu, facture {number}",
+    "calendar": "Calendrier : {label}",
+    "datePlaceholder": "jj/mm/aaaa",
+    "alertFallback": "Alerte",
+    "alertPast": "Date attendue antérieure au mois en cours : corrigez-la pour refléter l’encaissement réellement espéré.",
+    "modified": "modifiée, à valider",
+    "isNew": "Nouvelle",
+    "days": "{count} j"
+  },
+  "status": {
+    "todo": "À traiter",
+    "processed": "Traité"
+  },
+  "history": {
+    "title": "Historique · {number}",
+    "description": "{customer}. Chaque validation est journalisée.",
+    "failed": "Historique indisponible. Réessayez.",
+    "empty": "Aucune validation : la date attendue n’a jamais été validée.",
+    "revision": "révision {revision}",
+    "byRule": "Échéance + {days} jours",
+    "manual": "Saisie manuelle",
+    "unknownActor": "inconnu"
+  },
+  "demo": {
+    "title": "Démonstration (faux Pennylane local) : simuler",
+    "newInvoice": "Nouvelle facture échue",
+    "paidInFull": "Règlement total",
+    "partial": "Règlement partiel",
+    "reset": "Réinitialiser",
+    "resetDone": "Faux Pennylane réinitialisé.",
+    "changed": "Modification simulée côté Pennylane."
+  },
+  "export": {
+    "fileName": "Factures-en-retard.xlsx"
+  },
+  "errors": {
+    "notConfigured": "Pennylane n'est pas configuré.",
+    "credentials": "PENNYLANE_API_TOKEN et PENNYLANE_COMPANY_ID sont requis.",
+    "originRefused": "Origine refusée.",
+    "syncFailed": "Synchronisation impossible.",
+    "validationFailed": "Validation impossible.",
+    "conflict": "Une autre session a modifié une facture. Actualisez la liste avant de valider de nouveau.",
+    "invoiceGone": "Une facture n'est plus en retard (soldée ou retirée) : actualisez la liste.",
+    "invalidDate": "Une date attendue est vide ou invalide.",
+    "invalidOrigin": "Origine de date invalide.",
+    "invalidRule": "Délai de la règle invalide.",
+    "beforeInvoice": "Date attendue antérieure à la facture {invoice}.",
+    "companyMismatch": "Société Pennylane différente de la configuration."
+  }
+}
