@@ -20,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { type ModuleEntry, SECTIONS } from "@/modules/registry";
 import { AppTile } from "./app-tile";
+import { BiosLogo } from "./bios-logo";
 
 const ICONS: Record<ModuleEntry["icon"], LucideIcon> = {
   "chart-line": ChartLine,
@@ -129,13 +130,19 @@ export function AppSidebar() {
         ))}
       </nav>
 
-      <div className={cn("border-t border-sidebar-border p-3", collapsed && "px-0")}>
+      <div
+        className={cn(
+          "flex border-t border-sidebar-border p-3",
+          collapsed ? "flex-col items-center gap-2 px-0" : "items-end justify-between",
+        )}
+      >
+        <BiosLogo compact={collapsed} />
         <button
           type="button"
           onClick={toggle}
           className={cn(
-            "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-ink",
-            collapsed && "justify-center px-0",
+            "flex h-8 items-center gap-2 rounded-md text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-ink",
+            collapsed ? "w-10 justify-center" : "px-2.5",
           )}
           aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
