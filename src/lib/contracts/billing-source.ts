@@ -58,6 +58,11 @@ export type MrrSourceRecord = {
   sourceColumn: string | null;
   lineNumber: number;
   rowKey: string;
+  /**
+   * Module MRR uniquement (additif, facultatif) : présent sur les six enregistrements d'une ligne × mois
+   * dont le MRR de clôture est négatif (avoir). `confirmed` = l'avoir a été confirmé dans le module.
+   */
+  negativeMrr?: { confirmed: boolean };
 };
 
 export type IssueSeverity = "ERROR" | "WARNING" | "INFO";
@@ -109,6 +114,8 @@ export type BillingSourceMetadata = {
   closingMonth: IsoMonth | null;
   closingSource: string | null;
   lineCounts: Record<string, number>;
+  /** Module MRR uniquement (additif, facultatif) : nombre de lignes × mois à MRR négatif, dont non confirmés. */
+  negativeMrr?: { total: number; unconfirmed: number };
 };
 
 export type BillingSource = {

@@ -1,5 +1,5 @@
 import type { IsoMonth } from "@/lib/core/dates";
-import { D, type Dec, ZERO } from "@/lib/core/money";
+import { type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import { type Lang, type MrrTranslator, mrrT } from "../i18n";
 import {
@@ -10,6 +10,7 @@ import {
   seriesKeyOf,
 } from "./calculate";
 import type { VersionData } from "./model";
+import { listNegatives, type NegativeAck } from "./negatives";
 import { computeScenario, linesToRows } from "./scenario";
 import { isFrequency } from "./schema";
 
@@ -58,7 +59,7 @@ function identity(client: string | null, projectCode: string | null, product: st
 }
 
 /** Contrôles d'une version du module (tous scénarios). */
-export function checkVersion(data: VersionData, lang: Lang = "fr"): ControlReport {
+export function checkVersion(data: VersionData, lang: Lang = "fr", acks: NegativeAck[] = []): ControlReport {
   const t = mrrT(lang);
   const duplicates: string[] = [];
   const negatives: string[] = [];
@@ -87,9 +88,6 @@ export function checkVersion(data: VersionData, lang: Lang = "fr"): ControlRepor
       }
       if (!isFrequency(line.frequency))
         frequencies.push(`${scenario.code} : ${lineLabel(line)} (${line.frequency})`);
-      for (const [month, value] of Object.entries(line.values)) {
-        if (new D(value).lt(0)) negatives.push(`${scenario.code} : ${lineLabel(line)}, ${month}`);
-      }
     }
     const computation = computeScenario(lines, data.horizon, data.closingMonth, scenario.code);
     for (const bridge of computation.monthly) {
@@ -106,12 +104,20 @@ export function checkVersion(data: VersionData, lang: Lang = "fr"): ControlRepor
       else if (seen.has(identity(row.client, row.projectCode, row.product))) psOverlaps.push(label);
     }
   }
+  // MRR négatif : avertissement (avoir à confirmer), jamais bloquant ; seules les cellules non confirmées comptent.
+  for (const item of listNegatives(data, acks)) {
+    if (!item.ack) {
+      negatives.push(
+        `${item.scenarioCode} : ${item.client} / ${item.projectCode} / ${item.product}, ${item.month} (${item.amount})`,
+      );
+    }
+  }
   const controls = [
     control(t, "SCENARIO_CODE", scenarioCodes, true),
     control(t, "DUPLICATE_IDENTITY", duplicates, true),
     control(t, "MISSING_IDENTITY", identities, true),
     control(t, "INVALID_FREQUENCY", frequencies, true),
-    control(t, "NEGATIVE_MRR", negatives, true),
+    control(t, "NEGATIVE_MRR", negatives, false),
     control(t, "BRIDGE_GAP", bridgeGaps, true),
     control(t, "IDENTITY_GAP", identityGaps, true),
     control(t, "PS_DUPLICATE", psDuplicates, true),

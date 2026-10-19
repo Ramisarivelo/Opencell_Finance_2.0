@@ -52,6 +52,7 @@ import { downloadWorkbook } from "@/lib/excel/workbook";
 import { checkVersion } from "./engine/controls";
 import type { EditRequest } from "./engine/edit";
 import { addableYears } from "./engine/horizon";
+import { listNegatives, unconfirmedCount } from "./engine/negatives";
 import { computeScenario, defaultFiscalYear, fiscalYears, yearKpis } from "./engine/scenario";
 import {
   addMrrYear,
@@ -59,6 +60,7 @@ import {
   type CatalogItem,
   type CreateInput,
   changeMrrClosing,
+  confirmNegativeMrr,
   createMrrVersion,
   deleteMrrDraft,
   editMrr,
@@ -91,6 +93,7 @@ const empty: MrrState = {
   versions: [],
   data: null,
   changes: [],
+  negativeAcks: [],
   facts: { available: false, fetchedAt: null, rowCount: 0 },
   forecast: {
     available: false,
@@ -214,7 +217,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     () => (computed && data ? yearKpis(computed, ps, selectedYear) : null),
     [computed, data, ps, selectedYear],
   );
-  const controls = useMemo(() => (data ? checkVersion(data, lang) : null), [data, lang]);
+  const controls = useMemo(
+    () => (data ? checkVersion(data, lang, state.negativeAcks) : null),
+    [data, lang, state.negativeAcks],
+  );
+  const negatives = useMemo(
+    () => (data ? listNegatives(data, state.negativeAcks) : []),
+    [data, state.negativeAcks],
+  );
+  const unconfirmedNegatives = unconfirmedCount(negatives);
   const status = data?.version.status;
   const isDraft = status === "DRAFT";
   const readOnly = status === "VALIDATED" ? "validated" : status === "ARCHIVED" ? "archived" : null;
@@ -401,6 +412,18 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                 >
                   {t(`shared.status.${data.version.status}`)}
                 </Badge>
+                {unconfirmedNegatives > 0 && (
+                  <button
+                    type="button"
+                    title={t("workspace.negativeBadgeHint")}
+                    data-testid="negative-badge"
+                    onClick={() => setTab("history")}
+                  >
+                    <Badge variant="warning" className="cursor-pointer">
+                      {t("workspace.negativeBadge", { count: unconfirmedNegatives })}
+                    </Badge>
+                  </button>
+                )}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 <LockKeyhole className="size-3" aria-hidden strokeWidth={1.8} />
@@ -616,7 +639,23 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               }
             />
           )}
-          {tab === "history" && <HistoryView controls={controls} changes={state.changes} />}
+          {tab === "history" && (
+            <HistoryView
+              controls={controls}
+              changes={state.changes}
+              negatives={negatives}
+              editable={isDraft}
+              busy={busy}
+              onConfirmNegatives={async (cells, confirmValue, note) => {
+                await run(
+                  () => confirmNegativeMrr(data.version.id, cells, confirmValue, note),
+                  t(confirmValue ? "history.negatives.done" : "history.negatives.undone", {
+                    count: cells.length,
+                  }),
+                );
+              }}
+            />
+          )}
 
           <MovementSheet
             open={sheet.open}
@@ -718,6 +757,11 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("workspace.validate.text", { month: data ? f.month(data.closingMonth, true) : "" })}
+              {unconfirmedNegatives > 0 && (
+                <span className="mt-2 block text-warning" data-testid="validate-negative-notice">
+                  {t("workspace.validate.negativeNotice", { count: unconfirmedNegatives })}
+                </span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

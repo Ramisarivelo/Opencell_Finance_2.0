@@ -152,8 +152,8 @@ function calculateSeries(
       result.issues.push({
         code: "NEGATIVE_MRR",
         message: t("engine.calc.negativeMrr"),
-        severity: "ERROR",
-        blocking: true,
+        severity: "WARNING",
+        blocking: false,
         key,
         period: row.period,
       });

@@ -258,7 +258,7 @@ describe("décalage d'un mouvement dans le temps", () => {
     expect(plan.notes.join(" ")).not.toContain("année de création");
   });
 
-  it("refuse un décalage qui rendrait un niveau négatif", () => {
+  it("un décalage qui rendrait un niveau négatif est accepté avec un avertissement (avoir ?)", () => {
     // Upsell +500 en juin puis Downsell −1 200 en juillet : reculer l'Upsell à août rendrait juillet négatif.
     let lines = withUpsellJune();
     lines = planEdit(ctx(lines), {
@@ -270,7 +270,8 @@ describe("décalage d'un mouvement dans le temps", () => {
       amount: "-1200",
       scope: "future",
     }).afterLines;
-    expect(() => shift(lines, "2026-06", "2026-09", "Upsell")).toThrow(/négatif/);
+    const plan = shift(lines, "2026-06", "2026-09", "Upsell");
+    expect(plan.notes.some((note) => /négatif.*avoir/.test(note))).toBe(true);
   });
 
   it("le patch inverse restaure exactement les valeurs d'origine (annulation)", () => {
@@ -424,7 +425,11 @@ describe("décalage et montant dans la même édition", () => {
       amount: "-200",
       scope: "future",
     }).afterLines;
-    expect(() => shiftAmount(down, "2026-09", "2026-06", "Downsell", "-5000")).toThrow(/négatif/);
+    expect(
+      shiftAmount(down, "2026-09", "2026-06", "Downsell", "-5000").notes.some((n) =>
+        /négatif.*avoir/.test(n),
+      ),
+    ).toBe(true);
     expect(shiftAmount(down, "2026-09", "2026-06", "Downsell", "-300").meta).toMatchObject({
       before: "-200.00",
       after: "-300.00",

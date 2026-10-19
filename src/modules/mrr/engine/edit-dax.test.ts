@@ -190,7 +190,7 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
     expect(after(cancelled).movements.filter((m) => m.projectCode === "P-PAIR")).toEqual([]);
   });
 
-  it("refuse un mois réel et un MRR négatif", () => {
+  it("refuse un mois réel ; un MRR négatif n'est qu'un avertissement (avoir ?)", () => {
     expect(() =>
       planEdit(ctx(), {
         kind: "movement",
@@ -202,17 +202,17 @@ describe("édition d'un mouvement : l'effet dérivé suit la règle DAX", () => 
         scope: "future",
       }),
     ).toThrow(MovementOperationError);
-    expect(() =>
-      planEdit(ctx(), {
-        kind: "movement",
-        action: "add",
-        type: "Churn",
-        lineId: "new",
-        month: "2026-07",
-        amount: "-500",
-        scope: "future",
-      }),
-    ).toThrow(/négatif/);
+    const plan = planEdit(ctx(), {
+      kind: "movement",
+      action: "add",
+      type: "Churn",
+      lineId: "new",
+      month: "2026-07",
+      amount: "-500",
+      scope: "future",
+    });
+    expect(plan.notes.some((note) => /négatif.*avoir/.test(note))).toBe(true);
+    expect(plan.patch.values?.some((v) => v.amount.startsWith("-"))).toBe(true);
   });
 
   it("un Churn total puis le même mois suivant : classification recalculée signalée", () => {

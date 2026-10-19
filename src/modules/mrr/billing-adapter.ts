@@ -4,7 +4,7 @@ import type { IsoMonth } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
 import { type Lang, mrrFormat, mrrT } from "./i18n";
 import { buildBillingSource } from "./server/billing-source";
-import { loadVersion, validatedVersions } from "./server/repository";
+import { loadNegativeAcks, loadVersion, validatedVersions } from "./server/repository";
 
 /**
  * Interface publique du module MRR pour la Base de facturation
@@ -44,5 +44,5 @@ export async function loadBillingSourceFromMrrVersion(
 ): Promise<BillingSource> {
   const data = await loadVersion(db, versionId);
   if (!data) throw new Error(mrrT(lang)("wbExport.versionNotFound"));
-  return buildBillingSource(data, lang);
+  return buildBillingSource(data, lang, await loadNegativeAcks(db, versionId));
 }
