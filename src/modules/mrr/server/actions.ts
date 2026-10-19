@@ -14,7 +14,7 @@ import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engi
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
-import type { MovementType } from "../engine/schema";
+import { MOVEMENT_TYPES, type MovementType } from "../engine/schema";
 import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
 import {
   applyPatch,
@@ -63,9 +63,10 @@ const editSchema = z.discriminatedUnion("kind", [
   z.object({
     ...editBase,
     kind: z.literal("movement"),
-    action: z.enum(["add", "modify", "cancel"]),
-    type: z.enum(["New", "Upsell", "Downsell", "Churn"]),
+    action: z.enum(["add", "modify", "cancel", "shift"]),
+    type: z.enum(MOVEMENT_TYPES),
     amount: amount.nullable().optional(),
+    toMonth: month.nullable().optional(),
   }),
   z.object({ ...editBase, kind: z.literal("level"), value: amount }),
   z.object({ kind: z.literal("attributes"), lineId: z.uuid(), update: attributes.partial() }),
@@ -375,8 +376,11 @@ const metaSchema = z.object({
     projectName: z.string().max(300).nullable(),
     product: z.string().max(300),
   }),
+  action: z.enum(["add", "modify", "cancel", "shift"]).optional(),
   month: month.optional(),
-  type: z.enum(["New", "Upsell", "Downsell", "Churn"]).optional(),
+  toMonth: month.optional(),
+  type: z.enum(MOVEMENT_TYPES).optional(),
+  toType: z.enum(MOVEMENT_TYPES).optional(),
   before: z.string().nullable().optional(),
   after: z.string().nullable().optional(),
 });
@@ -626,7 +630,7 @@ export async function mrrMovementHistory(versionId: string, filter: MovementHist
       projectCode: z.string().max(300).optional(),
       product: z.string().max(300).optional(),
       month: month.optional(),
-      type: z.enum(["New", "Upsell", "Downsell", "Churn"]).optional(),
+      type: z.enum(MOVEMENT_TYPES).optional(),
     })
     .parse(filter) as MovementHistoryFilter & { type?: MovementType };
   return movementHistory(db, data.version.mrrId, parsed);

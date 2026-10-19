@@ -1201,8 +1201,9 @@ export async function movementHistory(
     if (filter.client !== undefined && !same(meta.identity.client, filter.client)) continue;
     if (filter.projectCode !== undefined && !same(meta.identity.projectCode, filter.projectCode)) continue;
     if (filter.product !== undefined && !same(meta.identity.product, filter.product)) continue;
-    if (filter.month && meta.month !== filter.month) continue;
-    if (filter.type && meta.type !== filter.type) continue;
+    // Un décalage figure dans l'historique de ses deux mois (origine et arrivée).
+    if (filter.month && meta.month !== filter.month && meta.toMonth !== filter.month) continue;
+    if (filter.type && meta.type !== filter.type && meta.toType !== filter.type) continue;
     entries.push({
       id: row.id,
       at: row.at.toISOString(),
