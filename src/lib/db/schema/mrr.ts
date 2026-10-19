@@ -237,3 +237,40 @@ export const factForecastLine = pgTable(
     index("fact_forecast_line_scenario_idx").on(t.snapshotId, t.scenario),
   ],
 );
+
+/**
+ * Confirmation « c'est un avoir » d'un MRR négatif (version × scénario × ligne × mois).
+ * La clé métier est l'identité de la ligne (code scénario, client, code projet, produit) et non son
+ * identifiant : une copie de version ou un remplacement de contenu conserve ainsi la confirmation.
+ * Elle n'est valable que tant que le montant de la cellule est égal à `amount` (confirmation caduque
+ * sinon ; la ligne reste en base, ce qui permet à « Annuler » de la rétablir).
+ */
+export const mrrNegativeAck = pgTable(
+  "mrr_negative_ack",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    versionId: uuid()
+      .notNull()
+      .references(() => mrrVersion.id, { onDelete: "cascade" }),
+    scenarioCode: text().notNull(),
+    client: text().notNull(),
+    projectCode: text().notNull(),
+    product: text().notNull(),
+    month: text().notNull(),
+    /** Montant négatif confirmé. */
+    amount: money().notNull(),
+    note: text(),
+    confirmedBy: text().notNull(),
+    confirmedAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("mrr_negative_ack_cell_idx").on(
+      t.versionId,
+      t.scenarioCode,
+      t.client,
+      t.projectCode,
+      t.product,
+      t.month,
+    ),
+  ],
+);
