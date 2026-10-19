@@ -184,6 +184,9 @@ function ShiftImpact({
                     </span>
                   </li>
                 ))}
+                {row && row.after.closing.eq(row.before.closing) && (
+                  <li className="text-xs text-muted-foreground">MRR de clôture inchangé.</li>
+                )}
               </ul>
             )}
           </div>
@@ -982,7 +985,7 @@ export function MovementSheet({
                   </div>
                   {shifting && (
                     <p className="text-xs text-brand-text">
-                      Décalage de {frMonth(form.origMonth)} à {frMonth(form.month)} : le montant reste
+                      Décalage : {frMonth(form.origMonth)} → {frMonth(form.month)}, le montant reste
                       identique.
                     </p>
                   )}

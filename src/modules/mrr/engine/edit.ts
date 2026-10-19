@@ -134,11 +134,11 @@ function typeWithArticle(type: string): string {
   return TYPE_ARTICLES[type] ?? `du ${type}`;
 }
 
-/** « mars à avril 2026 » (même année) ou « décembre 2026 à janvier 2027 ». */
+/** « de mars à avril 2026 », « d'avril à juin 2026 » ou « de décembre 2026 à janvier 2027 ». */
 export function shiftLabel(from: IsoMonth, to: IsoMonth): string {
   const sameYear = from.slice(0, 4) === to.slice(0, 4);
-  if (!sameYear) return `${frMonth(from, true)} à ${frMonth(to, true)}`;
-  return `${frMonth(from, true).replace(/ \d{4}$/, "")} à ${frMonth(to, true)}`;
+  const start = sameYear ? frMonth(from, true).replace(/ \d{4}$/, "") : frMonth(from, true);
+  return `${/^[aeiouyéèh]/i.test(start) ? "d'" : "de "}${start} à ${frMonth(to, true)}`;
 }
 
 function assertForecast(month: IsoMonth, closingMonth: IsoMonth) {
@@ -388,7 +388,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
     }
     if (request.action === "shift") {
       const toMonth = request.toMonth as IsoMonth;
-      summary = `Décalage ${typeWithArticle(oldType)} de ${shiftLabel(request.month, toMonth)} — ${describeLine(line)} : ${signedMoney(oldDelta)}`;
+      summary = `Décalage ${typeWithArticle(oldType)} ${shiftLabel(request.month, toMonth)} — ${describeLine(line)} : ${signedMoney(oldDelta)}`;
       meta = {
         kind: "movement",
         action: "shift",
