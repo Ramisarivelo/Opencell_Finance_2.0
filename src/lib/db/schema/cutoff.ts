@@ -104,6 +104,12 @@ export const faeAccrual = pgTable(
     currency: text().notNull().default("EUR"),
     periodStartDate: date(),
     periodEndDate: date(),
+    /** Date de facturation prévue (défaut : fin du mois suivant la clôture). */
+    invoiceDate: date(),
+    /** Délai moyen de paiement du client (jours) ayant servi au calcul, vide si inconnu. */
+    paymentDelayDays: integer(),
+    /** Date de paiement prévue = date de facturation + délai moyen du client. */
+    datePaymentExpected: date(),
     account: text(),
     /** Ligne source (grille FAE ou ligne du grand livre Pennylane). */
     source: text(),
@@ -115,7 +121,7 @@ export const faeAccrual = pgTable(
     validatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     supersededAt: timestamp({ withTimezone: true }),
     supersededByValidationId: uuid(),
-    /** Révision du brouillon `cutoff_draft` (FAE, mois) qui a été validée. */
+    /** Révision du brouillon `cutoff_draft` (FAE, mois) validé ; 0 = généré depuis le grand livre Pennylane. */
     sourceDraftRevision: integer().notNull(),
   },
   (t) => [

@@ -50,6 +50,13 @@
       "when": 1792416509399,
       "tag": "0006_billing_revenue_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792430925802,
+      "tag": "0007_cutoff_accrual_dates",
+      "breakpoints": true
     }
   ]
 }

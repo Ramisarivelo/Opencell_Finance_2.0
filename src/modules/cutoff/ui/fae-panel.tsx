@@ -58,6 +58,20 @@ export function FaePanel({
       setDetected(await detectPreviousFaeAction(month));
     });
 
+  // La FAE de la clôture elle-même : lecture seule du grand livre, possible même si l'écriture existe déjà.
+  const loadCurrent = () =>
+    guarded(async () => {
+      const result = await loadFaeFromLedgerAction(month);
+      setDetected(null);
+      setLoaded(result);
+      if (!result.rows.length) {
+        toast.info(t("fae.currentNone", { month: f.month(month, true) }));
+        return;
+      }
+      onStart(result.rows);
+      toast.success(t("fae.loaded", { count: result.rows.length, month: f.month(result.month, true) }));
+    });
+
   const load = () =>
     guarded(async () => {
       if (!detected?.previousMonth) return;
@@ -79,18 +93,21 @@ export function FaePanel({
             <FilePlus2 strokeWidth={1.8} />
             {t("fae.fromScratch")}
           </Button>
-          <Button variant="secondary" disabled={disabled || busy || hasRows} onClick={detect}>
+          <Button variant="secondary" disabled={disabled || busy} onClick={loadCurrent}>
+            <BookOpenCheck strokeWidth={1.8} />
+            {t("fae.fromCurrent")}
+          </Button>
+          <Button variant="secondary" disabled={disabled || busy} onClick={detect}>
             <History strokeWidth={1.8} />
             {busy && !detected ? t("fae.searching") : t("fae.fromPrevious")}
           </Button>
-          {hasRows && <span className="text-sm text-muted-foreground">{t("fae.gridNotEmpty")}</span>}
         </div>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
-        {detected && !hasRows && (
+        {detected && (
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-sm">
             {detected.previousMonth ? (
               <>

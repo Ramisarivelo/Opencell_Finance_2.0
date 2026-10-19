@@ -1,17 +1,21 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
-import type { IsoDate, IsoMonth } from "@/lib/core/dates";
+import { type IsoDate, type IsoMonth, lastDay } from "@/lib/core/dates";
+import { D } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import type { Db } from "@/lib/db";
 import { auditLog, faeAccrual } from "@/lib/db/schema";
-import { PUBLISHABLE_STATUSES } from "./core/journal";
+import { computePaymentDelays } from "@/modules/billing/engine/reference/invoice-reference";
 import { accountText, cleanText, isBlank, parseDate, roundMoney, toDec } from "./core/parsing";
-import type { Row, RowStatus } from "./core/types";
+import type { Row } from "./core/types";
+import { buildVatReferential } from "./core/vat";
+import { type AccrualOverride, defaultInvoiceDate, resolveAccrualDates } from "./fae/accrual-dates";
+import { computeFaeRow } from "./fae/calc";
 
 /**
- * Accruals FAE validés pour Power BI (table `fae_accrual`).
+ * Accruals FAE pour Power BI (table `fae_accrual`), générés depuis les accruals Pennylane.
  *
- * Remplacement à la revalidation : les lignes `active` du mois deviennent
+ * Remplacement à la régénération : les lignes `active` du mois deviennent
  * `superseded` (conservées), les nouvelles sont insérées `active`, dans une seule
  * transaction. Power BI ne lit que `status = 'active'`.
  */
@@ -61,6 +65,115 @@ export function factAttributesIndex(lines: FactRevenueLine[]) {
   };
 }
 
+export type AccrualFlag = "delayGlobal" | "delayMissing" | "noFactMatch" | "vatMissing";
+
+/** Accrual Pennylane (ligne FAE du grand livre) prêt pour Power BI. Montants en chaînes décimales. */
+export type PowerBiAccrual = {
+  /** Identifiant stable de la ligne (référence de la ligne du grand livre). */
+  key: string;
+  endCustomer: string | null;
+  billableCustomer: string | null;
+  shortCode: string | null;
+  longCode: string | null;
+  project: string | null;
+  revenueCategory: string | null;
+  revenueSubCategory: string | null;
+  label: string | null;
+  periodStartDate: IsoDate | null;
+  periodEndDate: IsoDate | null;
+  vatRate: string | null;
+  baseAmountExVat: string;
+  amountVat: string;
+  amountIncVat: string;
+  account: string | null;
+  /** Délai moyen de paiement du client (jours), null si inconnu. */
+  delayDays: number | null;
+  invoiceDate: IsoDate;
+  /** Date de facturation + délai moyen du client, ou saisie. */
+  datePaymentExpected: IsoDate | null;
+  flags: AccrualFlag[];
+};
+
+/**
+ * Délais moyens de paiement par client, même règle que la Base de facturation : paiements Pennylane
+ * seulement (les lignes Legacy reflètent un ancien comportement de paiement, plus lent).
+ */
+export function paymentDelaysFor(facts: FactRevenueLine[], today?: IsoDate) {
+  return computePaymentDelays(
+    facts.filter((line) => norm(line.source) !== "legacy"),
+    today,
+  );
+}
+
+/**
+ * Accruals Power BI à partir des lignes FAE du grand livre Pennylane (`faeRowsFromLedger`).
+ * Indépendant du brouillon et de l'écriture : seuls les champs Fact_Revenue (client facturé, codes,
+ * catégories), la date de facturation et la date de paiement prévue sont ajoutés.
+ * Date de paiement prévue = date de facturation + délai moyen de paiement du client (Fact_Revenue,
+ * paiements Pennylane), à défaut la moyenne globale (signalé) ; sans historique, vide (signalé).
+ */
+export function buildPowerBiAccruals(input: {
+  month: IsoMonth;
+  rows: Row[];
+  facts: FactRevenueLine[];
+  /** Date de facturation de toutes les lignes sans saisie propre ; défaut : fin du mois suivant. */
+  invoiceDate?: IsoDate | null;
+  overrides?: Record<string, AccrualOverride>;
+  today?: IsoDate;
+}): PowerBiAccrual[] {
+  const lookup = factAttributesIndex(input.facts);
+  const referential = buildVatReferential(input.facts);
+  const delays = paymentDelaysFor(input.facts, input.today);
+  const fallbackDate = input.invoiceDate ?? defaultInvoiceDate(input.month);
+  return input.rows.map((row, index) => {
+    const flags: AccrualFlag[] = [];
+    const key = text(row.Source) ?? `ligne ${index + 1}`;
+    const attributes = lookup(row.Client, row["Code analytique"]);
+    if (Object.values(attributes).every((value) => value === null)) flags.push("noFactMatch");
+    let ht = toDec(row["Montant HT"]) ?? new D(0);
+    ht = roundMoney(ht);
+    const computed = computeFaeRow(row, referential);
+    let vat = computed.vat;
+    if (vat === null) {
+      vat = new D(0);
+      flags.push("vatMissing");
+    }
+    // Délai du client (End customer), sinon du client facturé, qui paie la facture.
+    const customerKey = [norm(row.Client), norm(attributes.billableCustomer)].find(
+      (name) => name && Object.hasOwn(delays.lookup, name),
+    );
+    let delayDays: number | null = customerKey ? delays.lookup[customerKey] : null;
+    if (delayDays === null && delays.globalDays !== null) {
+      delayDays = delays.globalDays;
+      flags.push("delayGlobal");
+    }
+    if (delayDays === null) flags.push("delayMissing");
+    const { invoiceDate, datePaymentExpected } = resolveAccrualDates({
+      delayDays,
+      fallbackInvoiceDate: fallbackDate,
+      override: input.overrides?.[key],
+    });
+    return {
+      key,
+      endCustomer: text(row.Client),
+      ...attributes,
+      longCode: text(row["Code analytique"]),
+      label: text(row["Libellé facture"]),
+      periodStartDate: isoOrNull(row["Date début"]),
+      periodEndDate: isoOrNull(row["Date fin"]),
+      vatRate: computed.rate === null ? null : computed.rate.toFixed(),
+      baseAmountExVat: ht.toFixed(2),
+      amountVat: vat.toFixed(2),
+      amountIncVat: ht.plus(vat).toFixed(2),
+      account: accountText(row["N° compte"]) || null,
+      delayDays,
+      invoiceDate,
+      datePaymentExpected,
+      flags,
+    };
+  });
+}
+
 function text(value: unknown): string | null {
   return isBlank(value) ? null : cleanText(value);
 }
@@ -73,45 +186,37 @@ function isoOrNull(value: unknown): IsoDate | null {
   }
 }
 
-/** Lignes d'accrual des lignes FAE retenues (mêmes statuts publiables que l'écriture). */
-export function buildAccrualRows(input: {
-  month: IsoMonth;
-  closingDate: IsoDate;
-  computed: Row[];
-  statuses: readonly (RowStatus | string)[];
-  facts: FactRevenueLine[];
-}): Omit<AccrualRow, "validationId" | "validatedBy" | "sourceDraftRevision">[] {
-  const lookup = factAttributesIndex(input.facts);
-  const rows: Omit<AccrualRow, "validationId" | "validatedBy" | "sourceDraftRevision">[] = [];
-  input.computed.forEach((row, index) => {
-    if (!PUBLISHABLE_STATUSES.has(String(input.statuses[index]) as RowStatus)) return;
-    const ht = toDec(row["Montant HT"]);
-    const vat = toDec(row.TVA);
-    const ttc = toDec(row.TTC);
-    if (ht === null || vat === null || ttc === null) {
-      throw new Error(`Ligne ${index + 1} valide mais montant HT, TVA ou TTC absent.`);
-    }
-    const rate = toDec(row["TVA %"]);
-    rows.push({
-      closingMonth: input.month,
-      accrualDate: input.closingDate,
-      endCustomer: text(row.Client),
-      ...lookup(row.Client, row["Code analytique"]),
-      invoiceLabel: text(row["Libellé facture"]),
-      longCode: text(row["Code analytique"]),
-      baseAmountExVat: roundMoney(ht).toFixed(2),
-      vatRate: rate === null ? null : rate.toFixed(6),
-      amountVat: roundMoney(vat).toFixed(2),
-      amountIncVat: roundMoney(ttc).toFixed(2),
-      currency: "EUR",
-      periodStartDate: isoOrNull(row["Date début"]),
-      periodEndDate: isoOrNull(row["Date fin"]),
-      account: accountText(row["N° compte"]) || null,
-      source: text(row.Source),
-      lineNo: index + 1,
-    });
-  });
-  return rows;
+/** Lignes `fae_accrual` d'un jeu d'accruals Power BI. */
+export function accrualInsertRows(
+  month: IsoMonth,
+  accruals: PowerBiAccrual[],
+): Omit<AccrualRow, "validationId" | "validatedBy" | "sourceDraftRevision">[] {
+  const accrualDate = lastDay(month);
+  return accruals.map((line, index) => ({
+    closingMonth: month,
+    accrualDate,
+    endCustomer: line.endCustomer,
+    billableCustomer: line.billableCustomer,
+    shortCode: line.shortCode,
+    project: line.project,
+    revenueCategory: line.revenueCategory,
+    revenueSubCategory: line.revenueSubCategory,
+    invoiceLabel: line.label,
+    longCode: line.longCode,
+    baseAmountExVat: line.baseAmountExVat,
+    vatRate: line.vatRate === null ? null : new D(line.vatRate).toFixed(6),
+    amountVat: line.amountVat,
+    amountIncVat: line.amountIncVat,
+    currency: "EUR",
+    periodStartDate: line.periodStartDate,
+    periodEndDate: line.periodEndDate,
+    invoiceDate: line.invoiceDate,
+    paymentDelayDays: line.delayDays,
+    datePaymentExpected: line.datePaymentExpected,
+    account: line.account,
+    source: line.key,
+    lineNo: index + 1,
+  }));
 }
 
 export type AccrualReplacement = { validationId: string; inserted: number; superseded: number };

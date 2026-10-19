@@ -122,9 +122,7 @@ const PATTERNS: readonly Pattern[] = [
   [/^Un autre appel a avancé cette extraction/, "server.extractionRaced"],
   [/^Extraction PCA impossible\.$/, "server.extractionFailed"],
   [/^Corrigez les contrôles avant la simulation\.$/, "server.simulationFix"],
-  [/^Enregistrez le brouillon FAE avant de le valider\.$/, "server.faeSaveFirst"],
-  [/^Corrigez les contrôles bloquants avant de valider la FAE\.$/, "server.faeFixBlocking"],
-  [/^Aucune ligne FAE retenue : rien à valider\.$/, "server.faeNothing"],
+  [/^Aucun accrual FAE dans Pennylane à cette clôture : rien à générer\.$/, "server.faeNoAccruals"],
   [/^Détail de la facture (.+) introuvable dans le cache/, "server.cacheMiss", ["invoice"]],
 
   // --- extraction PCA (avertissements d'analytique, grand livre FAE)

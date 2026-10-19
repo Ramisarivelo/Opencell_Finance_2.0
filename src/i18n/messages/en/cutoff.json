@@ -30,8 +30,7 @@
     "noEntry": "The draft produces no entry.",
     "unbalanced": "The entry is unbalanced.",
     "saveFirst": "Save the draft first.",
-    "saveToGenerate": "Save the draft to generate the entry.",
-    "saveToValidate": "Save the draft before validating."
+    "saveToGenerate": "Save the draft to generate the entry."
   },
   "toast": {
     "saved": "Draft saved.",
@@ -131,17 +130,16 @@
     "description": "PCA (deferred income) are recalculated automatically in Power BI: this extraction is a cross-check. The goal is to generate the closing month's PCA entry in Pennylane (“Pennylane entry” section).",
     "windowLabel": "Invoices issued over",
     "windows": {
+      "0": "No limit",
       "12": "12 months",
       "24": "24 months",
       "36": "36 months (default)",
-      "60": "60 months",
-      "0": "No limit"
+      "60": "60 months"
     },
     "extract": "Extract customer invoices",
     "extracting": "Extraction in progress…",
     "resume": "Resume extraction",
     "stop": "Stop after this batch",
-    "clearFirst": "Clear the grid to run another extraction.",
     "progressAria": "PCA extraction progress",
     "phase": {
       "listing": "{count, plural, one {# invoice listed} other {# invoices listed}}",
@@ -172,7 +170,6 @@
     "fromScratch": "Start from scratch",
     "fromPrevious": "Start from the previous FAE",
     "searching": "Searching…",
-    "gridNotEmpty": "The grid already contains lines: clear it to change the starting point.",
     "previousFound": "Latest FAE before {month}: {previous} (entry dated {date}).",
     "load": "Load these lines into the grid",
     "none": "No FAE found in the general ledger over the previous {probed, plural, one {# month} other {# months}}: start from scratch.",
@@ -183,23 +180,24 @@
     "vat": "VAT 44587: {amount}",
     "ttc": "Incl. VAT 4181: {amount}",
     "requests": "{count} Pennylane calls",
-    "issues": "{count, plural, one {# item} other {# items}} to complete in the grid"
+    "issues": "{count, plural, one {# item} other {# items}} to complete in the grid",
+    "fromCurrent": "View this closing's FAE",
+    "currentNone": "No FAE in the Pennylane ledger on {month}."
   },
   "faeValidation": {
-    "title": "FAE validation · Power BI accruals",
-    "description": "Validation writes the accruals for {month} to the database table <code>fae_accrual</code>, which Power BI reads to update the accruals of Fact_Revenue. Validating the same month again replaces the previous validation (kept in the history).",
-    "none": "No active validation for this month.",
-    "validated": "Validated",
+    "title": "Power BI accruals · FAE base",
+    "description": "Starts from the Pennylane accruals of {month} (FAE lines of the ledger), adds the invoice date and the expected payment date, then writes the <code>fae_accrual</code> table read by Power BI. Available whatever the state of the closing (draft, FAE entry already present or not). Generating the same month again replaces the previous generation (kept in the history).",
+    "none": "No active generation for this month.",
+    "validated": "Generated",
     "by": "by {user} on {when}",
     "rows": "{count, plural, one {# line} other {# lines}}",
     "ht": "Excl. VAT {amount}",
     "vat": "VAT {amount}",
     "ttc": "Incl. VAT {amount}",
-    "revision": "draft rev. {revision}",
-    "validate": "Validate the FAE",
-    "validateAgain": "Validate the FAE again",
-    "toast": "FAE validated: {inserted, plural, one {# accrual} other {# accruals}} written for Power BI{superseded, plural, =0 {.} one { (# previous line replaced).} other { (# previous lines replaced).}}",
-    "confirmTitle": "Replace the {month} validation?",
+    "validate": "Generate the Power BI base",
+    "validateAgain": "Generate the Power BI base again",
+    "toast": "Power BI base generated: {inserted, plural, one {# accrual} other {# accruals}} written{superseded, plural, =0 {.} one { (# previous line replaced).} other { (# previous lines replaced).}}",
+    "confirmTitle": "Replace the {month} generation?",
     "confirmBody": "The currently active accruals ({count, plural, one {# line} other {# lines}}) will be marked as replaced and Power BI will only read the new set.",
     "replace": "Replace",
     "cancel": "Cancel"
@@ -341,9 +339,6 @@
     "companyChanged": "The Pennylane company has changed.",
     "extractionRaced": "Another call advanced this extraction. Try again.",
     "extractionFailed": "PCA extraction failed.",
-    "faeSaveFirst": "Save the FAE draft before validating it.",
-    "faeFixBlocking": "Fix the blocking checks before validating the FAE.",
-    "faeNothing": "No FAE line retained: nothing to validate.",
     "cacheMiss": "Detail of invoice {invoice} not found in the cache: restart the extraction.",
     "source": "Pennylane: {ref} / line {line}",
     "parse": {
@@ -457,6 +452,37 @@
       "periodMissingDetail": "period missing or ambiguous ({detail})",
       "unpublishable": "{reason}: line cannot be published",
       "conflict": "line period “{line}” versus subscription “{rule}”"
+    },
+    "faeNoAccruals": "No FAE accrual in Pennylane at this closing: nothing to generate."
+  },
+  "faeAccruals": {
+    "load": "Read the Pennylane accruals",
+    "reload": "Read the Pennylane accruals again",
+    "export": "Export to Excel",
+    "invoiceDate": "Default invoice date",
+    "resetEdits": "Discard entered dates",
+    "noneFound": "No FAE accrual in the Pennylane ledger on {month}.",
+    "noSnapshot": "No Fact_Revenue snapshot: payment delays and attributes unknown. Refresh Fact_Revenue from Data.",
+    "delays": "Payment delay: per-customer average over paid Pennylane invoices ({customers, plural, one {# customer} other {# customers}}), global average {global} d as fallback. Expected payment date = invoice date + delay.",
+    "global": "global",
+    "globalHint": "No paid invoice for this customer: global average delay used.",
+    "flags": {
+      "delayGlobal": "{count, plural, one {# line has no payment history} other {# lines have no payment history}}: global average delay ({global} d) used.",
+      "delayMissing": "{count, plural, one {# line has no known payment delay} other {# lines have no known payment delay}}: enter the expected payment date.",
+      "noFactMatch": "{count, plural, one {# line is} other {# lines are}} not in Fact_Revenue (billable customer, short code and categories empty).",
+      "vatMissing": "{count, plural, one {# line has} other {# lines have}} no readable VAT rate: VAT set to 0."
+    },
+    "col": {
+      "customer": "Customer",
+      "label": "Label",
+      "code": "Analytic code",
+      "period": "Period",
+      "ht": "Excl. VAT",
+      "vat": "VAT",
+      "ttc": "Incl. VAT",
+      "invoiceDate": "Invoicing",
+      "delay": "Delay (d)",
+      "expected": "Expected payment"
     }
   }
 }

@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { faeAccrual } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/testing";
-import { activeFaeValidation, buildAccrualRows, replaceFaeAccruals } from "./accruals";
+import { faeRowsFromLedger, loadFaeLedgerLines } from "@/lib/integrations/pennylane/cutoff-ledger";
+import { fakeReader } from "@/lib/integrations/pennylane/test-support";
+import { FakePennylane } from "../../../scripts/dev-pennylane/api";
+import { accrualInsertRows, activeFaeValidation, buildPowerBiAccruals, replaceFaeAccruals } from "./accruals";
 import type { Row } from "./core/types";
-import { buildVatReferential } from "./core/vat";
-import { engines } from "./engines";
 
 function fact(partial: Partial<FactRevenueLine>): FactRevenueLine {
   return {
@@ -53,17 +54,39 @@ const FACTS: FactRevenueLine[] = [
     revenueSubCategory: "Recurring",
   }),
   fact({ invoiceId: "I0", endCustomer: "Globex France", billableCustomer: "Globex Group", vatRate: "0.2" }),
+  // Paiements : ACME 45 j et 75 j (moyenne 60 j), Initech 10 j. Globex n'a rien payé. Legacy ignoré.
+  fact({
+    invoiceId: "P1",
+    endCustomer: "ACME SAS",
+    invoiceDate: "2026-01-10",
+    datePaid: "2026-02-24",
+    source: "Pennylane",
+  }),
+  fact({
+    invoiceId: "P2",
+    endCustomer: "ACME SAS",
+    invoiceDate: "2026-02-01",
+    datePaid: "2026-04-17",
+    source: "Pennylane",
+  }),
+  fact({
+    invoiceId: "P3",
+    endCustomer: "Initech",
+    invoiceDate: "2026-03-01",
+    datePaid: "2026-03-11",
+    source: "Pennylane",
+  }),
+  fact({
+    invoiceId: "P4",
+    endCustomer: "Globex France",
+    invoiceDate: "2025-01-01",
+    datePaid: "2025-12-31",
+    source: "Legacy",
+  }),
 ];
 
 const MONTH = "2026-09";
 const CLOSING = "2026-09-30";
-
-function faeRun(rows: Row[]) {
-  const context = { month: MONTH, closingDate: CLOSING, vat: buildVatReferential(FACTS) };
-  const computed = engines.FAE.compute(rows, context);
-  const validation = engines.FAE.validate(computed, context);
-  return { computed, validation };
-}
 
 const ROWS: Row[] = [
   {
@@ -71,37 +94,29 @@ const ROWS: Row[] = [
     "Libellé facture": "Licence Cloud",
     "Montant HT": "1000.00",
     "Code analytique": "SUTST-FR-T20",
+    "TVA %": "0.2000",
     "N° compte": "706",
     "Date début": "2026-09-01",
     "Date fin": "2026-10-31",
-    Source: "Pennylane 2026-08-31 / ligne 90011",
+    Source: "Pennylane 2026-09-30 / ligne 90011",
   },
   {
     Client: "Globex France",
     "Libellé facture": "Support",
     "Montant HT": "500.00",
     "Code analytique": "OCSUP-FR-A02",
+    "TVA %": "0",
     "N° compte": "706",
+    Source: "Pennylane 2026-09-30 / ligne 90012",
   },
-  // Ligne invalide : exclue des accruals.
-  { Client: "", "Libellé facture": "Brouillon", "Montant HT": "abc", "N° compte": "706" },
 ];
 
 describe("accruals FAE pour Power BI", () => {
-  it("n'écrit que les lignes retenues, enrichies depuis Fact_Revenue", () => {
-    const { computed, validation } = faeRun(ROWS);
-    expect(validation.statuses[2]).toBe("invalide");
-    const rows = buildAccrualRows({
-      month: MONTH,
-      closingDate: CLOSING,
-      computed,
-      statuses: validation.statuses,
-      facts: FACTS,
-    });
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({
-      closingMonth: MONTH,
-      accrualDate: CLOSING,
+  it("part des accruals Pennylane : date de facturation = fin du mois suivant, paiement = facturation + délai client", () => {
+    const accruals = buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: FACTS, today: "2026-10-19" });
+    expect(accruals).toHaveLength(2);
+    expect(accruals[0]).toMatchObject({
+      key: "Pennylane 2026-09-30 / ligne 90011",
       endCustomer: "ACME SAS",
       billableCustomer: "ACME Holding",
       longCode: "SUTST-FR-T20",
@@ -110,32 +125,97 @@ describe("accruals FAE pour Power BI", () => {
       baseAmountExVat: "1000.00",
       amountVat: "200.00",
       amountIncVat: "1200.00",
+      delayDays: 60,
+      invoiceDate: "2026-10-31",
+      datePaymentExpected: "2026-12-30",
+      flags: [],
+    });
+    // Globex n'a aucun paiement Pennylane (le paiement Legacy est ignoré) : moyenne globale, signalée.
+    // Moyenne globale : (45 + 75 + 10) / 3 = 43,33 → 43 j.
+    expect(accruals[1]).toMatchObject({
+      billableCustomer: "Globex Group",
+      amountVat: "0.00",
+      amountIncVat: "500.00",
+      delayDays: 43,
+      datePaymentExpected: "2026-12-13",
+      flags: ["delayGlobal"],
+    });
+  });
+
+  it("accepte une date de facturation par défaut et des saisies par ligne", () => {
+    const accruals = buildPowerBiAccruals({
+      month: MONTH,
+      rows: ROWS,
+      facts: FACTS,
+      invoiceDate: "2026-11-15",
+      overrides: {
+        "Pennylane 2026-09-30 / ligne 90011": { invoiceDate: "2026-10-15" },
+        "Pennylane 2026-09-30 / ligne 90012": { datePaymentExpected: null },
+      },
+      today: "2026-10-19",
+    });
+    expect(accruals[0]).toMatchObject({ invoiceDate: "2026-10-15", datePaymentExpected: "2026-12-14" });
+    expect(accruals[1]).toMatchObject({ invoiceDate: "2026-11-15", datePaymentExpected: null });
+  });
+
+  it("sans historique de paiement ni Fact_Revenue, génère quand même les lignes (dates à compléter)", () => {
+    const accruals = buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: [], today: "2026-10-19" });
+    expect(accruals).toHaveLength(2);
+    expect(accruals[0]).toMatchObject({
+      billableCustomer: null,
+      delayDays: null,
+      invoiceDate: "2026-10-31",
+      datePaymentExpected: null,
+      flags: ["noFactMatch", "delayMissing"],
+    });
+  });
+
+  it("depuis le grand livre, même quand l'écriture FAE existe déjà : totaux identiques à Pennylane", async () => {
+    // Le faux Pennylane porte une FAE publiée au 31/08/2026 (clôture bloquée pour l'écriture).
+    const { lines } = await loadFaeLedgerLines(fakeReader(new FakePennylane()), "2026-08-31");
+    const { rows } = faeRowsFromLedger(lines);
+    const accruals = buildPowerBiAccruals({ month: "2026-08", rows, facts: FACTS, today: "2026-10-19" });
+    expect(accruals).toHaveLength(rows.length);
+    expect(accruals.every((a) => a.invoiceDate === "2026-09-30")).toBe(true);
+    const ledger = (account: string, side: "debit" | "credit") =>
+      lines
+        .filter((line) => line.account === account)
+        .reduce((total, line) => total + Math.round(Number(line[side]) * 100), 0);
+    const sum = (pick: (a: (typeof accruals)[number]) => string) =>
+      accruals.reduce((total, a) => total + Math.round(Number(pick(a)) * 100), 0);
+    expect(sum((a) => a.baseAmountExVat)).toBe(ledger("706", "credit"));
+    expect(sum((a) => a.amountVat)).toBe(ledger("44587", "credit"));
+    expect(sum((a) => a.amountIncVat)).toBe(ledger("4181", "debit"));
+    const acme = accruals.find((a) => a.endCustomer === "ACME SAS");
+    expect(acme).toMatchObject({ delayDays: 60, datePaymentExpected: "2026-11-29" });
+  });
+
+  it("transforme les accruals en lignes de la table, avec les dates de facturation et de paiement", () => {
+    const rows = accrualInsertRows(
+      MONTH,
+      buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: FACTS, today: "2026-10-19" }),
+    );
+    expect(rows[0]).toMatchObject({
+      closingMonth: MONTH,
+      accrualDate: CLOSING,
+      endCustomer: "ACME SAS",
       vatRate: "0.200000",
+      invoiceDate: "2026-10-31",
+      paymentDelayDays: 60,
+      datePaymentExpected: "2026-12-30",
       periodStartDate: "2026-09-01",
       lineNo: 1,
       currency: "EUR",
     });
-    // Sans Long code connu, retombe sur le End customer.
-    expect(rows[1]).toMatchObject({ billableCustomer: "Globex Group", longCode: "OCSUP-FR-A02", lineNo: 2 });
   });
 
   it("remplace les accruals actifs d'un mois à la revalidation (anciens conservés en superseded)", async () => {
     const db = await createTestDb();
-    const { computed, validation } = faeRun(ROWS);
-    const rows = buildAccrualRows({
-      month: MONTH,
-      closingDate: CLOSING,
-      computed,
-      statuses: validation.statuses,
-      facts: FACTS,
-    });
-    const other = buildAccrualRows({
-      month: "2026-08",
-      closingDate: "2026-08-31",
-      computed,
-      statuses: validation.statuses,
-      facts: FACTS,
-    });
+    const rows = accrualInsertRows(MONTH, buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: FACTS }));
+    const other = accrualInsertRows(
+      "2026-08",
+      buildPowerBiAccruals({ month: "2026-08", rows: ROWS, facts: FACTS }),
+    );
 
     expect(await activeFaeValidation(db, MONTH)).toBeNull();
     const otherMonth = await replaceFaeAccruals(db, {
@@ -199,14 +279,7 @@ describe("accruals FAE pour Power BI", () => {
 
   it("deux validations simultanées laissent un seul jeu actif", async () => {
     const db = await createTestDb();
-    const { computed, validation } = faeRun(ROWS);
-    const rows = buildAccrualRows({
-      month: MONTH,
-      closingDate: CLOSING,
-      computed,
-      statuses: validation.statuses,
-      facts: FACTS,
-    });
+    const rows = accrualInsertRows(MONTH, buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: FACTS }));
     await Promise.all([
       replaceFaeAccruals(db, { month: MONTH, validatedBy: "a@bios.fr", draftRevision: 1, rows }),
       replaceFaeAccruals(db, { month: MONTH, validatedBy: "b@bios.fr", draftRevision: 2, rows }),
