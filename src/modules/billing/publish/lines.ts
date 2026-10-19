@@ -15,7 +15,8 @@ function normalize(value: string | null, type: string): string | null {
 /** Ligne de forecast (éventuellement modifiée) → ligne de table, numérotée à partir de 1. */
 export function toRevenueLine(row: ForecastRow, lineNo: number, edited: boolean): RevenueLineInput {
   const out: Record<string, unknown> = { lineNo, scenario: row.scenario, edited };
-  for (const column of REVENUE_COLUMNS) out[column.key as ColumnKey] = normalize(row[column.key], column.type);
+  for (const column of REVENUE_COLUMNS)
+    out[column.key as ColumnKey] = normalize(row[column.key], column.type);
   return out as RevenueLineInput;
 }
 

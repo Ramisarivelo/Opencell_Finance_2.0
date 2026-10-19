@@ -33,9 +33,16 @@ function begin(runId: string, month = "2026-10") {
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
-async function active(db: Awaited<ReturnType<typeof createTestDb>>) {
-  const r = await db.execute(sql`select run_id, scenario, line_no from billing_revenue_active order by 1,3`);
-  return r.rows as { run_id: string; scenario: string; line_no: number }[];
+type TestDb = Awaited<ReturnType<typeof createTestDb>>;
+async function query<T>(db: TestDb, statement: ReturnType<typeof sql>): Promise<T[]> {
+  const r = (await db.execute(statement)) as unknown as { rows: T[] };
+  return r.rows;
+}
+async function active(db: TestDb) {
+  return query<{ run_id: string; scenario: string; line_no: number }>(
+    db,
+    sql`select run_id, scenario, line_no from billing_revenue_active order by 1,3`,
+  );
 }
 
 describe("publication Neon", () => {
@@ -61,11 +68,14 @@ describe("publication Neon", () => {
     const rows = await active(db);
     expect(rows).toHaveLength(1);
     expect(rows[0].run_id).toBe(B);
-    const runs = await db.execute(sql`select id, status, edited_row_count from billing_revenue_run order by status`);
-    expect((runs.rows as { status: string }[]).map((r) => r.status)).toEqual(["active", "superseded"]);
-    expect((runs.rows as { id: string; edited_row_count: number }[]).find((r) => r.id === B)?.edited_row_count).toBe(1);
-    const total = await db.execute(sql`select count(*)::int as n from billing_revenue_line`);
-    expect((total.rows[0] as { n: number }).n).toBe(3);
+    const runs = await query<{ id: string; status: string; edited_row_count: number }>(
+      db,
+      sql`select id, status, edited_row_count from billing_revenue_run order by status`,
+    );
+    expect(runs.map((r) => r.status)).toEqual(["active", "superseded"]);
+    expect(runs.find((r) => r.id === B)?.edited_row_count).toBe(1);
+    const [total] = await query<{ n: number }>(db, sql`select count(*)::int as n from billing_revenue_line`);
+    expect(total.n).toBe(3);
   });
 
   it("un autre mois n'est pas remplacé", async () => {
@@ -104,7 +114,12 @@ describe("publication Neon", () => {
   it("insère plus de 500 lignes par lots", async () => {
     const db = await createTestDb();
     await beginRun(db, "a@x.fr", begin(A));
-    await appendLines(db, "a@x.fr", A, Array.from({ length: 1000 }, (_, i) => line(i + 1)));
+    await appendLines(
+      db,
+      "a@x.fr",
+      A,
+      Array.from({ length: 1000 }, (_, i) => line(i + 1)),
+    );
     expect((await commitRun(db, "a@x.fr", A, 1000)).rowCount).toBe(1000);
   });
 });

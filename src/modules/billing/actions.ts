@@ -1,9 +1,9 @@
 "use server";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { auditLog, billingCompletion } from "@/lib/db/schema";
+import { auditLog, billingCompletion, mrrVersion } from "@/lib/db/schema";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireUser } from "@/lib/server/session";
 import { listValidatedMrrVersions, loadBillingSourceFromMrrVersion } from "@/modules/mrr/billing-adapter";
@@ -12,11 +12,27 @@ import { completionKey, type ManualCompletion, type ManualValues } from "./engin
 export async function billingState() {
   await requireUser();
   const db = await getDb();
-  const [facts, versions, rows] = await Promise.all([
+  const [facts, validated, rows] = await Promise.all([
     loadFactRevenue(db),
     listValidatedMrrVersions(db),
     db.select().from(billingCompletion),
   ]);
+  // Auteur et numéro de la validation : lus dans la table des versions (lecture seule).
+  const meta = validated.length
+    ? await db
+        .select({ id: mrrVersion.id, number: mrrVersion.number, validatedBy: mrrVersion.validatedBy })
+        .from(mrrVersion)
+        .where(
+          inArray(
+            mrrVersion.id,
+            validated.map((v) => v.id),
+          ),
+        )
+    : [];
+  const versions = validated.map((v) => {
+    const m = meta.find((x) => x.id === v.id);
+    return { ...v, number: m?.number ?? null, validatedBy: m?.validatedBy ?? null };
+  });
   const manual: Record<string, ManualCompletion> = Object.fromEntries(
     rows.map((r) => [r.key, { ...r, updatedAt: r.updatedAt.toISOString() }]),
   );

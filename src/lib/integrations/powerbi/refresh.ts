@@ -38,7 +38,11 @@ export type StatusResult =
   | { ok: true; latest: RefreshEntry | null; recent: RefreshEntry[]; simulated: boolean }
   | { ok: false; code: RefreshErrorCode; status: number | null; detail: string | null };
 
-type Fetcher = (config: PowerBiConfig, path: string, init?: RequestInit & { timeoutMs?: number }) => Promise<Response>;
+type Fetcher = (
+  config: PowerBiConfig,
+  path: string,
+  init?: RequestInit & { timeoutMs?: number },
+) => Promise<Response>;
 export type RefreshDeps = {
   config?: PowerBiConfig | null;
   fetcher?: Fetcher;
@@ -124,7 +128,9 @@ function detailOf(body: string): string | null {
 
 /** Mode simulé : interdit sur Vercel et en production, pour les vérifications locales uniquement. */
 export function fakeRefreshEnabled(): boolean {
-  return process.env.POWERBI_REFRESH_FAKE === "1" && !process.env.VERCEL && process.env.NODE_ENV !== "production";
+  return (
+    process.env.POWERBI_REFRESH_FAKE === "1" && !process.env.VERCEL && process.env.NODE_ENV !== "production"
+  );
 }
 const fake = { startedAt: 0 };
 
@@ -147,28 +153,50 @@ export async function triggerRefresh(deps: RefreshDeps = {}): Promise<TriggerRes
   try {
     ctx = await context(deps);
   } catch (e) {
-    return { ok: false, code: "NETWORK", status: null, detail: e instanceof Error ? e.message.slice(0, 300) : null };
+    return {
+      ok: false,
+      code: "NETWORK",
+      status: null,
+      detail: e instanceof Error ? e.message.slice(0, 300) : null,
+    };
   }
   if (!ctx) return { ok: false, code: "NOT_CONFIGURED", status: null, detail: null };
   let response: Response;
   try {
-    response = await fetcher(ctx.config, `/groups/${ctx.config.workspaceId}/datasets/${ctx.datasetId}/refreshes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notifyOption: "NoNotification" }),
-      timeoutMs: 30_000,
-    });
+    response = await fetcher(
+      ctx.config,
+      `/groups/${ctx.config.workspaceId}/datasets/${ctx.datasetId}/refreshes`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notifyOption: "NoNotification" }),
+        timeoutMs: 30_000,
+      },
+    );
   } catch (e) {
-    return { ok: false, code: "NETWORK", status: null, detail: e instanceof Error ? e.message.slice(0, 300) : null };
+    return {
+      ok: false,
+      code: "NETWORK",
+      status: null,
+      detail: e instanceof Error ? e.message.slice(0, 300) : null,
+    };
   }
   if (response.status === 202 || response.ok) {
     const location = response.headers.get("Location");
     const requestId =
-      response.headers.get("RequestId") ?? response.headers.get("requestid") ?? location?.split("/").pop() ?? null;
+      response.headers.get("RequestId") ??
+      response.headers.get("requestid") ??
+      location?.split("/").pop() ??
+      null;
     return { ok: true, requestId, simulated: false };
   }
   const body = await errorBody(response);
-  return { ok: false, code: classifyRefreshError(response.status, body), status: response.status, detail: detailOf(body) };
+  return {
+    ok: false,
+    code: classifyRefreshError(response.status, body),
+    status: response.status,
+    detail: detailOf(body),
+  };
 }
 
 export async function refreshStatus(deps: RefreshDeps = {}): Promise<StatusResult> {
@@ -189,20 +217,39 @@ export async function refreshStatus(deps: RefreshDeps = {}): Promise<StatusResul
   try {
     ctx = await context(deps);
   } catch (e) {
-    return { ok: false, code: "NETWORK", status: null, detail: e instanceof Error ? e.message.slice(0, 300) : null };
+    return {
+      ok: false,
+      code: "NETWORK",
+      status: null,
+      detail: e instanceof Error ? e.message.slice(0, 300) : null,
+    };
   }
   if (!ctx) return { ok: false, code: "NOT_CONFIGURED", status: null, detail: null };
   let response: Response;
   try {
-    response = await fetcher(ctx.config, `/groups/${ctx.config.workspaceId}/datasets/${ctx.datasetId}/refreshes?$top=5`, {
-      timeoutMs: 30_000,
-    });
+    response = await fetcher(
+      ctx.config,
+      `/groups/${ctx.config.workspaceId}/datasets/${ctx.datasetId}/refreshes?$top=5`,
+      {
+        timeoutMs: 30_000,
+      },
+    );
   } catch (e) {
-    return { ok: false, code: "NETWORK", status: null, detail: e instanceof Error ? e.message.slice(0, 300) : null };
+    return {
+      ok: false,
+      code: "NETWORK",
+      status: null,
+      detail: e instanceof Error ? e.message.slice(0, 300) : null,
+    };
   }
   if (!response.ok) {
     const body = await errorBody(response);
-    return { ok: false, code: classifyRefreshError(response.status, body), status: response.status, detail: detailOf(body) };
+    return {
+      ok: false,
+      code: classifyRefreshError(response.status, body),
+      status: response.status,
+      detail: detailOf(body),
+    };
   }
   const payload = (await response.json()) as { value?: Record<string, unknown>[] };
   const recent = (payload.value ?? []).map(entry);

@@ -91,7 +91,10 @@ export function summarizeSource(
     const summaries = [...years.values()]
       .sort((a, b) => a.year - b.year)
       .map(({ _ps, _lic, _mov, ...y }) => {
-        const lastClosing = [...closingByMonth.keys()].filter((m) => m.startsWith(`${y.year}-`)).sort().pop();
+        const lastClosing = [...closingByMonth.keys()]
+          .filter((m) => m.startsWith(`${y.year}-`))
+          .sort()
+          .pop();
         return {
           ...y,
           lastMonth: lastClosing ?? y.lastMonth,

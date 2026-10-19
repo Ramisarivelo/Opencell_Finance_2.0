@@ -39,8 +39,12 @@ describe("actualisation Power BI (fetch simulé)", () => {
   });
 
   it("409 et 400 « déjà en cours » : IN_PROGRESS", async () => {
-    expect(await triggerRefresh(deps(new Response("", { status: 409 })).deps)).toMatchObject({ code: "IN_PROGRESS" });
-    const body = JSON.stringify({ error: { code: "InvalidRequest", message: "Refresh is already in progress" } });
+    expect(await triggerRefresh(deps(new Response("", { status: 409 })).deps)).toMatchObject({
+      code: "IN_PROGRESS",
+    });
+    const body = JSON.stringify({
+      error: { code: "InvalidRequest", message: "Refresh is already in progress" },
+    });
     expect(await triggerRefresh(deps(new Response(body, { status: 400 })).deps)).toMatchObject({
       code: "IN_PROGRESS",
       detail: "InvalidRequest : Refresh is already in progress",
@@ -78,7 +82,13 @@ describe("actualisation Power BI (fetch simulé)", () => {
       new Response(
         JSON.stringify({
           value: [
-            { requestId: "a", status: "Failed", startTime: "s", endTime: "e", serviceExceptionJson: exception },
+            {
+              requestId: "a",
+              status: "Failed",
+              startTime: "s",
+              endTime: "e",
+              serviceExceptionJson: exception,
+            },
             { requestId: "b", status: "Completed", startTime: "s", endTime: "e" },
           ],
         }),
@@ -92,7 +102,9 @@ describe("actualisation Power BI (fetch simulé)", () => {
 
   it("statut en cours sans fin", async () => {
     const { fetcher, deps: d } = deps(
-      new Response(JSON.stringify({ value: [{ requestId: "x", status: "Unknown", startTime: "s" }] }), { status: 200 }),
+      new Response(JSON.stringify({ value: [{ requestId: "x", status: "Unknown", startTime: "s" }] }), {
+        status: 200,
+      }),
     );
     const status = await refreshStatus(d);
     expect(status).toMatchObject({ ok: true, latest: { state: "inProgress", endTime: null } });

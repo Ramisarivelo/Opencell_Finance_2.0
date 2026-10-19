@@ -37,7 +37,7 @@ function safeDecimal(value: string) {
   }
 }
 
-export const rowId =(row: Pick<ForecastRow, "scenario" | "decisionId">) =>
+export const rowId = (row: Pick<ForecastRow, "scenario" | "decisionId">) =>
   `${row.scenario}|${row.decisionId}`;
 
 /** Valide et normalise la saisie d'une cellule (chaîne vide = vide). */
@@ -134,7 +134,10 @@ export function effectiveForecasts(
   edits: Edits,
 ): Record<string, ForecastRow[]> {
   return Object.fromEntries(
-    Object.entries(forecasts).map(([code, rows]) => [code, rows.map((row) => applyEdits(row, edits[rowId(row)]))]),
+    Object.entries(forecasts).map(([code, rows]) => [
+      code,
+      rows.map((row) => applyEdits(row, edits[rowId(row)])),
+    ]),
   );
 }
 
@@ -169,7 +172,8 @@ export function queryItems(items: ExplorerItem[], filters: Filters, sort: Sort):
     if (x === y) return 0;
     if (x === null || x === "") return 1;
     if (y === null || y === "") return -1;
-    if (type === "money" || type === "rate") return (toDecimal(x)?.comparedTo(toDecimal(y) ?? 0) ?? 0) * factor;
+    if (type === "money" || type === "rate")
+      return (toDecimal(x)?.comparedTo(toDecimal(y) ?? 0) ?? 0) * factor;
     return String(x).localeCompare(String(y)) * factor;
   });
 }

@@ -45,7 +45,11 @@ export type BillingSettings = {
   paymentDelayMode: "customer" | "global";
   strict: boolean;
 };
-export const DEFAULT_SETTINGS: BillingSettings = { scenarios: "all", paymentDelayMode: "customer", strict: true };
+export const DEFAULT_SETTINGS: BillingSettings = {
+  scenarios: "all",
+  paymentDelayMode: "customer",
+  strict: true,
+};
 
 /** Relit les réglages mémorisés en session ; toute valeur inattendue revient au défaut. */
 export function parseSettings(raw: unknown, available: string[]): BillingSettings {
@@ -63,5 +67,7 @@ export function parseSettings(raw: unknown, available: string[]): BillingSetting
 }
 
 export function selectedScenarios(settings: BillingSettings, available: string[]): string[] {
-  return settings.scenarios === "all" ? available : available.filter((s) => (settings.scenarios as string[]).includes(s));
+  return settings.scenarios === "all"
+    ? available
+    : available.filter((s) => (settings.scenarios as string[]).includes(s));
 }

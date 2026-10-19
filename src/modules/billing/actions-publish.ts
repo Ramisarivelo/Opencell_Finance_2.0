@@ -2,7 +2,13 @@
 import { getDb } from "@/lib/db";
 import { auditLog } from "@/lib/db/schema";
 import { requireUser } from "@/lib/server/session";
-import { appendLines, type BeginInput, beginRun, commitRun, type RevenueLineInput } from "./publish/repository";
+import {
+  appendLines,
+  type BeginInput,
+  beginRun,
+  commitRun,
+  type RevenueLineInput,
+} from "./publish/repository";
 
 /** Étape 1 : crée la publication en attente. L'auteur vient de la session. */
 export async function publishBegin(input: BeginInput) {

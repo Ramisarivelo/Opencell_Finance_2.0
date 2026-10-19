@@ -36,7 +36,13 @@ function row(over: Partial<ForecastRow>): ForecastRow {
   } as ForecastRow;
 }
 const a = row({});
-const b = row({ decisionId: "d2", scenario: "MC", endCustomer: "Zeta", baseAmountExVat: "50.00", periodStartDate: "2026-12-01" });
+const b = row({
+  decisionId: "d2",
+  scenario: "MC",
+  endCustomer: "Zeta",
+  baseAmountExVat: "50.00",
+  periodStartDate: "2026-12-01",
+});
 
 describe("explorateur : édition", () => {
   it("valide montant, taux, dates", () => {
@@ -45,7 +51,10 @@ describe("explorateur : édition", () => {
     expect(validateCell("baseAmountExVat", "")).toEqual({ ok: false, error: "required" });
     expect(validateCell("vatRate", "1.5")).toEqual({ ok: false, error: "rate" });
     expect(validateCell("dueDate", "2026-13-40")).toEqual({ ok: false, error: "date" });
-    expect(validateCell("datePaymentExpected", "2026-10-01", a)).toEqual({ ok: false, error: "dateBeforeInvoice" });
+    expect(validateCell("datePaymentExpected", "2026-10-01", a)).toEqual({
+      ok: false,
+      error: "dateBeforeInvoice",
+    });
     expect(validateCell("note", "  hi ")).toEqual({ ok: true, value: "hi" });
     expect(validateCell("endCustomer", "x")).toEqual({ ok: false, error: "required" });
   });
@@ -82,7 +91,9 @@ describe("explorateur : édition", () => {
     expect(queryItems(items, { ...none, scenario: "MC" }, null)).toHaveLength(1);
     expect(queryItems(items, { ...none, customer: "zet" }, null)[0].row.endCustomer).toBe("Zeta");
     expect(queryItems(items, { ...none, month: "2026-12" }, null)).toHaveLength(1);
-    expect(queryItems(items, none, { key: "baseAmountExVat", dir: "asc" })[0].row.baseAmountExVat).toBe("50.00");
+    expect(queryItems(items, none, { key: "baseAmountExVat", dir: "asc" })[0].row.baseAmountExVat).toBe(
+      "50.00",
+    );
     expect(totalExVat(items)).toBe("150.00");
   });
 });
@@ -103,13 +114,23 @@ describe("étapes", () => {
   });
 
   it("réglages : relecture sûre et sélection de scénarios", () => {
-    expect(parseSettings(null, ["BC"])).toMatchObject({ scenarios: "all", paymentDelayMode: "customer", strict: true });
-    expect(parseSettings({ scenarios: ["BC", "ZZ"], paymentDelayMode: "global", strict: false }, ["BC", "MC"])).toEqual({
+    expect(parseSettings(null, ["BC"])).toMatchObject({
+      scenarios: "all",
+      paymentDelayMode: "customer",
+      strict: true,
+    });
+    expect(
+      parseSettings({ scenarios: ["BC", "ZZ"], paymentDelayMode: "global", strict: false }, ["BC", "MC"]),
+    ).toEqual({
       scenarios: ["BC"],
       paymentDelayMode: "global",
       strict: false,
     });
-    expect(selectedScenarios({ scenarios: "all", paymentDelayMode: "customer", strict: true }, ["BC", "MC"])).toEqual(["BC", "MC"]);
-    expect(selectedScenarios({ scenarios: ["MC"], paymentDelayMode: "customer", strict: true }, ["BC", "MC"])).toEqual(["MC"]);
+    expect(
+      selectedScenarios({ scenarios: "all", paymentDelayMode: "customer", strict: true }, ["BC", "MC"]),
+    ).toEqual(["BC", "MC"]);
+    expect(
+      selectedScenarios({ scenarios: ["MC"], paymentDelayMode: "customer", strict: true }, ["BC", "MC"]),
+    ).toEqual(["MC"]);
   });
 });
