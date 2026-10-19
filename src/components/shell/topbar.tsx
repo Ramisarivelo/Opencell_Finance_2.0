@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { cn } from "@/lib/utils";
 import { moduleForPath, SECTIONS } from "@/modules/registry";
 import { AccountMenu } from "./account-menu";
-import { AppTile } from "./app-tile";
+import { OpencellLogo } from "./opencell-logo";
 
 /** Barre supérieure 56 px : fil d'Ariane à gauche, compte à droite. */
 export function Topbar({
@@ -30,7 +30,8 @@ export function Topbar({
         </SheetTrigger>
         <SheetContent side="left" className="w-72 p-4">
           <SheetTitle className="mb-4 flex items-center gap-2.5">
-            <AppTile /> Opencell Finance
+            <OpencellLogo className="h-[18px]" />
+            <span className="font-heading text-sm font-semibold">Finance</span>
           </SheetTitle>
           <nav className="space-y-4">
             {SECTIONS.map((section) => (
