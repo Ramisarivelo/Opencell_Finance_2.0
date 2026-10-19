@@ -109,7 +109,7 @@
     },
     "calc": {
       "missingMrr": "Empty MRR: enter a value or explicitly declare zero.",
-      "negativeMrr": "MRR must be positive or zero.",
+      "negativeMrr": "Negative MRR: is it a credit note?",
       "duplicatePeriod": "Two values exist for the same series and month.",
       "missingPeriod": "Missing month between {from} and {to}.",
       "emptyMrr": "No MRR line provided.",
@@ -153,7 +153,7 @@
         "DUPLICATE_IDENTITY": "Duplicate identity/scenario/month",
         "MISSING_IDENTITY": "Incomplete identity",
         "INVALID_FREQUENCY": "Unknown frequency",
-        "NEGATIVE_MRR": "Negative MRR",
+        "NEGATIVE_MRR": "Negative MRR (credit note?)",
         "BRIDGE_GAP": "Non-zero bridge gap",
         "IDENTITY_GAP": "Non-zero identity gap",
         "PS_DUPLICATE": "Duplicate Professional Services",
@@ -168,7 +168,7 @@
         "DUPLICATE_IDENTITY": "Merge or delete the duplicate line.",
         "MISSING_IDENTITY": "Fill in client, project and product.",
         "INVALID_FREQUENCY": "Choose a valid frequency.",
-        "NEGATIVE_MRR": "Correct the amount (MRR ≥ 0).",
+        "NEGATIVE_MRR": "Check whether each one is a credit note and confirm it in the “History and checks” tab. Not blocking.",
         "BRIDGE_GAP": "Check the movements.",
         "IDENTITY_GAP": "Check Carry-over, New and Upsell.",
         "PS_DUPLICATE": "Delete the duplicate PS line.",
@@ -277,6 +277,13 @@
       "scenarioDelete": "Scenario deleted: {label}",
       "psSave": "Professional Services line saved: {label}",
       "psDelete": "Professional Services line deleted: {label}"
+    },
+    "negative": {
+      "confirmOne": "Credit note confirmed: {client} · {code} · {product}, {itemMonth}, {itemMoney} (scenario {scenario})",
+      "confirmMany": "{count} credit notes confirmed (first: {client} · {code} · {product}, {itemMonth}, {itemMoney})",
+      "unconfirmOne": "Credit-note confirmation withdrawn: {client} · {code} · {product}, {itemMonth}, {itemMoney} (scenario {scenario})",
+      "unconfirmMany": "{count} credit-note confirmations withdrawn (first: {client} · {code} · {product}, {itemMonth})",
+      "carry": "{count, plural, one {# credit-note confirmation} other {# credit-note confirmations}} carried over from version v{from} (amount unchanged)"
     }
   },
   "repo": {
@@ -320,7 +327,8 @@
       "emptyMrr": "The MRR contains no line.",
       "validationBlocked": "Validation impossible: {controls}.",
       "onlyDraftDelete": "Only a draft can be deleted.",
-      "onlyValidatedArchive": "Only a validated version can be archived."
+      "onlyValidatedArchive": "Only a validated version can be archived.",
+      "negativeAckLocked": "Credit-note confirmations can only be changed on a draft."
     }
   },
   "actions": {
@@ -375,7 +383,6 @@
       "pickEndMonth": "Pick the last month of the period.",
       "outOfHorizonShort": "Month outside the horizon.",
       "invalidScope": "Invalid end of scope.",
-      "negativeMrr": "The operation would make MRR negative in {month}.",
       "pickToMonth": "Pick the month the movement moves to.",
       "shiftSameMonth": "The target month is the current month: nothing to shift.",
       "shiftOutOfHorizon": "{month} is outside the horizon ({start} → {end}).",
@@ -385,7 +392,6 @@
       "amountNonZeroDelete": "Enter a non-zero amount; to remove a movement, delete it.",
       "signRule": "New, Reactivation and Upsell are positive; Downsell and Churn are negative.",
       "levelRequired": "Enter an amount (0 to stop the line).",
-      "levelPositive": "MRR must be positive or zero.",
       "noChange": "No change to save."
     },
     "notes": {
@@ -400,7 +406,9 @@
       "shiftReclassified": "In {month}, the movement {explain} Code amount: {amount}.",
       "firstActivity": "First activity of code {code}: {from} → {to}{crossing, select, yes {; the creation year changes from {fromYear} to {toYear} (variations in the creation year are New).} other {.}}",
       "othersRemain": "Other lines of the code keep a variation that month.",
-      "reclassifiedLater": "Classification recalculated for the following months ({list})."
+      "reclassifiedLater": "Classification recalculated for the following months ({list}).",
+      "negativeMrr": "This will result in a negative MRR in {months} — is it a credit note? Confirm it in the “History and checks” tab.",
+      "negativeMrrRange": "This will result in a negative MRR from {from} to {to} ({count} months) — is it a credit note? Confirm it in the “History and checks” tab."
     },
     "explain": {
       "will": {
@@ -680,7 +688,41 @@
     "controlsHint": "A blocking anomaly prevents the version from being validated; the others are warnings.",
     "journalTitle": "Change log",
     "journalHint": "All versions of this MRR, from most recent to oldest.",
-    "noChanges": "No changes."
+    "noChanges": "No changes.",
+    "negatives": {
+      "title": "Negative MRR",
+      "question": "Is this a credit note?",
+      "hint": "A negative MRR is a warning, never a blocker. Confirm each amount that is a credit note; a confirmation is void if the amount changes.",
+      "empty": "No negative MRR in this version.",
+      "allConfirmed": "All negative MRR amounts are confirmed as credit notes.",
+      "filter": "Filter (client, project, product, month)",
+      "show": "Show",
+      "showAll": "All",
+      "showPending": "To confirm",
+      "showConfirmed": "Confirmed",
+      "confirm": "Confirm credit note",
+      "confirmAll": "Confirm all ({count})",
+      "unconfirm": "Withdraw",
+      "note": "Note (optional)",
+      "confirmedBy": "Confirmed by {who} on {date}",
+      "pending": "To confirm",
+      "confirmed": "Credit note",
+      "actual": "Actual",
+      "forecast": "Forecast",
+      "readOnly": "Validated version: confirmations are read-only.",
+      "done": "{count, plural, one {# credit note confirmed.} other {# credit notes confirmed.}}",
+      "undone": "{count, plural, one {# confirmation withdrawn.} other {# confirmations withdrawn.}}",
+      "columns": {
+        "scenario": "Scenario",
+        "client": "Client",
+        "project": "Project",
+        "product": "Product",
+        "month": "Month",
+        "amount": "MRR",
+        "status": "Status",
+        "actions": "Action"
+      }
+    }
   },
   "versions": {
     "emptyTitle": "Your first MRR",
@@ -772,7 +814,8 @@
       "title": "Validate version v{number}?",
       "text": "It becomes the reference for the {month} closing and can feed the Billing layout. A validated version is frozen: to evolve it, you will create the next version.",
       "notNow": "Not now",
-      "done": "Version v{number} validated."
+      "done": "Version v{number} validated.",
+      "negativeNotice": "{count, plural, one {# negative MRR is not confirmed as a credit note.} other {# negative MRR amounts are not confirmed as credit notes.}} Validation is still possible; you can confirm them in “History and checks”."
     },
     "deleteDraftText": "The draft and its changes will be permanently deleted. The closing month becomes available again for a new MRR.",
     "scenarioDialog": {
@@ -786,7 +829,9 @@
     "undo": "Undo",
     "undone": "Change undone.",
     "undoFailed": "Undo failed.",
-    "editFailed": "Change failed."
+    "editFailed": "Change failed.",
+    "negativeBadge": "{count, plural, one {# unconfirmed negative} other {# unconfirmed negatives}}",
+    "negativeBadgeHint": "Open the checks to confirm whether they are credit notes."
   },
   "addYear": {
     "title": "Budget for a future year",

@@ -36,6 +36,20 @@
       "when": 1792139163252,
       "tag": "0004_ps_revenue_mtd",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792414855194,
+      "tag": "0005_mrr_negative_ack",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792416509399,
+      "tag": "0006_billing_revenue_publication",
+      "breakpoints": true
     }
   ]
 }

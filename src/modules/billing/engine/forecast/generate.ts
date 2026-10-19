@@ -81,15 +81,21 @@ export function generateForecast(
     closing?: string | null;
     allowIncomplete?: boolean;
     horizonEnd?: IsoMonth | null;
+    /** Délai de paiement : moyenne du client (défaut) ou moyenne globale pour tous. */
+    paymentDelayMode?: "customer" | "global";
+    /** Scénarios à générer (défaut : tous ceux de la source). */
+    scenarios?: string[];
   },
 ): ForecastResult {
   const allowIncomplete = options.allowIncomplete ?? true;
   const format = source.metadata.format;
   // Les formats de référence exportent leurs scénarios présents ; l'ancien v2 garde BC, MC, WC.
-  const codes =
+  const wanted = options.scenarios ? new Set(options.scenarios.map((code) => code.toUpperCase())) : null;
+  const available =
     format === "v6" || format === "mrr_module"
       ? orderedScenarios(source.metadata.scenarios ?? [])
       : [...LEGACY_SCENARIOS];
+  const codes = wanted ? available.filter((code) => wanted.has(code.toUpperCase())) : available;
   const result: ForecastResult = {
     codes,
     forecasts: Object.fromEntries(codes.map((code) => [code, []])),
@@ -156,8 +162,14 @@ export function generateForecast(
     );
   }
   const publishable = new Set<DecisionStatus>(allowIncomplete ? ["READY", "INCOMPLETE"] : ["READY"]);
-  const ctx = { reference: options.reference, manual: options.manual ?? {}, allowIncomplete };
+  const ctx = {
+    reference: options.reference,
+    manual: options.manual ?? {},
+    allowIncomplete,
+    paymentDelayMode: options.paymentDelayMode ?? "customer",
+  };
   for (const [code, scenario] of scenariosFromSource(source)) {
+    if (!codes.includes(code)) continue;
     const { rows, decisions, alerts } = generateScenario(scenario, closing, ctx, options.horizonEnd ?? null);
     const published = rows.filter((row) => publishable.has(row.status));
     result.forecasts[code] = published;

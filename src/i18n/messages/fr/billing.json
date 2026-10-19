@@ -73,6 +73,265 @@
     "completionStale": "Complément modifié entre-temps : rechargez les données.",
     "computation": "Échec du calcul du forecast : {detail}"
   },
+  "steps": {
+    "nav": "Étapes de la base de facturation",
+    "done": "terminée",
+    "lockedSr": "verrouillée",
+    "locked": "Terminez d’abord l’étape {step} : {title}.",
+    "progress": "Étape {current} sur {total} : {title}",
+    "back": "Retour",
+    "next": "Suivant",
+    "source": {
+      "title": "Source",
+      "short": "MRR et mois de clôture",
+      "description": "Choisissez le MRR à partir duquel construire la base de facturation, puis confirmez le mois de clôture."
+    },
+    "check": {
+      "title": "Vérification",
+      "short": "Chiffres et anomalies",
+      "description": "Passez en revue le contenu de la source. Les anomalies bloquantes doivent être corrigées avant de continuer."
+    },
+    "settings": {
+      "title": "Paramètres",
+      "short": "Scénarios et délais",
+      "description": "Décidez des scénarios à générer et de la façon d’estimer les dates de paiement."
+    },
+    "generate": {
+      "title": "Génération",
+      "short": "Exporter ou publier",
+      "description": "Exportez vers Excel, publiez dans Power BI, ou explorez et ajustez d’abord les lignes générées."
+    }
+  },
+  "pick": {
+    "aria": "Type de source",
+    "loading": "Chargement des versions validées…",
+    "mrr": {
+      "title": "Depuis un MRR validé",
+      "hint": "Une version validée dans « Créer / gérer mon MRR ».",
+      "legend": "Versions validées",
+      "empty": "Aucune version de MRR validée pour l’instant. Importez plutôt un classeur.",
+      "noClosing": "Mois de clôture non défini",
+      "version": "v{number}",
+      "validated": "Validée le {date} par {author}"
+    },
+    "import": {
+      "title": "Depuis un import",
+      "hint": "Un classeur MRR (v6 ou v2), lu dans votre navigateur.",
+      "drop": "Déposez le classeur MRR ici",
+      "choose": "Choisir un fichier",
+      "formats": ".xlsx ou .xlsm, 30 Mo maximum. Rien n’est envoyé avant la génération.",
+      "aria": "Classeur MRR"
+    },
+    "state": {
+      "idle": "Aucune source",
+      "reading": "Lecture de la source…",
+      "done": "Source chargée",
+      "error": "La source n’a pas pu être chargée",
+      "hint": "Choisissez une version validée ou importez un classeur."
+    },
+    "summary": "{scenarios, plural, one {# scénario} other {# scénarios}} · {lines} lignes · format {format}",
+    "blocking": "{count, plural, one {# anomalie bloquante} other {# anomalies bloquantes}}",
+    "closing": {
+      "waiting": "Disponible une fois la source chargée.",
+      "prefilled": "Prérempli depuis la source ({month}). Vous pouvez le modifier.",
+      "unknown": "La source n’indique pas de mois de clôture : saisissez-le."
+    }
+  },
+  "check": {
+    "blocked": "{count, plural, one {# anomalie bloquante} other {# anomalies bloquantes}} à corriger avant la génération.",
+    "ok": "Aucune anomalie bloquante. {rows} lignes peuvent être générées.",
+    "scenarioAria": "Scénario",
+    "mrrClosing": "MRR à {month}",
+    "perMonth": "mois de clôture",
+    "yearEndMrr": "Année {n} · MRR fin {year}",
+    "decemberEnd": "Décembre",
+    "lastMonth": "Dernier mois disponible : {month}",
+    "revenue": "Année {n} · revenu {year}",
+    "split": "Licences {licensing} · Services {services}",
+    "table": {
+      "measure": "Mouvements et revenu",
+      "year": "Année {n} · {year}",
+      "licensing": "Revenu Licensing",
+      "services": "Revenu Professional Services"
+    },
+    "movements": {
+      "New": "Nouveaux",
+      "Upsell": "Upsell",
+      "Downsell": "Downsell",
+      "Churn": "Churn"
+    },
+    "note": "Années civiles complètes, en euros. Le Licensing est la somme des MRR de clôture mensuels ; les services sont les montants Professional Services. La réactivation n’est pas un mouvement distinct dans le MRR.",
+    "issues": {
+      "title": "Contrôles ({count})",
+      "none": "La source n’a remonté aucune anomalie.",
+      "blocking": "Bloquante",
+      "warning": "Alerte",
+      "more": "Afficher {count} de plus",
+      "less": "Afficher moins"
+    },
+    "completion": {
+      "onlyMissing": "Données manquantes seulement",
+      "showAll": "Tout afficher ({count})",
+      "none": "Rien à compléter."
+    },
+    "statusBlocked": "{count, plural, one {# anomalie} other {# anomalies}}",
+    "statusOk": "Aucune anomalie bloquante"
+  },
+  "settings": {
+    "scenarios": {
+      "title": "Scénarios à générer",
+      "all": "Tous les scénarios ({count})",
+      "choose": "Choisir les scénarios",
+      "none": "Sélectionnez au moins un scénario."
+    },
+    "delay": {
+      "title": "Délai de paiement",
+      "customer": {
+        "title": "Moyenne de chaque client",
+        "hint": "Les factures payées de chaque client, à défaut la moyenne globale.",
+        "short": "Par client"
+      },
+      "global": {
+        "title": "Moyenne globale",
+        "hint": "Un seul délai moyen pour tous les clients.",
+        "short": "Global"
+      },
+      "model": {
+        "title": "Modèle de prédiction entraîné",
+        "hint": "Délai prédit par facture par un modèle entraîné sur l’historique des paiements."
+      },
+      "soon": "Bientôt"
+    },
+    "strictHint": "Seules les lignes entièrement complètes sont générées ; les lignes incomplètes bloquent l’export.",
+    "summary": {
+      "title": "Ce qui sera généré",
+      "scenarios": "Scénarios",
+      "rows": "Lignes",
+      "total": "Total HT",
+      "delay": "Délai de paiement",
+      "strict": "Lignes complètes uniquement",
+      "yes": "Oui",
+      "no": "Non",
+      "incomplete": "Certaines lignes sont incomplètes : complétez les éléments à l’étape 2 ou désactivez l’option."
+    },
+    "status": "{count, plural, one {# scénario} other {# scénarios}}"
+  },
+  "generate": {
+    "rows": "Lignes générées",
+    "scenarios": "Scénarios",
+    "edited": "Lignes modifiées",
+    "status": "{rows} lignes",
+    "recommended": "Recommandé",
+    "exported": "Revenue.xlsx téléchargé.",
+    "blocked": {
+      "errors": "Des anomalies bloquantes subsistent : retournez à l’étape 2.",
+      "incomplete": "Certaines lignes sont incomplètes. Complétez-les à l’étape 2 ou autorisez les lignes incomplètes à l’étape 3."
+    },
+    "opt1": {
+      "title": "Générer et exporter vers Excel",
+      "description": "Téléchargez Revenue.xlsx avec les 30 colonnes standard, une feuille par scénario.",
+      "perScenario": "Télécharger un seul scénario"
+    },
+    "opt2": {
+      "title": "Générer et publier vers Power BI",
+      "description": "Enregistrez une ligne par ligne de prévision dans Neon, puis actualisez le modèle sémantique Power BI.",
+      "button": "Publier et actualiser"
+    },
+    "opt3": {
+      "title": "Générer et explorer",
+      "description": "Parcourez les lignes, filtrez, triez et corrigez des cellules. L’export Excel et la publication utilisent vos modifications.",
+      "button": "Ouvrir l’explorateur",
+      "close": "Fermer l’explorateur",
+      "note": "Les modifications restent dans cette session jusqu’à l’export ou la publication.",
+      "edited": "{count, plural, one {# ligne modifiée} other {# lignes modifiées}}"
+    }
+  },
+  "publish": {
+    "running": "Publication…",
+    "quota": "Une capacité Power BI partagée autorise 8 actualisations par 24 heures.",
+    "retry": "Reprendre la publication",
+    "retryRefresh": "Redemander l’actualisation",
+    "keptInNeon": "Vos lignes sont publiées dans Neon quel que soit le résultat de l’actualisation. Power BI les affichera à sa prochaine actualisation réussie.",
+    "confirm": {
+      "title": "Publier vers Power BI ?",
+      "description": "{rows} lignes pour {month} remplaceront la publication précédente de ce mois dans Neon (conservée comme remplacée), puis le modèle Power BI sera actualisé.",
+      "cancel": "Annuler",
+      "go": "Publier et actualiser"
+    },
+    "timeline": {
+      "title": "Avancement de la publication",
+      "generated": "Générée",
+      "generatedDetail": "{rows} lignes prêtes, modifications appliquées.",
+      "neon": "Publiée dans Neon",
+      "neonError": "Publication interrompue : {detail}",
+      "neonDone": "{rows} lignes enregistrées. {superseded, plural, =0 {Aucune publication précédente remplacée.} one {# publication précédente remplacée.} other {# publications précédentes remplacées.}}",
+      "neonProgress": "{sent} lignes sur {total} envoyées…",
+      "request": "Actualisation demandée",
+      "requestWaiting": "En attente de la publication.",
+      "requestDone": "Power BI a accepté la demande d’actualisation.",
+      "requestSimulated": "Actualisation simulée (mode de test local, rien n’est envoyé à Power BI).",
+      "refresh": "Statut de l’actualisation",
+      "refreshDone": "Actualisation terminée. Le rapport affiche les nouvelles lignes.",
+      "refreshFailed": "L’actualisation a échoué dans Power BI.",
+      "refreshRunning": "Actualisation en cours… vérification toutes les quelques secondes.",
+      "refreshWaiting": "En attente de la demande.",
+      "timedOut": "Toujours en cours après 10 minutes. Le suivi est arrêté ; consultez l’historique d’actualisation dans Power BI.",
+      "state": {
+        "disabled": "L’actualisation est désactivée pour ce jeu de données.",
+        "cancelled": "L’actualisation a été annulée.",
+        "failed": "L’actualisation a échoué dans Power BI.",
+        "completed": "Actualisation terminée.",
+        "inProgress": "Actualisation en cours…"
+      }
+    },
+    "errors": {
+      "NOT_CONFIGURED": "Power BI n’est pas configuré sur ce serveur (tenant, client et secret manquants).",
+      "UNAUTHORIZED": "Power BI a refusé les identifiants de l’application (401). Vérifiez le secret client Entra.",
+      "FORBIDDEN": "L’application Entra n’a pas le droit d’actualiser ce jeu de données (403). Ajoutez-la comme Membre ou Contributeur de l’espace de travail Power BI et vérifiez qu’elle peut écrire sur le jeu de données.",
+      "NOT_FOUND": "Espace de travail ou jeu de données introuvable (404). Vérifiez POWERBI_WORKSPACE_ID et POWERBI_BILLING_DATASET_ID.",
+      "IN_PROGRESS": "Une actualisation est déjà en cours pour ce jeu de données : elle est suivie.",
+      "QUOTA": "Limite d’actualisations atteinte (8 par 24 heures en capacité partagée). Réessayez plus tard ; vos données sont déjà dans Neon.",
+      "NOT_REFRESHABLE": "Ce jeu de données ne peut pas être actualisé par l’API. Vérifiez les identifiants de sa source de données dans Power BI.",
+      "NETWORK": "Power BI est injoignable. Réessayez dans un instant.",
+      "HTTP": "Power BI a refusé la demande d’actualisation."
+    }
+  },
+  "explorer": {
+    "filters": {
+      "scenario": "Scénario",
+      "allScenarios": "Tous les scénarios",
+      "status": "Statut",
+      "allStatuses": "Tous les statuts",
+      "month": "Mois",
+      "allMonths": "Tous les mois",
+      "customer": "Client"
+    },
+    "columns": {
+      "button": "Colonnes ({count})"
+    },
+    "diff": "{rows, plural, one {# ligne} other {# lignes}} · {cells, plural, one {# cellule modifiée} other {# cellules modifiées}}",
+    "resetAll": "Annuler toutes les modifications",
+    "count": "{shown} lignes sur {total}",
+    "row": "Ligne",
+    "scenario": "Scénario",
+    "statusCol": "Statut",
+    "resetRow": "Annuler les modifications de cette ligne",
+    "resetCell": "Annuler la modification de cette cellule",
+    "edited": "modifiée",
+    "edit": "Cliquer pour modifier",
+    "empty": "Aucune ligne ne correspond aux filtres.",
+    "totals": "Totaux (filtrés)",
+    "prev": "Précédent",
+    "nextPage": "Suivant",
+    "errors": {
+      "amount": "Saisissez un montant valide.",
+      "rate": "Saisissez un taux entre 0 et 1 (0,2 pour 20 %).",
+      "date": "Saisissez une date valide (AAAA-MM-JJ).",
+      "dateBeforeInvoice": "La date de paiement prévue ne peut pas précéder la date de facture.",
+      "tooLong": "Le texte est trop long (500 caractères maximum).",
+      "required": "Cette valeur est obligatoire."
+    }
+  },
   "issues": {
     "CUSTOMER_UNKNOWN": "{name} : aucune facture Fact_Revenue ni saisie pour cette ligne (TVA, client facturé et délai inconnus). À compléter dans « Points à compléter ».",
     "VAT_MISSING": "{label} : taux de TVA absent des factures et de la saisie.",
@@ -80,6 +339,7 @@
     "DELAY_FROM_HISTORY": "{label} : aucune facture payée pour ce client, délai moyen global utilisé ({days} j).",
     "DELAY_MISSING": "{label} : délai de paiement inconnu, date de paiement prévue laissée vide.",
     "UNKNOWN_BILLING_MODE": "{label} : mode de facturation inconnu ({mode, select, none {(vide)} other {« {mode} »}}).",
+    "NEGATIVE_MRR_FUTURE": "{label} : MRR négatif ({amount} €) sur {month}, mois postérieur à la clôture. Corriger le MRR (seuls les clients NBN et NBI peuvent avoir un MRR futur négatif).",
     "RESIDUAL_MRR": "{label} : résidu de MRR ({amount} € sur {month}) généré ; à vérifier dans le MRR.",
     "DEAL_STATUS_MISSING": "Deal status absent du MRR v6 et des factures : colonne laissée vide sur {count} facture(s) de licence. Le compléter dans « Points à compléter ».",
     "START_DATE_MISSING": "Ligne n°{line} {label} : Start date à compléter dans la v6 ; 1er mois de MRR ({month}) utilisé en secours.",

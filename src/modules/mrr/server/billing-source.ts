@@ -15,6 +15,7 @@ import { norm } from "@/lib/core/text";
 import { calculateMrr } from "../engine/calculate";
 import { checkVersion } from "../engine/controls";
 import type { VersionData } from "../engine/model";
+import { listNegatives, type NegativeAck, negativeKey, unconfirmedCount } from "../engine/negatives";
 import { billingMonthly, billingRoles, computeScenario, linesToRows } from "../engine/scenario";
 import { type Lang, mrrT } from "../i18n";
 
@@ -52,7 +53,11 @@ function identity(scenario: string, client: string, project: string | null, prod
 }
 
 /** `lang` : langue des messages d'erreur et d'avertissement (le classeur de facturation reste inchangé). */
-export function buildBillingSource(data: VersionData, lang: Lang = "fr"): BillingSource {
+export function buildBillingSource(
+  data: VersionData,
+  lang: Lang = "fr",
+  acks: NegativeAck[] = [],
+): BillingSource {
   const t = mrrT(lang);
   if (data.version.status !== "VALIDATED") {
     throw new BillingTransferError(t("facts.billing.onlyValidated"));
@@ -82,7 +87,11 @@ export function buildBillingSource(data: VersionData, lang: Lang = "fr"): Billin
       throw new BillingTransferError(t("facts.billing.doubleCount"));
     }
   }
-  const report = checkVersion(data);
+  // MRR négatif : jamais bloquant ici (la règle de facturation est appliquée côté Base de facturation) ;
+  // le statut de confirmation accompagne chaque enregistrement concerné.
+  const negatives = listNegatives(data, acks);
+  const negativeByKey = new Map(negatives.map((item) => [item.key, item]));
+  const report = checkVersion(data, lang, acks);
   const rows = scenarios.flatMap((scenario) =>
     linesToRows(
       data.lines.filter((line) => line.scenarioId === scenario.id),
@@ -141,8 +150,20 @@ export function buildBillingSource(data: VersionData, lang: Lang = "fr"): Billin
           `${row.period}-01`,
         ].join("|");
         const prefix = `mrr-module:${versionId}:${sha256(sourceKey).slice(0, 16)}`;
+        const negative = row.mrr.lt(0)
+          ? negativeByKey.get(
+              negativeKey({
+                scenarioCode: scenario.code,
+                client: line.client,
+                projectCode: line.projectCode,
+                product: line.product,
+                month: row.period,
+              }),
+            )
+          : undefined;
         for (const role of MRR_ROLES) {
           records.push({
+            ...(negative ? { negativeMrr: { confirmed: negative.ack !== null } } : {}),
             scenario: scenario.code,
             endCustomer: line.client,
             projectCode: line.projectCode,
@@ -236,6 +257,7 @@ export function buildBillingSource(data: VersionData, lang: Lang = "fr"): Billin
       closingMonth: data.closingMonth,
       closingSource: "Module MRR",
       lineCounts,
+      negativeMrr: { total: negatives.length, unconfirmed: unconfirmedCount(negatives) },
     },
     recap: buildRecap(data, scenarios),
   };

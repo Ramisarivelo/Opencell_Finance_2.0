@@ -27,12 +27,14 @@ import {
   extendHorizon,
   listChanges,
   listVersions,
+  loadNegativeAcks,
   loadVersion,
   type MovementHistoryFilter,
   movementHistory,
   removeLastHorizonYear,
   renameVersion,
   replaceDraftContent,
+  setNegativeAcks,
   validateVersion,
 } from "./repository";
 
@@ -203,6 +205,7 @@ export async function mrrState(versionId?: string | null) {
     versions,
     data,
     changes: data ? await listChanges(db, data.version.mrrId) : [],
+    negativeAcks: data ? await loadNegativeAcks(db, data.version.id) : [],
     facts: await factsInfo(db),
     forecast: await forecastInfo(db),
   };
@@ -546,6 +549,29 @@ export async function manageMrr(
     },
   });
   return mrrState(result.versionId);
+}
+
+/**
+ * Confirme (« c'est un avoir ») ou retire la confirmation de MRR négatifs d'un brouillon.
+ * `cells` : clés d'identité des cellules (`NegativeItem.key`).
+ */
+export async function confirmNegativeMrr(
+  versionId: string,
+  cells: string[],
+  confirm: boolean,
+  note?: string | null,
+) {
+  const user = await requireUser();
+  const lang = await currentLang();
+  await setNegativeAcks(await getDb(), {
+    lang,
+    versionId: z.uuid().parse(versionId),
+    cells: z.array(z.string().max(1500)).max(20000).parse(cells),
+    confirm,
+    note: z.string().trim().max(300).nullable().optional().parse(note),
+    actor: user.email,
+  });
+  return mrrState(versionId);
 }
 
 export async function validateMrr(versionId: string, revision: number) {

@@ -22,6 +22,7 @@ import {
   withFallback,
 } from "../reference/reclassify";
 import { MOVEMENTS, type Movement, type MrrLine, type ScenarioData } from "./model";
+import { isNegativeAllowedCustomer, NEGATIVE_MRR_CODE } from "./negative-mrr";
 import type { ColumnKey, Decision, DecisionStatus, EngineIssue, ForecastRow, SourceRef } from "./types";
 
 /**
@@ -62,6 +63,8 @@ export type EngineContext = {
   reference: InvoiceReference;
   manual: Record<string, ManualCompletion>;
   allowIncomplete: boolean;
+  /** Délai de paiement : moyenne du client (défaut, repli sur la moyenne globale) ou moyenne globale seule. */
+  paymentDelayMode?: "customer" | "global";
 };
 
 const cents = (value: Dec) => value.toDecimalPlaces(2, D.ROUND_HALF_UP);
@@ -83,6 +86,34 @@ function inferenceParams(detail: InferenceDetail | null | undefined): Record<str
 }
 
 const frDay = (date: IsoDate) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
+
+/** Projet du MRR (« - » = absent). */
+function mrrProject(name: string | null): Resolved {
+  return name && name !== "-" ? { value: name, source: "mrr" } : { value: null, source: null };
+}
+
+export const MID_PERIOD_NOTE = "Hausse de MRR pendant une période facturée";
+
+/**
+ * Hausse de MRR d'un mois non facturé par rapport au MRR du mois de début de la période en cours
+ * (périodes alignées sur l'ancrage), ou `null` s'il n'y en a pas.
+ */
+export function midPeriodChange(line: MrrLine, month: IsoMonth, anchor: IsoDate, count: number): Dec | null {
+  const back = mod(monthIndex(month) - monthIndex(anchor.slice(0, 7)), count);
+  const base = line.closing.get(addMonths(month, -back));
+  if (base === undefined) return null;
+  const change = (line.closing.get(month) ?? ZERO).minus(base);
+  // Seule une hausse est facturée : une baisse en cours de période n'est pas remboursée (le Revenue
+  // validé n'en contient aucune).
+  return change.gt(EPS) ? change : null;
+}
+
+/** Sous-catégorie des factures identique à celle du MRR à la casse près : on garde l'écriture du MRR. */
+function sameSpelling(resolved: Resolved, mrr: string | null): Resolved {
+  if (resolved.value && mrr && resolved.value !== mrr && norm(resolved.value) === norm(mrr))
+    return { value: mrr, source: resolved.source };
+  return resolved;
+}
 
 /** Équivalent de `add_months` : même jour, borné à la fin du mois. */
 export function addMonthsToDate(date: IsoDate, count: number): IsoDate {
@@ -299,7 +330,7 @@ class Builder {
     const label = profile.fields.endCustomer.value ?? name;
     const vat = profile.fields.vatRate.value;
     const billable = profile.fields.billableCustomer.value;
-    if (!profile.match && !profile.manual) {
+    if (!profile.match && !profile.manual && !(vat !== null && billable)) {
       issues.push(
         issue(
           "CUSTOMER_UNKNOWN",
@@ -346,13 +377,18 @@ class Builder {
   ): { days: number | null; source: FieldSource | null; issues: EngineIssue[] } {
     const { lookup, globalDays } = this.ctx.reference.delays;
     const label = names[0] ?? "";
-    for (const name of names) {
-      const days = lookup[norm(name)];
-      if (days !== undefined) return { days, source: "invoice", issues: [] };
-    }
+    const globalMode = this.ctx.paymentDelayMode === "global";
     const manual = profile.manual?.paymentDelayDays;
+    if (!globalMode) {
+      for (const name of names) {
+        const days = lookup[norm(name)];
+        if (days !== undefined) return { days, source: "invoice", issues: [] };
+      }
+    }
     if (typeof manual === "number" && Number.isFinite(manual))
       return { days: manual, source: "manual", issues: [] };
+    // Mode « moyenne globale » : choix explicite, donc sans alerte.
+    if (globalMode && globalDays !== null) return { days: globalDays, source: "invoice", issues: [] };
     if (globalDays !== null) {
       return {
         days: globalDays,
@@ -422,7 +458,8 @@ class Builder {
       accrualDate: start,
       periodStartDate: start,
       periodEndDate: end,
-      paymentTerms: cust.profile.fields.paymentTerms.value,
+      // Les conditions de paiement ne sont jamais reprises des factures : colonne laissée vide (validé).
+      paymentTerms: null,
       dueDate: null,
       paymentStatus: "Unpaid",
       datePaid: null,
@@ -440,7 +477,6 @@ class Builder {
     const fieldSources: ForecastRow["fieldSources"] = {
       billableCustomer: cust.profile.fields.billableCustomer.source,
       vatRate: cust.profile.fields.vatRate.source,
-      paymentTerms: cust.profile.fields.paymentTerms.source,
       paymentDelay: delay.source,
     };
     for (const [key, resolved] of Object.entries(input.fields) as [ColumnKey, Resolved][]) {
@@ -486,9 +522,10 @@ class Builder {
       const { regimes, issues: lineIssues } = this.resolve(line, profile);
       const reference = this.customerTerms(profile, line.customer, line.projectCode);
       // Deal status : celui du MRR (v2), sinon celui des factures, sinon la saisie.
+      // Le Deal status des factures n'est pas repris (statut historique) : vide si le MRR ne le porte pas.
       const deal: Resolved = line.dealStatus
         ? { value: line.dealStatus, source: "mrr" }
-        : profile.fields.dealStatus;
+        : { value: profile.manual?.dealStatus ?? null, source: profile.manual?.dealStatus ? "manual" : null };
       for (const month of horizon) {
         let vatRate = reference.vatRate;
         let custIssues = reference.issues;
@@ -518,6 +555,21 @@ class Builder {
           this.decide({ ...decision, status: "NO_AMOUNT", issues: [], refs: baseRefs });
           continue;
         }
+        // MRR négatif sur un mois futur : bloquant, sauf clients NBN / NBI (avoirs prévisionnels attendus).
+        if (total.lt(EPS.neg()) && !isNegativeAllowedCustomer(line.customer)) {
+          const blocked = issue(
+            NEGATIVE_MRR_CODE,
+            `${line.customer} / ${line.subCategory} : MRR négatif (${total.toFixed(2).replace(".", ",")} €) sur ${frMonth(month)}, mois postérieur à la clôture.`,
+            {
+              blocking: true,
+              scenario: sc.code,
+              refs: baseRefs,
+              params: { label: `${line.customer} / ${line.subCategory}`, amount: total.toFixed(2), month },
+            },
+          );
+          this.decide({ ...decision, status: "BLOCKED", issues: [blocked], refs: baseRefs });
+          continue;
+        }
         const regime = regimes.length ? regimes[regimes.length - 1] : null;
         const count = regime ? frequency(regime.mode) : null;
         if (regime === null || count === null) {
@@ -545,6 +597,13 @@ class Builder {
           mod(monthIndex(month) - monthIndex(regime.anchor.slice(0, 7)), count) === 0
         ) {
           chunks.push([count, total, regime]);
+        }
+        // Hausse de MRR au milieu d'une période déjà facturée d'avance : l'écart au MRR de
+        // début de période est facturé mensuellement jusqu'au prochain ancrage.
+        let midPeriod: Dec | null = null;
+        if (!chunks.length && count > 1 && regime.anchor) {
+          midPeriod = midPeriodChange(line, month, regime.anchor, count);
+          if (midPeriod !== null) chunks.push([1, midPeriod, regime]);
         }
         if (!chunks.length) {
           this.decide({ ...decision, status: "NOT_DUE", issues: [], refs: baseRefs });
@@ -590,19 +649,23 @@ class Builder {
               line.projectCode ? line.projectCode.split("-")[0] : null,
             ),
             longCode: { value: line.projectCode, source: line.projectCode ? "mrr" : null } as Resolved,
-            project: withFallback(
-              profile.fields.project,
-              line.projectName && line.projectName !== "-" ? line.projectName : null,
-            ),
+            // Projet : celui du MRR ; absent (« - »), la colonne reste vide (le nom de projet des factures
+            // est souvent un nom générique ou obsolète).
+            project: mrrProject(line.projectName),
             revenueCategory: withFallback(profile.fields.revenueCategory, null, "License"),
-            revenueSubCategory: withFallback(
-              profile.fields.revenueSubCategory,
-              line.subCategory && line.subCategory !== "(vide)" ? line.subCategory : null,
+            revenueSubCategory: sameSpelling(
+              withFallback(
+                profile.fields.revenueSubCategory,
+                line.subCategory && line.subCategory !== "(vide)" ? line.subCategory : null,
+              ),
+              line.subCategory,
             ),
             dealStatus: deal,
           };
           if (v6 && !deal.value) missingDeal += 1;
-          for (const [statusName, value] of scaleSplit(split, amount)) {
+          const pieces: [string, Dec][] =
+            midPeriod === null ? scaleSplit(split, amount) : [["Upsell", midPeriod]];
+          for (const [statusName, value] of pieces) {
             const rounded = cents(value.times(countMonths));
             if (rounded.abs().lt(EPS)) continue;
             const result = this.row({
@@ -610,7 +673,13 @@ class Builder {
               start,
               end,
               amount: rounded,
-              fields: { ...fields, salesStatus: { value: statusName, source: "mrr" } },
+              fields: {
+                ...fields,
+                salesStatus: { value: statusName, source: "mrr" },
+                ...(midPeriod === null
+                  ? {}
+                  : { note: { value: MID_PERIOD_NOTE, source: "mrr" } as Resolved }),
+              },
               mrrCustomer: line.customer,
               issues: [...cust.issues, ...anchorIssues],
               refs,
