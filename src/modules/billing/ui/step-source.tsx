@@ -48,20 +48,24 @@ export function StepSource(props: Props) {
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label={t("pick.aria")} className="grid gap-3 md:grid-cols-2" data-float>
+      <fieldset className="grid gap-3 border-0 p-0 md:grid-cols-2" data-float>
+        <legend className="sr-only">{t("pick.aria")}</legend>
         {choices.map(({ id, icon: Icon }) => (
-          <button
+          <label
             key={id}
-            type="button"
-            role="radio"
-            aria-checked={mode === id}
-            onClick={() => props.onMode(id)}
             className={cn(
-              "glass flex items-start gap-3 p-4 text-left outline-none transition-[box-shadow,transform]",
-              "focus-visible:ring-3 focus-visible:ring-ring/50",
+              "glass flex cursor-pointer items-start gap-3 p-4 text-left outline-none transition-[box-shadow,transform]",
+              "has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
               mode === id ? "shadow-[0_0_0_1.5px_var(--brand),var(--glass-shadow)]" : "hover:-translate-y-px",
             )}
           >
+            <input
+              type="radio"
+              name="billing-source-mode"
+              className="sr-only"
+              checked={mode === id}
+              onChange={() => props.onMode(id)}
+            />
             <Icon className="mt-0.5 size-5 shrink-0 text-brand-text" strokeWidth={1.8} />
             <span className="min-w-0">
               <span className="block font-heading text-[15px] font-semibold text-ink">
@@ -69,9 +73,9 @@ export function StepSource(props: Props) {
               </span>
               <span className="mt-0.5 block text-[13px] text-muted-foreground">{t(`pick.${id}.hint`)}</span>
             </span>
-          </button>
+          </label>
         ))}
-      </div>
+      </fieldset>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <div className="glass p-4 md:p-5" data-float>
@@ -125,7 +129,9 @@ export function StepSource(props: Props) {
               </div>
             </fieldset>
           ) : (
+            // biome-ignore lint/a11y/noStaticElementInteractions: zone de dépôt, le bouton « Choisir un fichier » reste l’alternative clavier
             <div
+              role="presentation"
               onDragOver={(e) => {
                 e.preventDefault();
                 setDrag(true);

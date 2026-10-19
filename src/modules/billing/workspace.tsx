@@ -147,7 +147,7 @@ export function BillingWorkspace() {
     [state],
   );
   const available = useMemo(() => (source ? orderedScenarios(source.metadata.scenarios) : []), [source]);
-  const chosen = selectedScenarios(settings, available);
+  const chosen = useMemo(() => selectedScenarios(settings, available), [settings, available]);
   const closingValid = CLOSING_RE.test(closing);
 
   const computed = useMemo(() => {
@@ -170,8 +170,6 @@ export function BillingWorkspace() {
         error: t("errors.computation", { detail: String(e) }),
       };
     }
-    // `t` est stable pour une langue donnée.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: dépendances explicites ci-dessous.
   }, [
     source,
     reference,
@@ -180,7 +178,8 @@ export function BillingWorkspace() {
     closingValid,
     settings.strict,
     settings.paymentDelayMode,
-    chosen.join("|"),
+    chosen,
+    t,
   ]);
 
   const result = computed?.result ?? null;

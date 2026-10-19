@@ -45,8 +45,7 @@ export function StepCheck({ source, closing, result, computationError, candidate
 
   return (
     <div className="space-y-5">
-      <div
-        role="status"
+      <output
         className={`glass flex items-center gap-3 p-4 text-sm ${blockingCount ? "text-destructive" : "text-success"}`}
         data-float
       >
@@ -60,7 +59,7 @@ export function StepCheck({ source, closing, result, computationError, candidate
             ? t("check.blocked", { count: blockingCount })
             : t("check.ok", { rows: f.number(result?.metadata.generatedRows ?? 0, 0) })}
         </span>
-      </div>
+      </output>
 
       {summaries.length > 1 && (
         <div role="tablist" aria-label={t("check.scenarioAria")} className="flex flex-wrap gap-2">

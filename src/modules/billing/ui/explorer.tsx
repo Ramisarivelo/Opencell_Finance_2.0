@@ -1,7 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, Columns3, RotateCcw, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -92,8 +92,6 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
     }),
     [edits],
   );
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => inputRef.current?.focus(), [editing]);
 
   function update(next: Partial<Filters>) {
     setFilters({ ...filters, ...next });
@@ -322,7 +320,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                       >
                         {isEditing ? (
                           <input
-                            ref={inputRef}
+                            ref={(node) => node?.focus()}
                             aria-label={c.header}
                             aria-invalid={error ? true : undefined}
                             value={draft}

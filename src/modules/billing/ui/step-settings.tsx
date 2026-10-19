@@ -45,10 +45,12 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
             aria-label={t("settings.scenarios.title")}
             className="gap-2.5"
           >
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label */}
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
               <RadioGroupItem value="all" />
               {t("settings.scenarios.all", { count: available.length })}
             </label>
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label */}
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-ink">
               <RadioGroupItem value="some" />
               {t("settings.scenarios.choose")}
@@ -58,6 +60,7 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
             <ul className="grid gap-2 sm:grid-cols-2">
               {available.map((code) => (
                 <li key={code}>
+                  {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label */}
                   <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 py-2 text-sm text-ink has-[[data-checked]]:border-brand has-[[data-checked]]:bg-brand-tint/60">
                     <Checkbox
                       checked={chosen.includes(code)}
@@ -89,6 +92,7 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
             className="gap-3"
           >
             {(["customer", "global"] as const).map((mode) => (
+              // biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label
               <label key={mode} className="flex cursor-pointer items-start gap-2.5">
                 <RadioGroupItem value={mode} className="mt-0.5" />
                 <span className="text-sm">
@@ -99,6 +103,7 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
                 </span>
               </label>
             ))}
+            {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label */}
             <label className="flex cursor-not-allowed items-start gap-2.5 opacity-60">
               <RadioGroupItem value="model" disabled className="mt-0.5" />
               <span className="text-sm">

@@ -144,7 +144,8 @@ export function StepGenerate(props: Props) {
             {t("export.button")}
           </Button>
           {result.codes.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("generate.opt1.perScenario")}>
+            <fieldset className="flex flex-wrap gap-1.5 border-0 p-0">
+              <legend className="sr-only">{t("generate.opt1.perScenario")}</legend>
               {result.codes.map((code) => (
                 <Button
                   key={code}
@@ -156,7 +157,7 @@ export function StepGenerate(props: Props) {
                   {code}
                 </Button>
               ))}
-            </div>
+            </fieldset>
           )}
         </OptionCard>
 
@@ -232,18 +233,12 @@ export function StepGenerate(props: Props) {
                         })}
                 </p>
                 {publish.neon === "active" && (
-                  <div
-                    className="mt-1.5 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-border"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={publish.total}
-                    aria-valuenow={publish.sent}
-                  >
-                    <div
-                      className="h-full rounded-full bg-brand transition-[width] duration-300"
-                      style={{ width: `${publish.total ? (publish.sent / publish.total) * 100 : 0}%` }}
-                    />
-                  </div>
+                  <progress
+                    className="mt-1.5 block h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:bg-brand [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-brand [&::-webkit-progress-value]:transition-[width]"
+                    max={publish.total || 1}
+                    value={publish.sent}
+                    aria-label={t("publish.timeline.neon")}
+                  />
                 )}
                 {publish.neon === "error" && (
                   <Button className="mt-2" variant="outline" size="sm" onClick={props.onRetryPublish}>
