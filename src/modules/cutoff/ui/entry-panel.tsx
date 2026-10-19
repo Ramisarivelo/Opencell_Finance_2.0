@@ -1,5 +1,6 @@
 "use client";
 import { CircleCheck, ExternalLink, FileJson2, RefreshCw, ShieldAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -26,11 +27,10 @@ import {
 } from "@/components/ui/dialog";
 import { Progress, ProgressLabel, ProgressValue } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { frDate, frMoney, frMonth } from "@/lib/core/format";
+import { useFormat } from "@/i18n/use-format";
 import { checkEntryAction, type EntryPreparation, prepareEntryAction, publishEntryAction } from "../actions";
 import type { EntryCheck } from "../entry";
-
-const MATCH_LABEL = { opencell: "Convention Opencell", libelle: "Libellé", compte: "Compte" } as const;
+import { localizeMessage } from "./localize";
 
 /**
  * Écriture Pennylane (PCA, FAE) : contrôle d'existence bloquant, génération avec
@@ -51,6 +51,8 @@ export function EntryPanel({
   canGenerate: boolean;
   generateHint: string | null;
 }) {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
   const [check, setCheck] = useState<EntryCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
@@ -66,11 +68,11 @@ export function EntryPanel({
     try {
       setCheck(await checkEntryAction(type, month));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
     } finally {
       setChecking(false);
     }
-  }, [type, month]);
+  }, [type, month, t]);
 
   useEffect(() => {
     setCheck(null);
@@ -87,13 +89,13 @@ export function EntryPanel({
       const result = await prepareEntryAction(type, month);
       if (result.status === "blocked") {
         setCheck(result.check);
-        toast.error("Génération bloquée : une écriture existe déjà pour cette clôture.");
+        toast.error(t("entry.blockedToast"));
       } else {
         setCheck(result.check);
         setPrepared(result);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
     } finally {
       setWorking(false);
     }
@@ -109,21 +111,21 @@ export function EntryPanel({
         if (outcome.status === "blocked") {
           setCheck(outcome.check);
           setPrepared(null);
-          toast.error("Publication bloquée : une écriture existe déjà pour cette clôture.");
+          toast.error(t("entry.publishBlockedToast"));
           return;
         }
         if (outcome.status === "dry_run") {
-          setDryRun(outcome.reason);
-          toast.success("Simulation enregistrée : aucune écriture n’a été envoyée à Pennylane.");
+          setDryRun(localizeMessage(t, outcome.reason));
+          toast.success(t("entry.dryRunToast"));
           return;
         }
         const p = outcome.progress;
         setPublishing({
-          label: p.label ?? "Publication",
+          label: t("entry.publishingLabel", { type }),
           percent: p.total > 0 ? Math.round((p.processed / p.total) * 100) : null,
         });
         if (outcome.status !== "in_progress") {
-          toast.success(`Écriture ${type} publiée dans Pennylane (n° ${outcome.remoteId ?? "?"}).`);
+          toast.success(t("entry.publishedToast", { type, id: outcome.remoteId ?? "?" }));
           setPrepared(null);
           setPublishing(null);
           await runCheck();
@@ -131,7 +133,7 @@ export function EntryPanel({
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(localizeMessage(t, e instanceof Error ? e.message : String(e)));
     } finally {
       setWorking(false);
     }
@@ -142,37 +144,35 @@ export function EntryPanel({
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Écriture Pennylane · {type}</CardTitle>
+        <CardTitle>{t("entry.title", { type })}</CardTitle>
         <CardDescription>
-          Contrôle de l’existant, génération de l’écriture de {frMonth(month, true)} puis publication. Journal
-          SIT, compte {type === "PCA" ? "4871" : "4181 / 44587"}.
+          {t("entry.description", {
+            month: f.month(month, true),
+            accounts: type === "PCA" ? "4871" : "4181 / 44587",
+          })}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {checking && !check && (
-          <p className="text-sm text-muted-foreground">Contrôle des écritures existantes dans Pennylane…</p>
-        )}
+        {checking && !check && <p className="text-sm text-muted-foreground">{t("entry.checking")}</p>}
         {check && blocked && <BlockedAlert check={check} />}
         {check && !blocked && check.verified && check.existing.length === 0 && !check.resumable && (
           <p className="flex items-center gap-2 text-sm text-success">
             <CircleCheck className="size-4" strokeWidth={1.8} />
-            Aucune écriture {type} trouvée dans Pennylane pour {frMonth(month, true)} ({check.requests}{" "}
-            appels).
+            {t("entry.noneFound", { type, month: f.month(month, true), requests: check.requests })}
           </p>
         )}
         {check?.resumable && (
           <Alert>
             <ShieldAlert strokeWidth={1.8} />
-            <AlertTitle>Publication interrompue</AlertTitle>
+            <AlertTitle>{t("entry.interruptedTitle")}</AlertTitle>
             <AlertDescription>
-              Une écriture {type} a été créée dans Pennylane (n° {check.registry?.remoteId}) mais la
-              vérification ou l’analytique est incomplète. Reprenez pour la compléter sans la recréer.
+              {t("entry.interruptedBody", { type, id: check.registry?.remoteId ?? "?" })}
             </AlertDescription>
           </Alert>
         )}
         {check && !blocked && !check.verified && check.error && (
           <p role="alert" className="text-sm text-destructive">
-            {check.error}
+            {localizeMessage(t, check.error)}
           </p>
         )}
         {error && (
@@ -183,11 +183,11 @@ export function EntryPanel({
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" disabled={checking || working} onClick={runCheck}>
             <RefreshCw className={checking ? "animate-spin" : undefined} strokeWidth={1.8} />
-            Revérifier Pennylane
+            {t("entry.recheck")}
           </Button>
           {check?.resumable ? (
             <Button variant="secondary" disabled={working} onClick={() => setConfirm(true)}>
-              Reprendre la publication
+              {t("entry.resume")}
             </Button>
           ) : (
             <Button
@@ -196,20 +196,16 @@ export function EntryPanel({
               onClick={generate}
             >
               <FileJson2 strokeWidth={1.8} />
-              Générer l’écriture {type}
+              {t("entry.generate", { type })}
             </Button>
           )}
-          {dirty && (
-            <span className="text-sm text-muted-foreground">
-              Enregistrez le brouillon pour générer l’écriture.
-            </span>
-          )}
+          {dirty && <span className="text-sm text-muted-foreground">{t("entry.saveToGenerate")}</span>}
           {!dirty && !canGenerate && generateHint && (
             <span className="text-sm text-muted-foreground">{generateHint}</span>
           )}
         </div>
         {publishing && (
-          <Progress value={publishing.percent} aria-label="Avancement de la publication">
+          <Progress value={publishing.percent} aria-label={t("entry.publishingAria")}>
             <ProgressLabel>{publishing.label}</ProgressLabel>
             <ProgressValue>
               {() => (publishing.percent === null ? "…" : `${publishing.percent} %`)}
@@ -223,29 +219,35 @@ export function EntryPanel({
           {prepared && (
             <>
               <DialogHeader>
-                <DialogTitle>Écriture {type} à publier</DialogTitle>
+                <DialogTitle>{t("entry.dialog.title", { type })}</DialogTitle>
                 <DialogDescription>
-                  Charge utile exacte envoyée à Pennylane pour la clôture du{" "}
-                  {frDate(prepared.preview.closingDate)} (révision du brouillon {prepared.preview.revision}).
+                  {t("entry.dialog.description", {
+                    date: f.date(prepared.preview.closingDate),
+                    revision: prepared.preview.revision,
+                  })}
                 </DialogDescription>
               </DialogHeader>
               <PreviewBody prepared={prepared} />
               {dryRun && (
                 <Alert>
                   <ShieldAlert strokeWidth={1.8} />
-                  <AlertTitle>Simulation enregistrée</AlertTitle>
-                  <AlertDescription>{dryRun} Aucune écriture n’a été envoyée à Pennylane.</AlertDescription>
+                  <AlertTitle>{t("entry.dialog.dryRunTitle")}</AlertTitle>
+                  <AlertDescription>{t("entry.dialog.dryRunBody", { reason: dryRun })}</AlertDescription>
                 </Alert>
               )}
               <DialogFooter>
                 <Button variant="outline" disabled={working} onClick={() => setPrepared(null)}>
-                  Fermer
+                  {t("entry.dialog.close")}
                 </Button>
                 <Button
                   disabled={working || prepared.preview.payloadError !== null}
                   onClick={() => (writes ? setConfirm(true) : publish())}
                 >
-                  {working ? "En cours…" : writes ? "Publier dans Pennylane" : "Simuler la publication"}
+                  {working
+                    ? t("entry.dialog.working")
+                    : writes
+                      ? t("entry.dialog.publish")
+                      : t("entry.dialog.simulate")}
                 </Button>
               </DialogFooter>
             </>
@@ -256,15 +258,14 @@ export function EntryPanel({
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publier l’écriture {type} dans Pennylane ?</AlertDialogTitle>
+            <AlertDialogTitle>{t("entry.confirm.title", { type })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action crée une écriture comptable dans Pennylane pour {frMonth(month, true)}. Elle ne
-              peut pas être rejouée : une seconde publication du même mois est refusée.
+              {t("entry.confirm.body", { month: f.month(month, true) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={publish}>Publier</AlertDialogAction>
+            <AlertDialogCancel>{t("entry.confirm.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={publish}>{t("entry.confirm.action")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -273,13 +274,20 @@ export function EntryPanel({
 }
 
 function BlockedAlert({ check }: { check: EntryCheck }) {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
+  // Motifs codés traduits ; le message d'erreur Pennylane (s'il y en a un) est localisé par motif connu.
+  const messages = [
+    ...check.blockers.map((b) => t(`entry.blockers.${b.code}`, b.params)),
+    ...(check.error ? [localizeMessage(t, check.error)] : []),
+  ];
   return (
     <Alert variant="destructive" aria-live="polite">
       <ShieldAlert strokeWidth={1.8} />
-      <AlertTitle>Génération et publication bloquées</AlertTitle>
+      <AlertTitle>{t("entry.blockedTitle")}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc space-y-1 pl-4">
-          {check.messages.map((message) => (
+          {messages.map((message) => (
             <li key={message}>{message}</li>
           ))}
         </ul>
@@ -288,12 +296,12 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Écriture</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Libellé</TableHead>
-                  <TableHead>Pièce</TableHead>
-                  <TableHead className="text-right">Montant</TableHead>
-                  <TableHead>Reconnue par</TableHead>
+                  <TableHead>{t("entry.table.entry")}</TableHead>
+                  <TableHead>{t("entry.table.date")}</TableHead>
+                  <TableHead>{t("entry.table.label")}</TableHead>
+                  <TableHead>{t("entry.table.piece")}</TableHead>
+                  <TableHead className="text-right">{t("entry.table.amount")}</TableHead>
+                  <TableHead>{t("entry.table.matchedBy")}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -301,18 +309,18 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
                 {check.existing.map((entry) => (
                   <TableRow key={entry.id}>
                     <TableCell className="figure">{entry.id}</TableCell>
-                    <TableCell>{frDate(entry.date)}</TableCell>
+                    <TableCell>{f.date(entry.date)}</TableCell>
                     <TableCell className="max-w-64 truncate" title={entry.label}>
                       {entry.label || "—"}
                     </TableCell>
                     <TableCell>{entry.pieceNumber || "—"}</TableCell>
                     <TableCell className="figure text-right">
-                      {entry.amount ? frMoney(entry.amount) : "—"}
+                      {entry.amount ? f.money(entry.amount) : "—"}
                     </TableCell>
                     <TableCell className="space-x-1">
                       {entry.matchedBy.map((m) => (
                         <Badge key={m} variant="secondary">
-                          {MATCH_LABEL[m]}
+                          {t(`entry.match.${m}`)}
                         </Badge>
                       ))}
                     </TableCell>
@@ -324,7 +332,7 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Ouvrir <ExternalLink className="size-3" strokeWidth={1.8} />
+                          {t("entry.table.open")} <ExternalLink className="size-3" strokeWidth={1.8} />
                         </a>
                       )}
                     </TableCell>
@@ -340,33 +348,42 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
 }
 
 function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { status: "ready" }> }) {
+  const t = useTranslations("cutoff");
+  const f = useFormat();
   const { preview, writesEnabled, guardReason } = prepared;
   const entry = preview.preview;
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap gap-2">
-        <Badge variant="info">Journal {entry.journal_code}</Badge>
-        <Badge variant="info">Date {frDate(entry.date)}</Badge>
-        <Badge variant="info">Pièce {entry.piece_number}</Badge>
+        <Badge variant="info">{t("entry.preview.journal", { code: entry.journal_code })}</Badge>
+        <Badge variant="info">{t("entry.preview.date", { date: f.date(entry.date) })}</Badge>
+        <Badge variant="info">{t("entry.preview.piece", { piece: entry.piece_number })}</Badge>
         <Badge variant="info">{entry.label}</Badge>
         <Badge variant={preview.balance.balanced ? "success" : "danger"}>
-          Débit {frMoney(preview.balance.totalDebit)} · Crédit {frMoney(preview.balance.totalCredit)} ·{" "}
-          {preview.balance.balanced ? "équilibrée" : `écart ${frMoney(preview.balance.difference)}`}
+          {t("entry.preview.balance", {
+            debit: f.money(preview.balance.totalDebit),
+            credit: f.money(preview.balance.totalCredit),
+            state: preview.balance.balanced
+              ? t("entry.preview.balanced")
+              : t("entry.preview.gap", { difference: f.money(preview.balance.difference) }),
+          })}
         </Badge>
         <Badge variant={writesEnabled ? "danger" : "warning"}>
-          {writesEnabled ? "Écriture réelle activée" : "Simulation : rien n’est envoyé"}
+          {writesEnabled ? t("entry.preview.writes") : t("entry.preview.simulation")}
         </Badge>
       </div>
-      {!writesEnabled && guardReason && <p className="text-muted-foreground">{guardReason}</p>}
+      {!writesEnabled && guardReason && (
+        <p className="text-muted-foreground">{localizeMessage(t, guardReason)}</p>
+      )}
       {preview.payloadError && (
         <p role="alert" className="text-destructive">
-          Charge utile à identifiants indisponible : {preview.payloadError}
+          {t("entry.preview.payloadError", { error: localizeMessage(t, preview.payloadError) })}
         </p>
       )}
       {preview.warnings.length > 0 && (
         <ul className="list-disc pl-5 text-warning">
           {preview.warnings.map((w) => (
-            <li key={w}>{w}</li>
+            <li key={w}>{localizeMessage(t, w)}</li>
           ))}
         </ul>
       )}
@@ -374,11 +391,11 @@ function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { statu
         <Table>
           <TableHeader className="sticky top-0 bg-card">
             <TableRow>
-              <TableHead>Compte</TableHead>
-              <TableHead>Libellé</TableHead>
-              <TableHead className="text-right">Débit</TableHead>
-              <TableHead className="text-right">Crédit</TableHead>
-              <TableHead>Catégorie analytique</TableHead>
+              <TableHead>{t("entry.preview.account")}</TableHead>
+              <TableHead>{t("entry.preview.label")}</TableHead>
+              <TableHead className="text-right">{t("entry.preview.debit")}</TableHead>
+              <TableHead className="text-right">{t("entry.preview.credit")}</TableHead>
+              <TableHead>{t("entry.preview.category")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -390,10 +407,10 @@ function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { statu
                   {line.label}
                 </TableCell>
                 <TableCell className="figure text-right">
-                  {Number(line.debit) ? frMoney(line.debit) : "—"}
+                  {Number(line.debit) ? f.money(line.debit) : "—"}
                 </TableCell>
                 <TableCell className="figure text-right">
-                  {Number(line.credit) ? frMoney(line.credit) : "—"}
+                  {Number(line.credit) ? f.money(line.credit) : "—"}
                 </TableCell>
                 <TableCell>
                   {line.category ? `${line.category.family} / ${line.category.label}` : "—"}
@@ -405,8 +422,11 @@ function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { statu
       </div>
       <details open={!writesEnabled}>
         <summary className="cursor-pointer text-muted-foreground">
-          Charge utile JSON (
-          {preview.payload ? "identifiants Pennylane résolus" : "numéros de compte, non résolue"})
+          {t("entry.preview.payload", {
+            state: preview.payload
+              ? t("entry.preview.payloadResolved")
+              : t("entry.preview.payloadUnresolved"),
+          })}
         </summary>
         <pre className="figure mt-2 max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs">
           {JSON.stringify(preview.payload ?? entry, null, 2)}

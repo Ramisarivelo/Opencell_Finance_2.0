@@ -38,8 +38,14 @@ function text(value: unknown): string {
   return isBlank(value) ? "" : cleanText(value);
 }
 
-function problem(line: number, code: string, severity: Severity, message: string): Problem {
-  return { line, code, severity, message };
+function problem(
+  line: number,
+  code: string,
+  severity: Severity,
+  message: string,
+  params?: Problem["params"],
+): Problem {
+  return params ? { line, code, severity, message, params } : { line, code, severity, message };
 }
 
 export function validateAae(
@@ -187,7 +193,7 @@ export function validateAae(
     ]);
     const first = duplicates.get(key);
     if (first !== undefined) {
-      found.push(problem(line, "A14_DUPLICATE", "bloquant", `doublon exact de la ligne ${first}`));
+      found.push(problem(line, "A14_DUPLICATE", "bloquant", `doublon exact de la ligne ${first}`, { first }));
     } else {
       duplicates.set(key, line);
     }
@@ -216,6 +222,7 @@ export function validateAae(
               "A16_CONTROL_MISMATCH",
               "avertissement",
               `écart entre le ${name} du fichier et le ${name} recalculé`,
+              { name },
             ),
           );
         }

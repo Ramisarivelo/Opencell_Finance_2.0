@@ -135,10 +135,8 @@ export async function simulateCutoff(action: ActionCode, month: string) {
     entityId: month,
     after: { revision: state.revision, balance, lines: journal.lines },
   });
-  return {
-    message: `Simulation : ${journal.lines.length} lignes équilibrées. Aucune écriture envoyée à Pennylane.`,
-    balance,
-  };
+  // Le message affiché est composé côté interface, dans la langue choisie.
+  return { lines: journal.lines.length, balance };
 }
 
 // ------------------------------------------------------------------ écriture Pennylane (PCA, FAE)
