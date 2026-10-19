@@ -12,8 +12,7 @@
     "closingLabel": "Closing month",
     "none": "No source selected",
     "facts": "{count, plural, one {# Fact_Revenue line} other {# Fact_Revenue lines}}",
-    "factsMissing": "Refresh Fact_Revenue from Data sources.",
-    "readIssues": "{errors, plural, =0 {} one {# blocking error in the file. } other {# blocking errors in the file. }}{warnings, plural, =0 {} one {# warning.} other {# warnings.}}"
+    "factsMissing": "Refresh Fact_Revenue from Data sources."
   },
   "kpi": {
     "rows": "Rows generated",
@@ -38,10 +37,7 @@
     "action": "Complete"
   },
   "checks": {
-    "summary": "Checks and decisions ({count})",
-    "sourceTitle": "File checks",
-    "row": "row {row}",
-    "location": "{message} ({where})"
+    "summary": "Checks and decisions ({count})"
   },
   "status": {
     "READY": "Ready",
@@ -93,7 +89,7 @@
     "INVALID_EXTENSION": "Unsupported format: an .xlsx file is expected.",
     "FILE_UNREADABLE": "The file is empty or exceeds the 30 MB limit.",
     "INVALID_WORKBOOK": "Workbook unreadable, damaged or encrypted.",
-    "NO_DATA": "No usable MRR detail row found.",
+    "NO_DATA": "No data to bill.",
     "NO_PERIODS": "No valid monthly column found.",
     "MISSING_SCENARIO": "Scenario sheet missing.",
     "DUPLICATE_SCENARIO": "Several sheets match the same scenario.",
@@ -135,13 +131,18 @@
     "SERVICES_TOTAL": "Services lines ≠ NON RECURRING REVENUE total.",
     "CUSTOMER_REVENUE": "REVENUE BY CUSTOMER ≠ licences + services.",
     "CLOSING_AMBIGUOUS": "The Summary cannot distinguish several months (identical Closing MRR and YTD movements): the latest is used. Correct it in “Closing month” if needed.",
-    "CLOSING_UNKNOWN": "Closing month not found (no Summary, no YYMM sheet prefix, no YYYYMMDD date in the file name): specify it before generating.",
+    "CLOSING_UNKNOWN": "Closing month unknown: specify it (parameter or interface) before generating.",
     "CLOSING_FROM_FILENAME": "Closing month read from the file name: the Summary could not confirm it. To be checked.",
     "CLOSING_MONTH_CONFLICT": "The YYMM prefixes of the scenario sheets differ: closing month to be specified.",
     "CLOSING_SOURCE_CONFLICT": "The file name and the Summary indicate different closing months: the Summary month is used.",
     "SUMMARY_CLOSING_INCONCLUSIVE": "The Summary “YTD” Net MRR matches no month’s total Closing MRR (or the scenarios disagree): closing month not derived from the Summary.",
     "CACHED_FORMULAS": "Formulas are read from their saved Excel results; freshness not certified and nothing recalculated.",
     "MISSING_FORMULA_CACHE": "Excel result missing: recalculate and save the workbook in Excel before importing.",
-    "UNMAPPED_COLUMN_DATA": "Value found under an empty header; kept in raw_data, not interpreted."
+    "UNMAPPED_COLUMN_DATA": "Value found under an empty header; kept in raw_data, not interpreted.",
+    "NO_DATA_SOURCE": "No usable MRR detail row found.",
+    "CLOSING_UNKNOWN_SOURCE": "Closing month not found (no Summary, no YYMM sheet prefix, no YYYYMMDD date in the file name): specify it before generating.",
+    "INVALID_INPUT": "The MRR must be validated before generation.",
+    "INVALID_CLOSING": "Closing month unreadable: {value}.",
+    "FACT_REVENUE_MISSING": "No Fact_Revenue invoice available: VAT, billable customer, payment delays and reclassification stay empty. Refresh the invoices before generating."
   }
 }

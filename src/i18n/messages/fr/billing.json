@@ -12,8 +12,7 @@
     "closingLabel": "Mois de clôture",
     "none": "Aucune source sélectionnée",
     "facts": "{count, plural, one {# ligne Fact_Revenue} other {# lignes Fact_Revenue}}",
-    "factsMissing": "Actualisez Fact_Revenue depuis Sources de données.",
-    "readIssues": "{errors, plural, =0 {} one {# erreur bloquante dans le fichier. } other {# erreurs bloquantes dans le fichier. }}{warnings, plural, =0 {} one {# avertissement.} other {# avertissements.}}"
+    "factsMissing": "Actualisez Fact_Revenue depuis Sources de données."
   },
   "kpi": {
     "rows": "Lignes générées",
@@ -38,10 +37,7 @@
     "action": "Compléter"
   },
   "checks": {
-    "summary": "Contrôles et décisions ({count})",
-    "sourceTitle": "Contrôles du fichier",
-    "row": "ligne {row}",
-    "location": "{message} ({where})"
+    "summary": "Contrôles et décisions ({count})"
   },
   "status": {
     "READY": "Prêt",
@@ -93,7 +89,7 @@
     "INVALID_EXTENSION": "Format non pris en charge : un fichier .xlsx est attendu.",
     "FILE_UNREADABLE": "Le fichier est vide ou dépasse la limite de 30 Mo.",
     "INVALID_WORKBOOK": "Classeur XLSX illisible, endommagé ou chiffré.",
-    "NO_DATA": "Aucune ligne de détail MRR exploitable trouvée.",
+    "NO_DATA": "Aucune donnée à facturer.",
     "NO_PERIODS": "Aucune colonne mensuelle valide trouvée.",
     "MISSING_SCENARIO": "Feuille de scénario absente.",
     "DUPLICATE_SCENARIO": "Plusieurs feuilles correspondent au même scénario.",
@@ -135,13 +131,18 @@
     "SERVICES_TOTAL": "Lignes de services ≠ Total NON RECURRING REVENUE.",
     "CUSTOMER_REVENUE": "REVENUE BY CUSTOMER ≠ licences + services.",
     "CLOSING_AMBIGUOUS": "Le Summary ne distingue pas plusieurs mois (Closing MRR et mouvements YTD identiques) : le dernier est retenu. À corriger dans « Mois de clôture » si besoin.",
-    "CLOSING_UNKNOWN": "Mois de clôture introuvable (ni Summary, ni feuilles AAMM, ni date AAAAMMJJ dans le nom du fichier) : le préciser avant la génération.",
+    "CLOSING_UNKNOWN": "Mois de clôture inconnu : le préciser (paramètre ou interface) avant la génération.",
     "CLOSING_FROM_FILENAME": "Mois de clôture lu dans le nom du fichier : le Summary n'a pas permis de le confirmer. À vérifier.",
     "CLOSING_MONTH_CONFLICT": "Les préfixes AAMM des feuilles scénario diffèrent : mois de clôture à préciser.",
     "CLOSING_SOURCE_CONFLICT": "Le nom du fichier et le Summary indiquent des mois de clôture différents : le mois du Summary est retenu.",
     "SUMMARY_CLOSING_INCONCLUSIVE": "Le Net MRR « YTD » du Summary ne correspond au Closing MRR total d'aucun mois (ou les scénarios divergent) : mois de clôture non déduit du Summary.",
     "CACHED_FORMULAS": "Les formules sont lues via leurs résultats Excel enregistrés ; fraîcheur non certifiée et aucun recalcul effectué.",
     "MISSING_FORMULA_CACHE": "Résultat Excel absent : recalculer et enregistrer le classeur dans Excel avant import.",
-    "UNMAPPED_COLUMN_DATA": "Valeur présente sous un en-tête vide ; conservée dans raw_data, non interprétée."
+    "UNMAPPED_COLUMN_DATA": "Valeur présente sous un en-tête vide ; conservée dans raw_data, non interprétée.",
+    "NO_DATA_SOURCE": "Aucune ligne de détail MRR exploitable trouvée.",
+    "CLOSING_UNKNOWN_SOURCE": "Mois de clôture introuvable (ni Summary, ni feuilles AAMM, ni date AAAAMMJJ dans le nom du fichier) : le préciser avant la génération.",
+    "INVALID_INPUT": "Le MRR doit être validé avant génération.",
+    "INVALID_CLOSING": "Mois de clôture illisible : {value}.",
+    "FACT_REVENUE_MISSING": "Aucune facture Fact_Revenue disponible : TVA, client facturé, délais de paiement et reclassement restent vides. Actualiser les factures avant de générer."
   }
 }

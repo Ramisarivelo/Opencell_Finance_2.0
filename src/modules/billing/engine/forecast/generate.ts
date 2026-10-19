@@ -113,17 +113,21 @@ export function generateForecast(
   if (source.errors.length || !source.metadata.valid) {
     result.errors = [
       ...source.errors,
-      generatedIssue("INVALID_INPUT", "Le MRR doit être validé avant génération."),
+      generatedIssue("INVALID_INPUT", "Le MRR doit être validé avant génération.", "ERROR", { params: {} }),
     ];
     return result;
   }
   if (!source.records.length) {
-    result.warnings.push(generatedIssue("NO_DATA", "Aucune donnée à facturer.", "WARNING"));
+    result.warnings.push(generatedIssue("NO_DATA", "Aucune donnée à facturer.", "WARNING", { params: {} }));
     return result;
   }
   const closing = resolveClosing(source, options.closing);
   if (closing === undefined) {
-    result.errors.push(generatedIssue("INVALID_CLOSING", `Mois de clôture illisible : ${options.closing}.`));
+    result.errors.push(
+      generatedIssue("INVALID_CLOSING", `Mois de clôture illisible : ${options.closing}.`, "ERROR", {
+        params: { value: String(options.closing ?? "") },
+      }),
+    );
     return result;
   }
   if (closing === null) {
@@ -132,6 +136,8 @@ export function generateForecast(
       generatedIssue(
         "CLOSING_UNKNOWN",
         "Mois de clôture inconnu : le préciser (paramètre ou interface) avant la génération.",
+        "ERROR",
+        { params: {} },
       ),
     );
     return result;
@@ -145,6 +151,7 @@ export function generateForecast(
         "Aucune facture Fact_Revenue disponible : TVA, client facturé, délais de paiement et reclassement " +
           "restent vides. Actualiser les factures avant de générer.",
         "WARNING",
+        { params: {} },
       ),
     );
   }

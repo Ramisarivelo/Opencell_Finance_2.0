@@ -51,7 +51,6 @@ export function BillingWorkspace() {
   let result: ReturnType<typeof generateForecast> | null = null;
   let candidates: CompletionCandidate[] = [];
   let computationError = "";
-  const sourceIssues = source ? [...source.errors, ...source.warnings] : [];
   if (source && reference && state)
     try {
       result = generateForecast(source, {
@@ -229,27 +228,18 @@ export function BillingWorkspace() {
           <details className="glass p-4">
             <summary>
               {t("checks.summary", {
-                count: result.errors.length + result.warnings.length + sourceIssues.length,
+                count: result.errors.length + result.warnings.length,
               })}
             </summary>
-            {sourceIssues.length > 0 && <p className="mt-2 text-sm font-medium">{t("checks.sourceTitle")}</p>}
-            {sourceIssues.map((e) => (
-              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}-${e.cell}`} className="mt-2 text-sm">
-                {e.code} — {text(e)}
-                {e.sheet || e.cell || e.row
-                  ? ` (${[e.sheet, e.cell ?? (e.row ? t("checks.row", { row: e.row }) : null)].filter(Boolean).join(" · ")})`
-                  : ""}
-              </p>
-            ))}
             {[...result.errors, ...result.warnings].map((e) => (
-              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}`} className="mt-2 text-sm">
+              <p key={`${e.code}-${e.message}-${e.sheet}-${e.row}-${e.scenario}`} className="mt-2 text-sm">
                 {e.code} — {text(e)}
               </p>
             ))}
             {result.decisions.map((d) => (
               <div key={d.decisionId} className="mt-3 border-t pt-2 text-sm">
                 <p className="font-medium">
-                  {d.scenario} · {d.endCustomer} · {d.projectCode} · {d.period}
+                  {d.scenario} · {d.endCustomer} · {d.projectCode} · {f.month(d.period)}
                 </p>
                 <p>{t(`status.${d.status}`)}</p>
                 {d.issues.map((issue) => (
