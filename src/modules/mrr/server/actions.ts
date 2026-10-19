@@ -14,7 +14,7 @@ import { type EditMeta, type EditRequest, inversePatch, planEdit } from "../engi
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
-import type { MovementType } from "../engine/schema";
+import { MOVEMENT_TYPES, type MovementType } from "../engine/schema";
 import { alignmentNotices, createMrrFromFacts, createMrrFromImport } from "./create";
 import {
   applyPatch,
@@ -22,11 +22,13 @@ import {
   createMrr,
   discardDraft,
   duplicateVersion,
+  extendHorizon,
   listChanges,
   listVersions,
   loadVersion,
   type MovementHistoryFilter,
   movementHistory,
+  removeLastHorizonYear,
   renameVersion,
   replaceDraftContent,
   validateVersion,
@@ -63,9 +65,10 @@ const editSchema = z.discriminatedUnion("kind", [
   z.object({
     ...editBase,
     kind: z.literal("movement"),
-    action: z.enum(["add", "modify", "cancel"]),
-    type: z.enum(["New", "Upsell", "Downsell", "Churn"]),
+    action: z.enum(["add", "modify", "cancel", "shift"]),
+    type: z.enum(MOVEMENT_TYPES),
     amount: amount.nullable().optional(),
+    toMonth: month.nullable().optional(),
   }),
   z.object({ ...editBase, kind: z.literal("level"), value: amount }),
   z.object({ kind: z.literal("attributes"), lineId: z.uuid(), update: attributes.partial() }),
@@ -375,8 +378,11 @@ const metaSchema = z.object({
     projectName: z.string().max(300).nullable(),
     product: z.string().max(300),
   }),
+  action: z.enum(["add", "modify", "cancel", "shift"]).optional(),
   month: month.optional(),
-  type: z.enum(["New", "Upsell", "Downsell", "Churn"]).optional(),
+  toMonth: month.optional(),
+  type: z.enum(MOVEMENT_TYPES).optional(),
+  toType: z.enum(MOVEMENT_TYPES).optional(),
   before: z.string().nullable().optional(),
   after: z.string().nullable().optional(),
 });
@@ -626,7 +632,7 @@ export async function mrrMovementHistory(versionId: string, filter: MovementHist
       projectCode: z.string().max(300).optional(),
       product: z.string().max(300).optional(),
       month: month.optional(),
-      type: z.enum(["New", "Upsell", "Downsell", "Churn"]).optional(),
+      type: z.enum(MOVEMENT_TYPES).optional(),
     })
     .parse(filter) as MovementHistoryFilter & { type?: MovementType };
   return movementHistory(db, data.version.mrrId, parsed);
@@ -655,4 +661,27 @@ export async function mrrCatalog(): Promise<CatalogItem[]> {
     frequency: i.frequency,
     vatPercent: i.vatPercent,
   }));
+}
+
+/** Budget d'une année future : prolonge l'horizon du brouillon jusqu'à décembre de `targetYear`. */
+export async function addMrrYear(versionId: string, revision: number, targetYear: number) {
+  const user = await requireUser();
+  const result = await extendHorizon(await getDb(), {
+    versionId: z.uuid().parse(versionId),
+    revision: z.number().int().positive().parse(revision),
+    targetYear: z.number().int().min(2000).max(2100).parse(targetYear),
+    actor: user.email,
+  });
+  return mrrState(result.versionId);
+}
+
+/** Retire la dernière année ajoutée si elle est intacte (sinon refus avec explication). */
+export async function removeMrrLastYear(versionId: string, revision: number) {
+  const user = await requireUser();
+  const result = await removeLastHorizonYear(await getDb(), {
+    versionId: z.uuid().parse(versionId),
+    revision: z.number().int().positive().parse(revision),
+    actor: user.email,
+  });
+  return mrrState(result.versionId);
 }

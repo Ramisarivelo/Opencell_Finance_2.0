@@ -133,6 +133,8 @@ export function Dashboard({
   computed,
   kpis,
   year,
+  years,
+  onYearChange,
   onOpenSheet,
   onGoTab,
 }: {
@@ -140,6 +142,8 @@ export function Dashboard({
   computed: ScenarioComputation;
   kpis: YearKpis;
   year: number;
+  years: number[];
+  onYearChange: (year: number) => void;
   onOpenSheet: (target: SheetTarget) => void;
   onGoTab: (tab: string) => void;
 }) {
@@ -246,7 +250,14 @@ export function Dashboard({
         />
       </div>
 
-      <BridgeTable data={data} kpis={kpis} year={year} onOpenSheet={onOpenSheet} />
+      <BridgeTable
+        data={data}
+        kpis={kpis}
+        year={year}
+        years={years}
+        onYearChange={onYearChange}
+        onOpenSheet={onOpenSheet}
+      />
     </div>
   );
 }
@@ -255,11 +266,15 @@ function BridgeTable({
   data,
   kpis,
   year,
+  years,
+  onYearChange,
   onOpenSheet,
 }: {
   data: VersionData;
   kpis: YearKpis;
   year: number;
+  years: number[];
+  onYearChange: (year: number) => void;
   onOpenSheet: (target: SheetTarget) => void;
 }) {
   const closing = data.closingMonth;
@@ -272,7 +287,31 @@ function BridgeTable({
             Cliquez sur un mouvement d'un mois de prévision pour l'ajouter, le modifier ou le supprimer.
           </p>
         </div>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          {years.length > 1 && (
+            <div
+              role="radiogroup"
+              aria-label="Exercice du pont"
+              className="inline-flex gap-1 rounded-lg bg-muted p-[3px]"
+            >
+              {years.map((y) => (
+                // biome-ignore lint/a11y/useSemanticElements: contrôle segmenté, boutons radio stylés.
+                <button
+                  key={y}
+                  type="button"
+                  role="radio"
+                  aria-checked={y === year}
+                  onClick={() => onYearChange(y)}
+                  className={cn(
+                    "figure inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium text-foreground/70 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    y === year && "bg-background text-foreground shadow-sm",
+                  )}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="inline-flex items-center gap-1">
             <LockKeyhole className="size-3" aria-hidden strokeWidth={1.8} /> Réel verrouillé
           </span>
