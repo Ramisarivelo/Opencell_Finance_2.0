@@ -80,6 +80,7 @@
     "DELAY_FROM_HISTORY": "{label}: no paid invoice for this customer, global average delay used ({days, plural, one {# day} other {# days}}).",
     "DELAY_MISSING": "{label}: payment delay unknown, expected payment date left empty.",
     "UNKNOWN_BILLING_MODE": "{label}: unknown billing frequency ({mode, select, none {(empty)} other {“{mode}”}}).",
+    "NEGATIVE_MRR_FUTURE": "{label}: negative MRR ({amount} €) in {month}, a month after the closing. Fix the MRR (only NBN and NBI customers may have a negative future MRR).",
     "RESIDUAL_MRR": "{label}: residual MRR ({amount} € over {month}) generated; check it in the MRR.",
     "DEAL_STATUS_MISSING": "Deal status missing from the v6 MRR and invoices: column left empty on {count, plural, one {# licence invoice} other {# licence invoices}}. Fill it in “Items to complete”.",
     "START_DATE_MISSING": "Row {line} {label}: Start date to be completed in the v6; first MRR month ({month}) used as a fallback.",

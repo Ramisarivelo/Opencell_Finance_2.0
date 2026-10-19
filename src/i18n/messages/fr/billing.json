@@ -80,6 +80,7 @@
     "DELAY_FROM_HISTORY": "{label} : aucune facture payée pour ce client, délai moyen global utilisé ({days} j).",
     "DELAY_MISSING": "{label} : délai de paiement inconnu, date de paiement prévue laissée vide.",
     "UNKNOWN_BILLING_MODE": "{label} : mode de facturation inconnu ({mode, select, none {(vide)} other {« {mode} »}}).",
+    "NEGATIVE_MRR_FUTURE": "{label} : MRR négatif ({amount} €) sur {month}, mois postérieur à la clôture. Corriger le MRR (seuls les clients NBN et NBI peuvent avoir un MRR futur négatif).",
     "RESIDUAL_MRR": "{label} : résidu de MRR ({amount} € sur {month}) généré ; à vérifier dans le MRR.",
     "DEAL_STATUS_MISSING": "Deal status absent du MRR v6 et des factures : colonne laissée vide sur {count} facture(s) de licence. Le compléter dans « Points à compléter ».",
     "START_DATE_MISSING": "Ligne n°{line} {label} : Start date à compléter dans la v6 ; 1er mois de MRR ({month}) utilisé en secours.",

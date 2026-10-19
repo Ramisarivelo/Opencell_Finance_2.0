@@ -272,12 +272,37 @@ export function computePaymentDelays(lines: FactRevenueLine[], today: IsoDate = 
 
 const isServices = (category: string | null) => norm(category).includes("service");
 
+export type ReferenceOptions = {
+  /**
+   * Écarte les écritures d'abonnement comptable (TransType « Accrual ») : ce ne sont pas des factures
+   * et elles portent parfois des dates postérieures à la clôture (TVA, client facturé erronés).
+   * Défaut : vrai. Les délais de paiement ne sont pas concernés (une écriture sans paiement n'y compte pas).
+   */
+  excludeAccruals?: boolean;
+  /** Ne retient que les factures datées au plus tard ce jour (ISO) ; défaut : aucune limite. */
+  cutoff?: IsoDate | null;
+  /**
+   * Paiements pris en compte pour les délais : « pennylane » (défaut) écarte les lignes Legacy (ancien
+   * système : comportement de paiement ancien, délais plus longs) ; « all » garde tout.
+   */
+  delaySources?: "pennylane" | "all";
+};
+
+const isAccrual = (line: FactRevenueLine) => norm(line.transType).includes("accrual");
+
 /** Construit la référence compacte depuis l'instantané Fact_Revenue (lignes réelles : Source = Pennylane ou Legacy). */
 export function buildInvoiceReference(
-  lines: FactRevenueLine[],
+  allLines: FactRevenueLine[],
   snapshot: FactRevenueSnapshotInfo | null = null,
   today: IsoDate = todayParis(),
+  options: ReferenceOptions = {},
 ): InvoiceReference {
+  const excludeAccruals = options.excludeAccruals ?? true;
+  const cutoff = options.cutoff ?? null;
+  const lines = allLines.filter(
+    (line) =>
+      !(excludeAccruals && isAccrual(line)) && !(cutoff && line.invoiceDate && line.invoiceDate > cutoff),
+  );
   const byCodeSub: Record<string, InvoiceProfile> = {};
   const byCode: Record<string, InvoiceProfile> = {};
   const byCustomerSub: Record<string, InvoiceProfile> = {};
@@ -311,12 +336,17 @@ export function buildInvoiceReference(
   }
   return {
     snapshot,
-    invoiceLines: lines.length,
+    invoiceLines: allLines.length,
     byCodeSub,
     byCode,
     byCustomerSub,
     byCustomerServices,
     customerHints,
-    delays: computePaymentDelays(lines, today),
+    delays: computePaymentDelays(
+      (options.delaySources ?? "pennylane") === "all"
+        ? allLines
+        : allLines.filter((l) => norm(l.source) !== "legacy"),
+      today,
+    ),
   };
 }
