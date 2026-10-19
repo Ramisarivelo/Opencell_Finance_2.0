@@ -51,7 +51,7 @@ src/
   requêtes et réponses à 4,5 Mo. Le serveur ne reçoit que des données structurées. Les exports
   Excel sont générés dans le navigateur (exceljs) et téléchargés.
 - **Sécurité** : chaque Server Action / route API commence par `await requireUser()`
-  (`@/lib/server/session`). L'acteur des journaux est `user.email`. Les secrets restent côté
+  (`@/lib/server/session`). L'acteur des journaux est `user.email`. Seule exception : `/api/powerbi/data/*` (lu par Power BI, jeton porteur `POWERBI_EXPORT_TOKEN`, voir `docs/powerbi-https.md`). Les secrets restent côté
   serveur (`import "server-only"`). Pennylane : lecture seule + simulation par défaut ; ne jamais
   contourner `validatePennylaneConfig`.
 - **Fonctions longues** (Pennylane N+1, Power BI) : traitement par lots bornés et reprise par
