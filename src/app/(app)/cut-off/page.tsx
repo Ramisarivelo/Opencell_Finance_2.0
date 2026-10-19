@@ -1,11 +1,12 @@
 import { CutoffWorkspace } from "@/modules/cutoff/workspace";
 export const maxDuration = 300;
 
-import { MODULES } from "@/modules/registry";
+import { getTranslations } from "next-intl/server";
 
-const entry = MODULES.find((m) => m.key === "cutoff");
-
-export const metadata = { title: entry?.title };
+export async function generateMetadata() {
+  const t = await getTranslations("shell");
+  return { title: t("nav.modules.cutoff.title") };
+}
 
 export default function Page() {
   return <CutoffWorkspace />;

@@ -13,12 +13,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { type ModuleEntry, SECTIONS } from "@/modules/registry";
-import { OpencellLogo, OpencellMark } from "./opencell-logo";
+import { AppTile } from "./app-tile";
 
 const ICONS: Record<ModuleEntry["icon"], LucideIcon> = {
   "chart-line": ChartLine,
@@ -33,6 +34,7 @@ const STORAGE_KEY = "opencell.sidebar.collapsed";
 
 /** Barre latérale 240 px, repliable à 64 px. Élément actif : pastille encre, icône orange. */
 export function AppSidebar() {
+  const t = useTranslations("shell");
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -63,20 +65,19 @@ export function AppSidebar() {
       )}
     >
       <div className={cn("flex h-14 items-center gap-2.5 px-3.5", collapsed && "justify-center px-0")}>
-        {collapsed ? (
-          <OpencellMark />
-        ) : (
+        <AppTile />
+        {!collapsed && (
           <div className="min-w-0 leading-tight">
-            <OpencellLogo className="h-[18px]" />
-            <div className="mt-1 truncate text-xs text-muted-foreground">Finance</div>
+            <div className="truncate font-heading text-[15px] font-bold text-ink">Opencell</div>
+            <div className="truncate text-xs text-muted-foreground">Finance</div>
           </div>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Modules">
+      <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label={t("nav.label")}>
         {SECTIONS.map((section) => (
-          <div key={section.label} className="mb-4">
-            {!collapsed && <div className="eyebrow mb-1.5 px-2.5">{section.label}</div>}
+          <div key={section.id} className="mb-4">
+            {!collapsed && <div className="eyebrow mb-1.5 px-2.5">{t(`nav.sections.${section.id}`)}</div>}
             <ul className="space-y-0.5">
               {section.modules.map((module) => {
                 const Icon = ICONS[module.icon];
@@ -100,10 +101,12 @@ export function AppSidebar() {
                       )}
                       strokeWidth={1.8}
                     />
-                    {!collapsed && <span className="min-w-0 flex-1 truncate">{module.title}</span>}
+                    {!collapsed && (
+                      <span className="min-w-0 flex-1 truncate">{t(`nav.modules.${module.key}.title`)}</span>
+                    )}
                     {!collapsed && module.status === "soon" && (
                       <Badge variant="secondary" className="h-[18px] px-1.5 text-[10.5px]">
-                        Bientôt
+                        {t("nav.soon")}
                       </Badge>
                     )}
                   </Link>
@@ -113,7 +116,7 @@ export function AppSidebar() {
                     {collapsed ? (
                       <Tooltip>
                         <TooltipTrigger render={link} />
-                        <TooltipContent side="right">{module.title}</TooltipContent>
+                        <TooltipContent side="right">{t(`nav.modules.${module.key}.title`)}</TooltipContent>
                       </Tooltip>
                     ) : (
                       link
@@ -134,14 +137,14 @@ export function AppSidebar() {
             "flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-ink",
             collapsed && "justify-center px-0",
           )}
-          aria-label={collapsed ? "Déplier la barre latérale" : "Replier la barre latérale"}
+          aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
         >
           {collapsed ? (
             <PanelLeftOpen className="size-4" strokeWidth={1.8} />
           ) : (
             <>
               <PanelLeftClose className="size-4" strokeWidth={1.8} />
-              <span>Replier</span>
+              <span>{t("nav.collapseShort")}</span>
             </>
           )}
         </button>

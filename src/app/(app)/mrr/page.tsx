@@ -1,9 +1,10 @@
+import { getTranslations } from "next-intl/server";
 import { MrrWorkspace } from "@/modules/mrr/workspace";
-import { MODULES } from "@/modules/registry";
 
-const entry = MODULES.find((m) => m.key === "mrr");
-
-export const metadata = { title: entry?.title };
+export async function generateMetadata() {
+  const t = await getTranslations("shell");
+  return { title: t("nav.modules.mrr.title") };
+}
 
 /** `?v=<id de version>` rouvre directement une version (lien partageable, rechargement). */
 export default async function Page({ searchParams }: { searchParams: Promise<{ v?: string | string[] }> }) {
