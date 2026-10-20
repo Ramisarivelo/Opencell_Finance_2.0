@@ -1,5 +1,7 @@
 {
-  "meta": { "description": "MRR, facturation prévisionnelle, cut-off et recouvrement Opencell." },
+  "meta": {
+    "description": "MRR, facturation prévisionnelle, cut-off et recouvrement Opencell."
+  },
   "nav": {
     "label": "Modules",
     "open": "Ouvrir la navigation",
@@ -37,7 +39,7 @@
       },
       "data": {
         "title": "Sources de données",
-        "summary": "Factures Fact_Revenue, connexions Power BI et Pennylane."
+        "summary": "Connexions Power BI, Pennylane et export de Fact_Revenue."
       }
     }
   },
@@ -71,19 +73,7 @@
   },
   "data": {
     "title": "Sources de données",
-    "description": "Factures réelles Fact_Revenue (Power BI) et état des connexions externes.",
-    "kpi": {
-      "lines": "Lignes de factures",
-      "linesContext": "Source = Pennylane ou Legacy",
-      "noExtraction": "Aucune extraction",
-      "lastInvoice": "Dernière facture",
-      "lastInvoiceContext": "Date de facture la plus récente",
-      "extraction": "Extraction",
-      "by": "par {user}",
-      "refreshToLoad": "Actualiser pour charger",
-      "dataset": "Jeu de données",
-      "datasetContext": "Modèle sémantique Opencell"
-    },
+    "description": "État des connexions externes et export Excel des tables Power BI.",
     "connections": "Connexions",
     "entra": "Connexion des utilisateurs et accès applicatif Power BI (TENANT_ID, CLIENT_ID, CLIENT_SECRET).",
     "powerBiConfigured": "Espace de travail {workspace}{hasDataset, select, yes {, jeu {dataset}} other {, jeu découvert automatiquement}}.",
@@ -98,6 +88,13 @@
       "writeEnabled": "Écriture active",
       "connected": "Connectée",
       "local": "Locale"
+    },
+    "export": {
+      "title": "Exports Excel Power BI",
+      "description": "Lecture en direct dans le modèle Power BI ; le classeur est généré dans votre navigateur.",
+      "button": "Exporter {table}",
+      "pending": "Export…",
+      "success": "{table} exporté : {count, plural, one {# ligne} other {# lignes}}."
     }
   }
 }

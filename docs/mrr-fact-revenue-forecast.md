@@ -150,10 +150,14 @@ précédent, nouveau code supérieur à 25 % du MRR total précédent, MRR total
 référence (classeur, brouillon précédent ou mois réels). Les avis sont affichés (rouge pour le dépassement de
 référence), journalisés avec la version et ajoutés au rapport.
 
-## Contrôle Fact_Revenue (page Sources de données)
+## Page Sources de données
 
-Panneau serveur calculé depuis les instantanés : lignes et Σ MRR par Source × Scénario × Period, valeurs
-distinctes de Source / TransType / Scenario, lignes à MRR vide ou illisible, périodes illisibles, doublons,
-recherche d'un Long code (MRR par sous-catégorie et mouvement détecté chaque mois, avec une clôture au choix),
-export CSV du tableau mensuel (`/api/mrr/diagnostic`) et choix des sources de prévision retenues. Requêtes DAX
-de comparaison : [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md).
+La page n'affiche plus que l'état des connexions (Microsoft Entra ID, Power BI, Pennylane, Neon), le bouton
+« Actualiser les factures » et deux exports Excel. Le panneau de contrôle Fact_Revenue (agrégats, recherche
+d'un Long code, export CSV `/api/mrr/diagnostic`, choix des sources de prévision) a été supprimé ; les requêtes DAX
+de comparaison restent dans [fact-revenue-mrr-diagnostic.md](fact-revenue-mrr-diagnostic.md).
+
+**Exports Excel** (`POST /api/powerbi/export`) : `Fact_Revenue` et `Fact_Revenue_Monthly` sont lues en direct
+dans le modèle Power BI (toutes colonnes, toutes lignes, liste blanche de tables). Une table qui dépasse les limites
+d'Execute Queries est découpée par préfixe de Long code (sinon de la première colonne texte), partition par
+partition, sous le pilotage du navigateur ; le classeur .xlsx est généré dans le navigateur.

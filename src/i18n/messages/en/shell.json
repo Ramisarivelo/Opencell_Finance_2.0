@@ -1,5 +1,7 @@
 {
-  "meta": { "description": "MRR, forecast billing, cut-off and collections for Opencell." },
+  "meta": {
+    "description": "MRR, forecast billing, cut-off and collections for Opencell."
+  },
   "nav": {
     "label": "Modules",
     "open": "Open navigation",
@@ -37,7 +39,7 @@
       },
       "data": {
         "title": "Data sources",
-        "summary": "Fact_Revenue invoices, Power BI and Pennylane connections."
+        "summary": "Power BI and Pennylane connections, Fact_Revenue export."
       }
     }
   },
@@ -71,19 +73,7 @@
   },
   "data": {
     "title": "Data sources",
-    "description": "Actual Fact_Revenue invoices (Power BI) and the status of external connections.",
-    "kpi": {
-      "lines": "Invoice lines",
-      "linesContext": "Source = Pennylane or Legacy",
-      "noExtraction": "No extraction yet",
-      "lastInvoice": "Latest invoice",
-      "lastInvoiceContext": "Most recent invoice date",
-      "extraction": "Extraction",
-      "by": "by {user}",
-      "refreshToLoad": "Refresh to load",
-      "dataset": "Dataset",
-      "datasetContext": "Opencell semantic model"
-    },
+    "description": "Status of external connections and Excel export of Power BI tables.",
     "connections": "Connections",
     "entra": "User sign-in and application access to Power BI (TENANT_ID, CLIENT_ID, CLIENT_SECRET).",
     "powerBiConfigured": "Workspace {workspace}{hasDataset, select, yes {, dataset {dataset}} other {, dataset discovered automatically}}.",
@@ -98,6 +88,13 @@
       "writeEnabled": "Writes enabled",
       "connected": "Connected",
       "local": "Local"
+    },
+    "export": {
+      "title": "Power BI Excel exports",
+      "description": "Read live from the Power BI model; the workbook is generated in your browser.",
+      "button": "Export {table}",
+      "pending": "Exporting…",
+      "success": "{table} exported: {count, plural, one {# row} other {# rows}}."
     }
   }
 }

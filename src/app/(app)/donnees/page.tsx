@@ -1,17 +1,10 @@
-import { desc } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { FactRevenueRefreshButton } from "@/components/shared/fact-revenue-refresh-button";
-import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
-import { getFormat } from "@/i18n/get-format";
-import { addMonths, todayParis } from "@/lib/core/dates";
-import { getDb } from "@/lib/db";
-import { factRevenueSnapshot } from "@/lib/db/schema";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
 import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
-import { loadDiagnostics, lookupCodes } from "@/modules/mrr/server/diagnostics";
-import { FactDiagnosticsPanel } from "@/modules/mrr/ui/fact-diagnostics";
+import { PowerBiTableExport } from "@/modules/donnees/ui/powerbi-table-export";
 
 export async function generateMetadata() {
   const t = await getTranslations("shell");
@@ -26,34 +19,8 @@ function Status({ ok, label, t }: { ok: boolean; label?: string; t: (key: string
   );
 }
 
-export default async function DataSourcesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ code?: string; closing?: string }>;
-}) {
-  const params = await searchParams;
+export default async function DataSourcesPage() {
   const t = await getTranslations("shell");
-  const f = await getFormat();
-  const query = (params.code ?? "").trim().slice(0, 60);
-  const closing = /^20\d{2}-(0[1-9]|1[0-2])$/.test(params.closing ?? "")
-    ? (params.closing as string)
-    : addMonths(todayParis().slice(0, 7), -1);
-  const db = await getDb();
-  const diagnostics = await loadDiagnostics(db, closing);
-  const lookup = query
-    ? lookupCodes(
-        diagnostics.real_,
-        diagnostics.forecast_,
-        query,
-        closing,
-        diagnostics.forecast.selectedSources,
-      )
-    : null;
-  const [snapshot] = await db
-    .select()
-    .from(factRevenueSnapshot)
-    .orderBy(desc(factRevenueSnapshot.fetchedAt))
-    .limit(1);
   const microsoft = microsoftConfig();
   let powerBi: ReturnType<typeof powerBiConfig> = null;
   let powerBiError: string | null = null;
@@ -71,29 +38,6 @@ export default async function DataSourcesPage({
         description={t("data.description")}
         actions={powerBi ? <FactRevenueRefreshButton variant="default" /> : undefined}
       />
-
-      <div className="mb-8 grid gap-[18px] sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-          label={t("data.kpi.lines")}
-          value={snapshot ? f.number(snapshot.rowCount, 0) : "—"}
-          context={snapshot ? t("data.kpi.linesContext") : t("data.kpi.noExtraction")}
-        />
-        <KpiCard
-          label={t("data.kpi.lastInvoice")}
-          value={f.date(snapshot?.latestInvoiceDate)}
-          context={t("data.kpi.lastInvoiceContext")}
-        />
-        <KpiCard
-          label={t("data.kpi.extraction")}
-          value={snapshot ? f.date(snapshot.fetchedAt.toISOString().slice(0, 10)) : "—"}
-          context={snapshot ? t("data.kpi.by", { user: snapshot.fetchedBy }) : t("data.kpi.refreshToLoad")}
-        />
-        <KpiCard
-          label={t("data.kpi.dataset")}
-          value={snapshot ? snapshot.datasetId.slice(0, 8) : "—"}
-          context={t("data.kpi.datasetContext")}
-        />
-      </div>
 
       <SectionTitle className="mb-3">{t("data.connections")}</SectionTitle>
       <div className="glass divide-y divide-line">
@@ -146,7 +90,9 @@ export default async function DataSourcesPage({
         />
       </div>
 
-      <FactDiagnosticsPanel data={diagnostics} query={query} closing={closing} lookup={lookup} />
+      <SectionTitle className="mb-1 mt-8">{t("data.export.title")}</SectionTitle>
+      <p className="mb-3 text-sm text-muted-foreground">{t("data.export.description")}</p>
+      <PowerBiTableExport disabled={!powerBi} />
     </>
   );
 }
