@@ -1,8 +1,8 @@
 # Contrôle du MRR de Fact_Revenue : requêtes DAX de comparaison
 
 L'application calcule le MRR **uniquement** avec la colonne `MRR` de `Fact_Revenue` : somme par `Long code` ×
-`Period` × `Scenario` (× sous-catégorie pour le détail), sans répartir aucun montant. Le panneau
-**Sources de données → Contrôle Fact_Revenue** affiche ce que l'application a stocké ; ces trois requêtes se
+`Period` × `Scenario` (× sous-catégorie pour le détail), sans répartir aucun montant. L'ancien panneau
+« Contrôle Fact_Revenue » de Sources de données a été supprimé (l'export Excel de la page donne les lignes brutes) ; ces trois requêtes se
 lancent dans Power BI (Vue de requête DAX, ou DAX Studio) pour comparer chiffre à chiffre.
 
 La colonne `MRR` peut être du texte dans le modèle : `IFERROR(VALUE(...), 0)` reproduit la conversion de
