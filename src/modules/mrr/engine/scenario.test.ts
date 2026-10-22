@@ -303,3 +303,20 @@ describe("contrôles et consolidation d'une version", () => {
     expect(row.months).toBe(6);
   });
 });
+
+describe("MRR négatif : clients NBN et NBI", () => {
+  const data = (client: string): Pick<VersionData, "scenarios" | "lines" | "closingMonth"> => ({
+    closingMonth,
+    scenarios: [{ id: "s1", code: "BC", label: "BC", position: 0 }],
+    lines: [line("n", { "2026-04": "-50.00" }, { client })],
+  });
+
+  it("signale un MRR négatif d'un client ordinaire", () => {
+    expect(listNegatives(data("Acme"))).toHaveLength(1);
+  });
+
+  it("ne signale jamais un MRR négatif d'un client NBN ou NBI (avoirs attendus)", () => {
+    expect(listNegatives(data("NBN Co"))).toEqual([]);
+    expect(listNegatives(data("nbi"))).toEqual([]);
+  });
+});

@@ -9,6 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ReceiptText,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,7 +19,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { type ModuleEntry, SECTIONS } from "@/modules/registry";
+import { type ModuleEntry, sectionsFor } from "@/modules/registry";
 import { AppTile } from "./app-tile";
 import { BiosLogo } from "./bios-logo";
 
@@ -29,12 +30,13 @@ const ICONS: Record<ModuleEntry["icon"], LucideIcon> = {
   "clock-alert": ClockAlert,
   sparkles: Sparkles,
   database: Database,
+  "shield-check": ShieldCheck,
 };
 
 const STORAGE_KEY = "opencell.sidebar.collapsed";
 
 /** Barre latérale 240 px, repliable à 64 px. Élément actif : pastille encre, icône orange. */
-export function AppSidebar() {
+export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   const t = useTranslations("shell");
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
@@ -76,7 +78,7 @@ export function AppSidebar() {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label={t("nav.label")}>
-        {SECTIONS.map((section) => (
+        {sectionsFor(isAdmin).map((section) => (
           <div key={section.id} className="mb-4">
             {!collapsed && <div className="eyebrow mb-1.5 px-2.5">{t(`nav.sections.${section.id}`)}</div>}
             <ul className="space-y-0.5">

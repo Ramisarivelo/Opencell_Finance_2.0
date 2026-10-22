@@ -6,16 +6,18 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { moduleForPath, SECTIONS } from "@/modules/registry";
+import { moduleForPath, sectionsFor } from "@/modules/registry";
 import { AccountMenu } from "./account-menu";
 import { AppTile } from "./app-tile";
 
 /** Barre supérieure 56 px : fil d'Ariane à gauche, compte à droite. */
 export function Topbar({
   user,
+  isAdmin = false,
   signOutAction,
 }: {
   user: { name: string; email: string };
+  isAdmin?: boolean;
   signOutAction: () => Promise<void>;
 }) {
   const t = useTranslations("shell");
@@ -35,7 +37,7 @@ export function Topbar({
             <AppTile /> Opencell Finance
           </SheetTitle>
           <nav className="space-y-4">
-            {SECTIONS.map((section) => (
+            {sectionsFor(isAdmin).map((section) => (
               <div key={section.id}>
                 <div className="eyebrow mb-1.5">{t(`nav.sections.${section.id}`)}</div>
                 {section.modules.map((module) => (

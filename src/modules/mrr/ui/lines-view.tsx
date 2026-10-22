@@ -21,6 +21,7 @@ import type { MrrLine, Scenario, VersionData } from "../engine/model";
 import type { ScenarioComputation } from "../engine/scenario";
 import { FREQUENCIES } from "../engine/schema";
 import { LockedMark, ProjectText, signClass } from "./format";
+import { CURRENT_SCOPE, ScenarioScope, type ScopeChoice, scopeTargets } from "./scenario-scope";
 import { useAmounts } from "./use-amounts";
 
 const field = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -49,7 +50,7 @@ export function LinesView({
   editable: boolean;
   busy: boolean;
   onAdd: () => void;
-  onSave: (request: EditRequest) => Promise<boolean>;
+  onSave: (request: EditRequest, targetIds?: string[]) => Promise<boolean>;
 }) {
   const t = useTranslations("mrr.lines");
   const { f, int, shortMonth } = useAmounts();
@@ -172,6 +173,7 @@ export function LinesView({
       )}
       {attrs && (
         <AttributesDialog
+          scenario={scenario}
           line={attrs}
           data={data}
           busy={busy}
@@ -200,7 +202,7 @@ function LevelDialog({
   target: { line: MrrLine; month: IsoMonth };
   busy: boolean;
   onClose: () => void;
-  onSave: (request: EditRequest) => Promise<boolean>;
+  onSave: (request: EditRequest, targetIds?: string[]) => Promise<boolean>;
 }) {
   const t = useTranslations("mrr.lines.level");
   const lang = useLocale() === "en" ? "en" : "fr";
@@ -209,6 +211,8 @@ function LevelDialog({
   const [amount, setAmount] = useState(current === "0" ? "" : current.replace(/\.00$/, ""));
   const [scope, setScope] = useState<"future" | "month" | "period">("future");
   const [endMonth, setEndMonth] = useState(data.horizon.end);
+  const [where, setWhere] = useState<ScopeChoice>(CURRENT_SCOPE);
+  const targetIds = scopeTargets(where, scenario.id, data.scenarios);
   const forecast: IsoMonth[] = [];
   for (let m = addMonths(data.closingMonth, 1); m <= data.horizon.end; m = addMonths(m, 1)) forecast.push(m);
   const request = useMemo<EditRequest>(
@@ -302,6 +306,13 @@ function LevelDialog({
             </select>
           </label>
         )}
+        <ScenarioScope
+          scenarios={data.scenarios}
+          currentId={scenario.id}
+          value={where}
+          onChange={setWhere}
+          disabled={busy}
+        />
         <div aria-live="polite" className="rounded-lg bg-muted/60 p-3 text-sm">
           {outcome.error ? (
             <p className="text-destructive">{outcome.error}</p>
@@ -326,7 +337,7 @@ function LevelDialog({
           <Button
             disabled={busy || outcome.error !== ""}
             onClick={async () => {
-              if (await onSave(request)) onClose();
+              if (await onSave(request, targetIds)) onClose();
             }}
           >
             {t("save")}
@@ -338,17 +349,19 @@ function LevelDialog({
 }
 
 function AttributesDialog({
+  scenario,
   line,
   data,
   busy,
   onClose,
   onSave,
 }: {
+  scenario: Scenario;
   line: MrrLine;
   data: VersionData;
   busy: boolean;
   onClose: () => void;
-  onSave: (request: EditRequest) => Promise<boolean>;
+  onSave: (request: EditRequest, targetIds?: string[]) => Promise<boolean>;
 }) {
   const t = useTranslations("mrr.lines");
   const hasActuals = Object.keys(line.values).some((m) => m <= data.closingMonth);
@@ -362,6 +375,8 @@ function AttributesDialog({
     startDate: line.startDate ?? "",
   });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [where, setWhere] = useState<ScopeChoice>(CURRENT_SCOPE);
+  const targetIds = scopeTargets(where, scenario.id, data.scenarios);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
@@ -435,6 +450,13 @@ function AttributesDialog({
             />
           </div>
         </div>
+        <ScenarioScope
+          scenarios={data.scenarios}
+          currentId={scenario.id}
+          value={where}
+          onChange={setWhere}
+          disabled={busy}
+        />
         <DialogFooter className="sm:justify-between">
           {!hasActuals ? (
             confirmDelete ? (
@@ -442,7 +464,7 @@ function AttributesDialog({
                 variant="destructive"
                 disabled={busy}
                 onClick={async () => {
-                  if (await onSave({ kind: "delete-line", lineId: line.id })) onClose();
+                  if (await onSave({ kind: "delete-line", lineId: line.id }, targetIds)) onClose();
                 }}
               >
                 {t("attr.confirmDelete")}
@@ -462,19 +484,22 @@ function AttributesDialog({
             <Button
               disabled={busy || !draft.client.trim() || !draft.projectCode.trim() || !draft.product.trim()}
               onClick={async () => {
-                const ok = await onSave({
-                  kind: "attributes",
-                  lineId: line.id,
-                  update: {
-                    client: draft.client,
-                    projectCode: draft.projectCode,
-                    projectName: draft.projectName.trim() || null,
-                    product: draft.product,
-                    frequency: draft.frequency,
-                    vatPercent: draft.vatPercent,
-                    startDate: draft.startDate || null,
+                const ok = await onSave(
+                  {
+                    kind: "attributes",
+                    lineId: line.id,
+                    update: {
+                      client: draft.client,
+                      projectCode: draft.projectCode,
+                      projectName: draft.projectName.trim() || null,
+                      product: draft.product,
+                      frequency: draft.frequency,
+                      vatPercent: draft.vatPercent,
+                      startDate: draft.startDate || null,
+                    },
                   },
-                });
+                  targetIds,
+                );
                 if (ok) onClose();
               }}
             >

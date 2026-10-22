@@ -199,7 +199,9 @@
       "scenarioRename": "Scenario renamed: {label}",
       "scenarioDelete": "Scenario deleted: {label}",
       "psSave": "Professional Services line saved: {label}",
-      "psDelete": "Professional Services line deleted: {label}"
+      "psDelete": "Professional Services line deleted: {label}",
+      "psGrid": "Professional Services saved: {label}",
+      "psGridDelete": "Professional Services deleted: {label}"
     },
     "negative": {
       "confirmOne": "Credit note confirmed: {client} · {code} · {product}, {itemMonth}, {itemMoney} (scenario {scenario})",
@@ -295,6 +297,10 @@
       "actualMonth": "{month} is an actual month (up to the {closing} closing): it comes from invoices and stays locked.",
       "lineNotFound": "MRR line not found in this scenario.",
       "lineNotFoundShort": "MRR line not found.",
+      "scopeLineMissing": "This line does not exist in scenario {scenario}: change not applied.",
+      "scopeNone": "None of the chosen scenarios can receive this change: {reasons}",
+      "psActualMonth": "{month} is an actual month: Professional Services are not entered there.",
+      "psIdentityTaken": "A Professional Services line with this customer, project and sub-category already exists in this scenario.",
       "pickLine": "Pick a line or describe the new line.",
       "identityRequired": "Client, project (code) and product are required.",
       "lineExists": "This line already exists in the scenario: select it instead.",
@@ -433,6 +439,7 @@
     "readonly": {
       "validated": "Version v{number} is validated: it is frozen.",
       "archived": "Archived version: read-only.",
+      "viewer": "Your access is read-only: ask an administrator for the editor role to make changes.",
       "createVersion": "Create version v{number} to edit",
       "actualMonth": "{month} is an actual month (up to the {closing} closing): figures come from invoices and cannot be edited here. Pick a forecast month to enter a movement."
     },
@@ -580,31 +587,67 @@
   },
   "ps": {
     "title": "Professional Services",
-    "hint": "Non-recurring services (amounts excl. VAT). Actual months come from invoices and stay locked.",
-    "add": "Add a service",
-    "client": "Client",
+    "hint": "Non-recurring services (amounts excl. VAT), month by month for {year}. Click the amount of a forecast month to change it; actual months come from invoices and stay locked.",
+    "add": "Add a line",
+    "client": "Customer",
     "project": "Project",
-    "product": "Product",
-    "month": "Month",
-    "amountExVat": "Amount excl. VAT",
+    "subCategory": "Revenue sub-category",
+    "total": "{year} total",
     "actions": "Actions",
-    "empty": "No services in this scenario.",
+    "duplicate": "Duplicate line",
+    "empty": "No service in this scenario.",
+    "cell": {
+      "invalid": "Invalid amount: enter a number (two decimals at most)."
+    },
+    "fill": {
+      "title": "Fill several months at once",
+      "amount": "Amount excl. VAT (€)",
+      "from": "Starting from",
+      "count": "Number of months",
+      "apply": "Fill",
+      "hint": "Writes this amount on the chosen months in the grid below; you can then adjust each month before saving."
+    },
     "dialog": {
-      "editTitle": "Edit service",
-      "description": "Amount excluding tax, on a forecast month.",
+      "editTitle": "Edit line",
+      "duplicateTitle": "Duplicate line",
+      "description": "Pick the customer, project and sub-category from the lists, then enter the forecast months' amounts excl. VAT.",
+      "duplicateDescription": "The amounts are copied: change the customer, project, sub-category or months, then save to create the new line.",
       "fields": {
-        "client": "Client *",
-        "projectCode": "Project code *",
+        "client": "Customer *",
+        "projectCode": "Project (code) *",
         "projectName": "Project name",
-        "product": "Product *"
+        "product": "Revenue sub-category *"
       },
-      "amountLabel": "Amount excl. VAT (€)",
+      "pickClient": "Pick a customer",
+      "pickProject": "Pick a project",
+      "pickProduct": "Pick a sub-category",
+      "monthlyTitle": "Amounts excl. VAT per forecast month (€)",
       "vat": "VAT",
-      "vatToComplete": "To be completed"
+      "vatToComplete": "To complete"
     },
     "remove": {
-      "title": "Delete this service?"
+      "title": "Delete this line?",
+      "text": "{client} · {project} · {product}: the forecast months' amounts will be deleted in {scenarios}. Actual months are not touched."
     }
+  },
+  "scope": {
+    "legend": "Apply to",
+    "current": "This scenario ({code})",
+    "all": "All scenarios ({count})",
+    "custom": "Choose scenarios",
+    "none": "Tick at least one scenario.",
+    "summary": "{count, plural, one {Applied to # scenario: {list}.} other {Applied to # scenarios: {list}.}}",
+    "applied": "{count, plural, one {Change applied to # scenario: {list}.} other {Change applied to # scenarios: {list}.}}",
+    "skipped": "Not applied to {scenario}: {reason}"
+  },
+  "catalog": {
+    "search": "Search…",
+    "loading": "Loading the catalog…",
+    "empty": "No result.",
+    "knownGroup": "Catalog",
+    "newGroup": "Outside the catalog",
+    "use": "Use “{value}”",
+    "outside": "Not in catalog"
   },
   "history": {
     "controlsTitle": "Pre-validation checks",
@@ -735,7 +778,7 @@
     "draftDeleted": "Draft deleted.",
     "validate": {
       "title": "Validate version v{number}?",
-      "text": "It becomes the reference for the {month} closing and can feed the Billing layout. A validated version is frozen: to evolve it, you will create the next version.",
+      "text": "It will be frozen and can feed the Billing layout. Other versions of the {month} closing may coexist: this one is not necessarily the only reference. To evolve it, you will create the next version.",
       "notNow": "Not now",
       "done": "Version v{number} validated.",
       "negativeNotice": "{count, plural, one {# negative MRR is not confirmed as a credit note.} other {# negative MRR amounts are not confirmed as credit notes.}} Validation is still possible; you can confirm them in “History and checks”."

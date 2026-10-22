@@ -64,6 +64,13 @@
       "when": 1792438155974,
       "tag": "0008_powerbi_views",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792682065965,
+      "tag": "0009_app_user_roles",
+      "breakpoints": true
     }
   ]
 }

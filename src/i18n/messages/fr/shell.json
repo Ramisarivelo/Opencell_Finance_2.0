@@ -14,7 +14,8 @@
       "billing": "Facturation",
       "closing": "Clôture",
       "collection": "Recouvrement",
-      "data": "Données"
+      "data": "Données",
+      "admin": "Administration"
     },
     "modules": {
       "mrr": {
@@ -40,6 +41,10 @@
       "data": {
         "title": "Sources de données",
         "summary": "Connexions Power BI, Pennylane et export de Fact_Revenue."
+      },
+      "access": {
+        "title": "Gestion des accès",
+        "summary": "Donnez ou révoquez l'accès et choisissez les rôles."
       }
     }
   },

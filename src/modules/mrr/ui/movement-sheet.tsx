@@ -40,6 +40,7 @@ import type { MovementHistoryEntry } from "../server/repository";
 import { MOVEMENT_DOT } from "./charts";
 import { LockedMark, ProjectText, signClass, useMrrFormat } from "./format";
 import { catalogKeyOf, LinePicker, type PickerOption, type PickerValue } from "./line-picker";
+import { CURRENT_SCOPE, ScenarioScope, type ScopeChoice, scopeTargets } from "./scenario-scope";
 
 /**
  * Éditeur de mouvements (panneau latéral) : liste des mouvements d'un type et d'un mois (ou de
@@ -314,9 +315,10 @@ export function MovementSheet({
   year: number;
   catalog: CatalogItem[] | null;
   catalogLoading: boolean;
-  readOnly: "validated" | "archived" | null;
+  readOnly: "validated" | "archived" | "viewer" | null;
   onCreateVersion: () => void;
-  onSave: (request: EditRequest) => Promise<boolean>;
+  /** `targetIds` : scénarios visés (le scénario affiché seul s'il est omis). */
+  onSave: (request: EditRequest, targetIds?: string[]) => Promise<boolean>;
   busy: boolean;
 }) {
   const t = useTranslations("mrr");
@@ -340,6 +342,8 @@ export function MovementSheet({
     error: string;
   } | null>(null);
   const [confirm, setConfirm] = useState<ScenarioComputation["movements"][number] | null>(null);
+  const [scope, setScope] = useState<ScopeChoice>(CURRENT_SCOPE);
+  const targetIds = scopeTargets(scope, scenario.id, data.scenarios);
 
   // Retour à la liste quand le panneau se ferme ou que la cible change.
   // biome-ignore lint/correctness/useExhaustiveDependencies: réinitialisation volontaire à chaque changement de cible.
@@ -527,7 +531,7 @@ export function MovementSheet({
 
   async function submit() {
     if (!request || !form) return;
-    const ok = await onSave(request);
+    const ok = await onSave(request, targetIds);
     if (ok) setForm(null);
   }
 
@@ -535,15 +539,18 @@ export function MovementSheet({
     const m = confirm;
     if (!m) return;
     setConfirm(null);
-    await onSave({
-      kind: "movement",
-      action: "cancel",
-      type: m.type,
-      lineId: m.lineId,
-      month: m.month,
-      scope: "future",
-      endMonth: null,
-    });
+    await onSave(
+      {
+        kind: "movement",
+        action: "cancel",
+        type: m.type,
+        lineId: m.lineId,
+        month: m.month,
+        scope: "future",
+        endMonth: null,
+      },
+      targetIds,
+    );
   }
 
   const deleteImpact = useMemo(() => {
@@ -688,9 +695,11 @@ export function MovementSheet({
               <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-warning-tint px-3 py-2.5 text-sm text-warning">
                 <LockKeyhole className="size-4 shrink-0" aria-hidden strokeWidth={1.8} />
                 <span className="min-w-0 flex-1">
-                  {readOnly === "validated"
-                    ? t("sheet.readonly.validated", { number: data.version.number })
-                    : t("sheet.readonly.archived")}
+                  {readOnly === "viewer"
+                    ? t("sheet.readonly.viewer")
+                    : readOnly === "validated"
+                      ? t("sheet.readonly.validated", { number: data.version.number })
+                      : t("sheet.readonly.archived")}
                 </span>
                 {readOnly === "validated" && (
                   <Button size="sm" variant="outline" onClick={onCreateVersion} disabled={busy}>
@@ -1201,7 +1210,18 @@ export function MovementSheet({
                 ) : null}
               </section>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t bg-card/60 px-4 py-3">
+            {data.scenarios.length > 1 && (
+              <div className="border-t bg-card/60 px-4 pt-3">
+                <ScenarioScope
+                  scenarios={data.scenarios}
+                  currentId={scenario.id}
+                  value={scope}
+                  onChange={setScope}
+                  disabled={busy}
+                />
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2 bg-card/60 px-4 py-3 first:border-t">
               <Button variant="outline" onClick={() => setForm(null)} disabled={busy}>
                 {t("sheet.form.cancel")}
               </Button>
@@ -1259,6 +1279,15 @@ export function MovementSheet({
                 </>
               )}
             </div>
+          )}
+          {data.scenarios.length > 1 && (
+            <ScenarioScope
+              scenarios={data.scenarios}
+              currentId={scenario.id}
+              value={scope}
+              onChange={setScope}
+              disabled={busy}
+            />
           )}
           <AlertDialogFooter>
             <AlertDialogCancel>{t("sheet.delete.keep")}</AlertDialogCancel>

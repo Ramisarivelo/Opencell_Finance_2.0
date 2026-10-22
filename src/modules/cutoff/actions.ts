@@ -21,7 +21,7 @@ import {
 } from "@/lib/integrations/pennylane/cutoff-publication-registry";
 import type { PreparedPublication } from "@/lib/integrations/pennylane/cutoff-publishing";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 import {
   type ActiveFaeValidation,
   accrualInsertRows,
@@ -88,7 +88,7 @@ export async function cutoffState(action: ActionCode, month: string) {
 }
 
 export async function saveCutoff(action: ActionCode, month: string, revision: number, rows: Row[]) {
-  const user = await requireUser();
+  const user = await requireEditor();
   actionSchema.parse(action);
   monthSchema.parse(month);
   z.number().int().nonnegative().parse(revision);
@@ -127,7 +127,7 @@ export async function saveCutoff(action: ActionCode, month: string, revision: nu
 
 /** Simulation locale de l'AAE (aucune écriture envoyée à Pennylane). PCA et FAE passent par `publishEntry`. */
 export async function simulateCutoff(action: ActionCode, month: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const state = await cutoffState(action, month);
   const engine = engines[action];
   const context = { month, closingDate: lastDay(month), vat: state.vat };
@@ -197,7 +197,7 @@ export async function publishEntryAction(
   month: string,
   confirmed: boolean,
 ): Promise<PublishOutcome> {
-  const user = await requireUser();
+  const user = await requireEditor();
   entrySchema.parse(type);
   monthSchema.parse(month);
   const db = await getDb();
@@ -396,7 +396,7 @@ export async function generateFaeAccrualsAction(
   month: string,
   input: { invoiceDate: string; overrides: Record<string, AccrualOverride> },
 ): Promise<FaeValidationResult> {
-  const user = await requireUser();
+  const user = await requireEditor();
   monthSchema.parse(month);
   const parsed = accrualGenerationInput.parse(input);
   const proposal = await faeAccrualsFromPennylane(month, parsed);

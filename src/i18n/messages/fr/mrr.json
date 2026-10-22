@@ -199,7 +199,9 @@
       "scenarioRename": "Scénario renommé : {label}",
       "scenarioDelete": "Scénario supprimé : {label}",
       "psSave": "Ligne Professional Services enregistrée : {label}",
-      "psDelete": "Ligne Professional Services supprimée : {label}"
+      "psDelete": "Ligne Professional Services supprimée : {label}",
+      "psGrid": "Professional Services enregistrés : {label}",
+      "psGridDelete": "Professional Services supprimés : {label}"
     },
     "negative": {
       "confirmOne": "Avoir confirmé : {client} · {code} · {product}, {itemMonth}, {itemMoney} (scénario {scenario})",
@@ -295,6 +297,10 @@
       "actualMonth": "{month} est un mois réel (≤ clôture {closing}) : il provient des factures et reste verrouillé.",
       "lineNotFound": "Ligne MRR introuvable dans ce scénario.",
       "lineNotFoundShort": "Ligne MRR introuvable.",
+      "scopeLineMissing": "Cette ligne n'existe pas dans le scénario {scenario} : modification non appliquée.",
+      "scopeNone": "Aucun des scénarios choisis ne peut recevoir cette modification : {reasons}",
+      "psActualMonth": "{month} est un mois réel : les Professional Services ne s'y saisissent pas.",
+      "psIdentityTaken": "Une ligne Professional Services avec ce client, ce projet et cette sous-catégorie existe déjà dans ce scénario.",
       "pickLine": "Choisissez une ligne ou décrivez la nouvelle ligne.",
       "identityRequired": "Client, projet (code) et produit sont obligatoires.",
       "lineExists": "Cette ligne existe déjà dans le scénario : sélectionnez-la.",
@@ -433,6 +439,7 @@
     "readonly": {
       "validated": "La version v{number} est validée : elle est figée.",
       "archived": "Version archivée : lecture seule.",
+      "viewer": "Votre accès est en lecture seule : demandez le rôle éditeur à un administrateur pour modifier.",
       "createVersion": "Créer la version v{number} pour modifier",
       "actualMonth": "{month} est un mois réel (jusqu'à la clôture {closing}) : les chiffres viennent des factures et ne se modifient pas ici. Choisissez un mois de prévision pour saisir un mouvement."
     },
@@ -580,31 +587,67 @@
   },
   "ps": {
     "title": "Professional Services",
-    "hint": "Prestations non récurrentes (montants HT). Les mois réels viennent des factures et restent verrouillés.",
-    "add": "Ajouter une prestation",
+    "hint": "Prestations non récurrentes (montants HT), mois par mois pour {year}. Cliquez sur le montant d'un mois de prévision pour le modifier ; les mois réels viennent des factures et restent verrouillés.",
+    "add": "Ajouter une ligne",
     "client": "Client",
     "project": "Projet",
-    "product": "Produit",
-    "month": "Mois",
-    "amountExVat": "Montant HT",
+    "subCategory": "Sous-catégorie de revenu",
+    "total": "Total {year}",
     "actions": "Actions",
+    "duplicate": "Dupliquer la ligne",
     "empty": "Aucune prestation dans ce scénario.",
+    "cell": {
+      "invalid": "Montant invalide : saisissez un nombre (deux décimales au plus)."
+    },
+    "fill": {
+      "title": "Remplir plusieurs mois d'un coup",
+      "amount": "Montant HT (€)",
+      "from": "À partir de",
+      "count": "Nombre de mois",
+      "apply": "Remplir",
+      "hint": "Écrit ce montant sur les mois choisis dans la grille ci-dessous ; vous pouvez ensuite ajuster chaque mois avant d'enregistrer."
+    },
     "dialog": {
-      "editTitle": "Modifier la prestation",
-      "description": "Montant hors taxes, sur un mois de prévision.",
+      "editTitle": "Modifier la ligne",
+      "duplicateTitle": "Dupliquer la ligne",
+      "description": "Choisissez le client, le projet et la sous-catégorie dans les listes, puis saisissez les montants HT des mois de prévision.",
+      "duplicateDescription": "Les montants sont repris : changez le client, le projet, la sous-catégorie ou les mois, puis enregistrez pour créer la nouvelle ligne.",
       "fields": {
         "client": "Client *",
-        "projectCode": "Code projet *",
+        "projectCode": "Projet (code) *",
         "projectName": "Nom du projet",
-        "product": "Produit *"
+        "product": "Sous-catégorie de revenu *"
       },
-      "amountLabel": "Montant HT (€)",
+      "pickClient": "Choisir un client",
+      "pickProject": "Choisir un projet",
+      "pickProduct": "Choisir une sous-catégorie",
+      "monthlyTitle": "Montants HT par mois de prévision (€)",
       "vat": "TVA",
       "vatToComplete": "À compléter"
     },
     "remove": {
-      "title": "Supprimer cette prestation ?"
+      "title": "Supprimer cette ligne ?",
+      "text": "{client} · {project} · {product} : les montants des mois de prévision seront supprimés dans {scenarios}. Les mois réels ne sont pas touchés."
     }
+  },
+  "scope": {
+    "legend": "Appliquer à",
+    "current": "Ce scénario ({code})",
+    "all": "Tous les scénarios ({count})",
+    "custom": "Choisir les scénarios",
+    "none": "Cochez au moins un scénario.",
+    "summary": "{count, plural, one {Appliqué à # scénario : {list}.} other {Appliqué à # scénarios : {list}.}}",
+    "applied": "{count, plural, one {Modification appliquée à # scénario : {list}.} other {Modification appliquée à # scénarios : {list}.}}",
+    "skipped": "Non appliquée à {scenario} : {reason}"
+  },
+  "catalog": {
+    "search": "Rechercher…",
+    "loading": "Chargement du catalogue…",
+    "empty": "Aucun résultat.",
+    "knownGroup": "Catalogue",
+    "newGroup": "Hors catalogue",
+    "use": "Utiliser « {value} »",
+    "outside": "Hors catalogue"
   },
   "history": {
     "controlsTitle": "Contrôles avant validation",
@@ -735,7 +778,7 @@
     "draftDeleted": "Brouillon supprimé.",
     "validate": {
       "title": "Valider la version v{number} ?",
-      "text": "Elle devient la référence de la clôture {month} et peut alimenter la Base de facturation. Une version validée est figée : pour la faire évoluer, vous créerez la version suivante.",
+      "text": "Elle sera figée et pourra alimenter la Base de facturation. D'autres versions de la clôture {month} peuvent coexister : celle-ci n'en est pas forcément la seule référence. Pour la faire évoluer, vous créerez la version suivante.",
       "notNow": "Pas maintenant",
       "done": "Version v{number} validée.",
       "negativeNotice": "{count, plural, one {# MRR négatif n'est pas confirmé comme avoir.} other {# MRR négatifs ne sont pas confirmés comme avoirs.}} La validation reste possible ; vous pouvez les confirmer dans « Historique et contrôles »."

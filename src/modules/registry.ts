@@ -9,8 +9,17 @@ export type ModuleStatus = "live" | "soon";
 export type ModuleEntry = {
   key: string;
   href: string;
-  icon: "chart-line" | "receipt-text" | "calendar-check" | "clock-alert" | "sparkles" | "database";
+  icon:
+    | "chart-line"
+    | "receipt-text"
+    | "calendar-check"
+    | "clock-alert"
+    | "sparkles"
+    | "database"
+    | "shield-check";
   status: ModuleStatus;
+  /** Visible et accessible aux administrateurs seulement. */
+  adminOnly?: boolean;
 };
 
 export type ModuleSection = { id: string; modules: ModuleEntry[] };
@@ -38,7 +47,19 @@ export const SECTIONS: ModuleSection[] = [
     id: "data",
     modules: [{ key: "data", href: "/donnees", icon: "database", status: "live" }],
   },
+  {
+    id: "admin",
+    modules: [{ key: "access", href: "/acces", icon: "shield-check", status: "live", adminOnly: true }],
+  },
 ];
+
+/** Sections visibles pour un utilisateur : les modules réservés aux administrateurs sont retirés sinon. */
+export function sectionsFor(isAdmin: boolean): ModuleSection[] {
+  return SECTIONS.map((section) => ({
+    ...section,
+    modules: section.modules.filter((module) => isAdmin || !module.adminOnly),
+  })).filter((section) => section.modules.length > 0);
+}
 
 export const MODULES = SECTIONS.flatMap((section) =>
   section.modules.map((module) => ({ ...module, section: section.id })),

@@ -1,0 +1,59 @@
+{
+  "metaTitle": "Gestion des accès",
+  "description": "Donnez ou retirez l'accès à l'application et choisissez le rôle de chaque personne.",
+  "roles": {
+    "viewer": "Lecteur",
+    "editor": "Éditeur",
+    "admin": "Administrateur"
+  },
+  "roleHelp": {
+    "viewer": "Consulte tous les modules, sans rien modifier.",
+    "editor": "Consulte et modifie : saisies, versions, validations, publications.",
+    "admin": "Tous les droits de l'éditeur, plus la gestion des accès."
+  },
+  "legendTitle": "Les trois rôles",
+  "add": {
+    "title": "Donner un accès",
+    "email": "Adresse e-mail professionnelle",
+    "emailPlaceholder": "prenom.nom@bios-expertise.com",
+    "name": "Nom (facultatif)",
+    "role": "Rôle",
+    "submit": "Donner l'accès",
+    "done": "Accès donné à {email} ({role}).",
+    "invalid": "Adresse e-mail invalide."
+  },
+  "list": {
+    "title": "Personnes ayant accès",
+    "count": "{count, plural, one {# personne} other {# personnes}}",
+    "empty": "Aucun accès enregistré.",
+    "user": "Personne",
+    "role": "Rôle",
+    "grantedBy": "Donné par",
+    "actions": "Actions",
+    "you": "Vous",
+    "locked": "Défini par la configuration",
+    "revoke": "Révoquer",
+    "roleChanged": "Rôle de {email} : {role}.",
+    "selfProtected": "Vous ne pouvez pas modifier votre propre accès."
+  },
+  "revoke": {
+    "title": "Révoquer l'accès de {email} ?",
+    "text": "Cette personne ne pourra plus ouvrir l'application. Vous pourrez lui redonner un accès à tout moment.",
+    "cancel": "Garder l'accès",
+    "confirm": "Révoquer",
+    "done": "Accès de {email} révoqué."
+  },
+  "errors": {
+    "selfProtected": "Vous ne pouvez ni révoquer ni rétrograder votre propre accès.",
+    "configured": "Cet administrateur est défini par la configuration (ADMIN_EMAILS) : il ne se modifie pas ici.",
+    "notFound": "Cet accès n'existe pas."
+  },
+  "denied": {
+    "title": "Accès non autorisé",
+    "body": "Votre compte {email} est connecté, mais aucun accès à Opencell Finance ne lui a été donné. Demandez à un administrateur de vous l'ouvrir.",
+    "signOut": "Se déconnecter"
+  },
+  "readOnly": {
+    "banner": "Accès en lecture seule : vous pouvez tout consulter, mais pas modifier. Demandez le rôle éditeur à un administrateur."
+  }
+}
