@@ -1,5 +1,6 @@
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, type Dec, toDecimal, ZERO } from "@/lib/core/money";
+import { isNegativeAllowedCustomer } from "@/lib/core/negative-customer";
 import { type Lang, mrrFormat, mrrT } from "../i18n";
 import { codeKeyOf, explainClass, isMovementClass } from "./codes";
 import type { Horizon, LineUpdate, MrrLine, MrrPatch, NewLine } from "./model";
@@ -541,7 +542,7 @@ export function planEdit(ctx: EditContext, request: EditRequest): EditPlan {
   // Mois devenus négatifs par cette édition (avoir ?) : avertissement, jamais un refus.
   const negativeMonths = new Set<IsoMonth>();
   for (const member of afterUniverse) {
-    if (!adjustments.has(member.id)) continue;
+    if (!adjustments.has(member.id) || isNegativeAllowedCustomer(member.client)) continue;
     for (const [month, value] of Object.entries(member.values)) {
       const was = new D(universe.find((l) => l.id === member.id)?.values[month] ?? "0");
       if (new D(value).lt(0) && !was.eq(new D(value))) negativeMonths.add(month);

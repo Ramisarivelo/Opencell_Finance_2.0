@@ -1,0 +1,59 @@
+{
+  "metaTitle": "Access management",
+  "description": "Grant or remove access to the application and choose each person's role.",
+  "roles": {
+    "viewer": "Viewer",
+    "editor": "Editor",
+    "admin": "Administrator"
+  },
+  "roleHelp": {
+    "viewer": "Views every module, changes nothing.",
+    "editor": "Views and changes: entries, versions, validations, publications.",
+    "admin": "All editor rights, plus access management."
+  },
+  "legendTitle": "The three roles",
+  "add": {
+    "title": "Grant access",
+    "email": "Work email address",
+    "emailPlaceholder": "first.last@bios-expertise.com",
+    "name": "Name (optional)",
+    "role": "Role",
+    "submit": "Grant access",
+    "done": "Access granted to {email} ({role}).",
+    "invalid": "Invalid email address."
+  },
+  "list": {
+    "title": "People with access",
+    "count": "{count, plural, one {# person} other {# people}}",
+    "empty": "No access recorded.",
+    "user": "Person",
+    "role": "Role",
+    "grantedBy": "Granted by",
+    "actions": "Actions",
+    "you": "You",
+    "locked": "Set by configuration",
+    "revoke": "Revoke",
+    "roleChanged": "Role of {email}: {role}.",
+    "selfProtected": "You cannot change your own access."
+  },
+  "revoke": {
+    "title": "Revoke access for {email}?",
+    "text": "This person will no longer be able to open the application. You can grant access again at any time.",
+    "cancel": "Keep access",
+    "confirm": "Revoke",
+    "done": "Access revoked for {email}."
+  },
+  "errors": {
+    "selfProtected": "You can neither revoke nor downgrade your own access.",
+    "configured": "This administrator is set by configuration (ADMIN_EMAILS): it cannot be changed here.",
+    "notFound": "This access does not exist."
+  },
+  "denied": {
+    "title": "Access not authorized",
+    "body": "Your account {email} is signed in, but no access to Opencell Finance has been granted to it. Ask an administrator to open it for you.",
+    "signOut": "Sign out"
+  },
+  "readOnly": {
+    "banner": "Read-only access: you can view everything but not change anything. Ask an administrator for the editor role."
+  }
+}

@@ -1,10 +1,12 @@
 import type { IsoMonth } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
+import { isNegativeAllowedCustomer } from "@/lib/core/negative-customer";
 import { norm } from "@/lib/core/text";
 import { isActualMonth, type VersionData } from "./model";
 
 /**
  * MRR négatif : un avoir (credit note) légitime dans les données réelles comme prévisionnelles.
+ * Les clients NBN et NBI sont exclus : leurs avoirs sont attendus, donc jamais signalés.
  * Jamais bloquant : un contrôle d'avertissement demande de confirmer « c'est un avoir » pour chaque
  * cellule (scénario × ligne × mois). Une confirmation est liée à l'identité de la ligne et au montant
  * confirmé : si le montant change, elle est caduque.
@@ -63,7 +65,7 @@ export function listNegatives(
   const items: NegativeItem[] = [];
   for (const scenario of data.scenarios) {
     for (const line of data.lines) {
-      if (line.scenarioId !== scenario.id) continue;
+      if (line.scenarioId !== scenario.id || isNegativeAllowedCustomer(line.client)) continue;
       for (const [month, value] of Object.entries(line.values)) {
         const amount = new D(value);
         if (!amount.lt(0)) continue;

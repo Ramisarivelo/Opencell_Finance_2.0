@@ -2,16 +2,19 @@
 
 import { desc } from "drizzle-orm";
 import { z } from "zod";
+import { hasRole } from "@/lib/core/roles";
 import { getDb } from "@/lib/db";
 import { factForecastSnapshot, factRevenueSnapshot } from "@/lib/db/schema";
 import type { DiscoveryRow } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
 import { type EditMeta, type EditRequest, editSummary, inversePatch, planEdit } from "../engine/edit";
 import { DEFAULT_SCENARIOS, type MrrContent, type MrrPatch } from "../engine/model";
+import { EMPTY_PS_CATALOG, mergePsCatalog, type PsCatalog } from "../engine/ps-catalog";
+import type { PsGridRequest } from "../engine/ps-grid";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, sanityNotices, sanityWarnings } from "../engine/sanity";
 import { MOVEMENT_TYPES, type MovementType } from "../engine/schema";
@@ -37,6 +40,7 @@ import {
   setNegativeAcks,
   validateVersion,
 } from "./repository";
+import { applyPsGrid, applyScopedEdit, type ScopeSkip } from "./scoped";
 
 const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
 const amount = z.string().regex(/^-?\d{1,14}(\.\d{1,2})?$/);
@@ -196,12 +200,14 @@ async function forecastInfo(db: Awaited<ReturnType<typeof getDb>>) {
 
 /** État de l'écran : liste des versions, version ouverte (si demandée) et journal de sa famille. */
 export async function mrrState(versionId?: string | null) {
-  await requireUser();
+  const user = await requireUser();
   const db = await getDb();
   const versions = await listVersions(db);
   const id = versionId ? z.uuid().parse(versionId) : null;
   const data = id ? await loadVersion(db, id) : null;
   return {
+    /** Le rôle de l'utilisateur permet-il de modifier ? (lecteur : consultation seule) */
+    canEdit: hasRole(user.role, "editor"),
     versions,
     data,
     changes: data ? await listChanges(db, data.version.mrrId) : [],
@@ -235,7 +241,7 @@ export type ReconciliationSummary = NonNullable<z.infer<typeof reconciliationSch
 
 /** Crée une version brouillon : vide, depuis Power BI, depuis un classeur, ou copie d'une version. */
 export async function createMrrVersion(input: CreateInput) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const db = await getDb();
   const label = z.string().trim().max(120).optional().parse(input.label);
@@ -300,7 +306,7 @@ export async function createMrrVersion(input: CreateInput) {
 
 /** « Nouvelle version à partir de vN » (copie d'une version validée ou brouillon). */
 export async function newMrrVersionFrom(versionId: string, label?: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const copy = await duplicateVersion(await getDb(), {
     lang,
@@ -312,7 +318,7 @@ export async function newMrrVersionFrom(versionId: string, label?: string) {
 }
 
 export async function deleteMrrDraft(versionId: string, openVersionId?: string | null) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   await discardDraft(await getDb(), {
     lang,
@@ -324,7 +330,7 @@ export async function deleteMrrDraft(versionId: string, openVersionId?: string |
 }
 
 export async function archiveMrrVersion(versionId: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   await archiveVersion(await getDb(), {
     lang,
@@ -335,7 +341,7 @@ export async function archiveMrrVersion(versionId: string) {
 }
 
 export async function renameMrrVersion(versionId: string, label: string, openVersionId?: string | null) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   await renameVersion(await getDb(), {
     lang,
@@ -361,7 +367,7 @@ export async function editMrr(
   scenarioId: string,
   request: EditRequest,
 ): Promise<EditResult> {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   z.uuid().parse(versionId);
   z.uuid().parse(scenarioId);
@@ -398,6 +404,94 @@ export async function editMrr(
   };
 }
 
+export type ScopedEditResult = {
+  state: MrrState;
+  undo: { patch: MrrPatch; revision: number } | null;
+  /** Résumé du scénario de départ (ou du premier scénario modifié). */
+  summary: string;
+  /** Métadonnées pour l'annulation ; nul quand plusieurs scénarios ont été modifiés. */
+  meta: EditMeta | null;
+  applied: string[];
+  skipped: ScopeSkip[];
+};
+
+/**
+ * Applique la même modification à plusieurs scénarios d'un brouillon, en une seule transaction.
+ * La demande est formulée sur une ligne du scénario `sourceScenarioId` ; elle est traduite vers la ligne
+ * de même identité de chaque scénario cible (voir `scoped.ts`).
+ */
+export async function editMrrScenarios(
+  versionId: string,
+  revision: number,
+  sourceScenarioId: string,
+  targetScenarioIds: string[],
+  request: EditRequest,
+): Promise<ScopedEditResult> {
+  const user = await requireEditor();
+  z.uuid().parse(versionId);
+  z.uuid().parse(sourceScenarioId);
+  z.array(z.uuid()).min(1).max(30).parse(targetScenarioIds);
+  z.number().int().positive().parse(revision);
+  const outcome = await applyScopedEdit(await getDb(), {
+    versionId,
+    revision,
+    sourceScenarioId,
+    targetScenarioIds,
+    request: editSchema.parse(request),
+    actor: user.email,
+    lang: await currentLang(),
+  });
+  const hasUndo = Object.keys(outcome.undoPatch).length > 0;
+  return {
+    state: await mrrState(outcome.versionId),
+    undo: hasUndo ? { patch: outcome.undoPatch, revision: outcome.revision } : null,
+    summary: outcome.summary,
+    meta: outcome.meta,
+    applied: outcome.applied,
+    skipped: outcome.skipped,
+  };
+}
+
+const psGridSchema = z.object({
+  mode: z.enum(["save", "delete"]),
+  original: z.object({ client: text, projectCode: text, product: text }).nullable(),
+  identity: z.object({
+    client: text,
+    projectCode: text,
+    projectName: optionalText.transform((value) => value || null),
+    product: text,
+    vatPercent: vat,
+  }),
+  cells: z.array(z.object({ month, amount: z.union([amount, z.literal("")]) })).max(240),
+});
+
+export type PsGridResult = { state: MrrState; applied: string[]; skipped: ScopeSkip[] };
+
+/**
+ * Enregistre ou supprime une ligne Professional Services (identité + montants mensuels) dans un ou
+ * plusieurs scénarios du brouillon, en une transaction et une entrée de journal par scénario.
+ */
+export async function savePsGrid(
+  versionId: string,
+  revision: number,
+  targetScenarioIds: string[],
+  request: PsGridRequest,
+): Promise<PsGridResult> {
+  const user = await requireEditor();
+  z.uuid().parse(versionId);
+  z.array(z.uuid()).min(1).max(30).parse(targetScenarioIds);
+  z.number().int().positive().parse(revision);
+  const outcome = await applyPsGrid(await getDb(), {
+    versionId,
+    revision,
+    targetScenarioIds,
+    request: psGridSchema.parse(request) as PsGridRequest,
+    actor: user.email,
+    lang: await currentLang(),
+  });
+  return { state: await mrrState(outcome.versionId), applied: outcome.applied, skipped: outcome.skipped };
+}
+
 /** Annule une édition (patch inverse produit par `editMrr`) ; journalisé « Annulation ». */
 const metaSchema = z.object({
   kind: z.enum(["movement", "level", "attributes", "delete-line", "undo"]),
@@ -427,7 +521,7 @@ export async function undoMrrEdit(
   summary: string,
   originalMeta?: EditMeta,
 ) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   z.uuid().parse(versionId);
   z.number().int().positive().parse(revision);
@@ -486,7 +580,7 @@ export async function manageMrr(
     scenarioId?: string;
   },
 ) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   z.uuid().parse(versionId);
   z.number().int().positive().parse(revision);
@@ -561,7 +655,7 @@ export async function confirmNegativeMrr(
   confirm: boolean,
   note?: string | null,
 ) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   await setNegativeAcks(await getDb(), {
     lang,
@@ -575,7 +669,7 @@ export async function confirmNegativeMrr(
 }
 
 export async function validateMrr(versionId: string, revision: number) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   await validateVersion(await getDb(), {
     lang,
@@ -587,7 +681,7 @@ export async function validateMrr(versionId: string, revision: number) {
 }
 
 export async function refreshMrrActuals(versionId: string, revision: number) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
@@ -661,7 +755,7 @@ export async function previewClosingChange(versionId: string, newClosing: string
 
 /** Change la clôture d'un brouillon (journalisé) ; les nouveaux mois réels sont recalculés depuis Fact_Revenue. */
 export async function changeMrrClosing(versionId: string, revision: number, newClosing: string) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const db = await getDb();
   const data = await loadVersion(db, z.uuid().parse(versionId));
@@ -765,9 +859,24 @@ export async function mrrCatalog(): Promise<CatalogItem[]> {
   }));
 }
 
+/**
+ * Catalogues de la saisie des Professional Services (clients, projets, sous-catégories de revenu) tirés
+ * des factures de Fact_Revenue : lignes de licences (clients, projets) et lignes de services (sous-catégories).
+ */
+export async function mrrPsCatalog(): Promise<PsCatalog> {
+  await requireUser();
+  const facts = await loadFactRevenueRows(await getDb());
+  if (!facts.snapshot) return EMPTY_PS_CATALOG;
+  const actuals = deriveActuals(facts.lines, { closingMonth: "2999-12", fromMonth: "1900-01" });
+  return mergePsCatalog(null, {
+    lines: actuals.licensing.map((i) => ({ ...i, product: null })),
+    ps: actuals.ps,
+  });
+}
+
 /** Budget d'une année future : prolonge l'horizon du brouillon jusqu'à décembre de `targetYear`. */
 export async function addMrrYear(versionId: string, revision: number, targetYear: number) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const result = await extendHorizon(await getDb(), {
     lang,
@@ -781,7 +890,7 @@ export async function addMrrYear(versionId: string, revision: number, targetYear
 
 /** Retire la dernière année ajoutée si elle est intacte (sinon refus avec explication). */
 export async function removeMrrLastYear(versionId: string, revision: number) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const lang = await currentLang();
   const result = await removeLastHorizonYear(await getDb(), {
     lang,

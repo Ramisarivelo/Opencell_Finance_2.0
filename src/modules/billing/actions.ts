@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { auditLog, billingCompletion, mrrVersion } from "@/lib/db/schema";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 import { listValidatedMrrVersions, loadBillingSourceFromMrrVersion } from "@/modules/mrr/billing-adapter";
 import { completionKey, type ManualCompletion, type ManualValues } from "./engine/reference/manual";
 
@@ -48,7 +48,7 @@ export async function saveCompletion(
   values: ManualValues,
   expectedUpdatedAt: string | null,
 ) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const parsed = z
     .object({
       billableCustomer: z.string().trim().max(300).optional(),

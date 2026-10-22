@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { todayParis } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor } from "@/lib/server/session";
 import { createReader, overdueSetup } from "@/modules/overdue/config";
 import { errorText } from "@/modules/overdue/errors";
 import { refreshDue } from "@/modules/overdue/row-state";
@@ -25,7 +25,7 @@ const bodySchema = z.object({
  * `resume`) jusqu'à `complete`. Chaque lot reste largement sous `maxDuration`.
  */
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireEditor();
   const t = await getTranslations("overdue");
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json({ error: t("errors.originRefused") }, { status: 403 });

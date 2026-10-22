@@ -11,7 +11,7 @@ import {
   type PcaJobState,
 } from "@/lib/integrations/pennylane/cutoff-pca/extraction";
 import { pennylaneConfig } from "@/lib/server/env";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 
 export const maxDuration = 300;
 
@@ -24,7 +24,7 @@ const monthSchema = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
  * de progression. Un lot en erreur conserve son avancement : relancer reprend.
  */
 export async function POST(request: Request) {
-  const user = await requireUser();
+  const user = await requireEditor();
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json({ error: "Origine refusée." }, { status: 403 });
   let jobId: string | undefined;

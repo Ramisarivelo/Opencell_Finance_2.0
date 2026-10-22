@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { auditLog } from "@/lib/db/schema";
 import { refreshStatus, triggerRefresh } from "@/lib/integrations/powerbi/refresh";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 
 export const maxDuration = 60;
 
-async function guard() {
+async function guard(write = false) {
   try {
-    return { user: await requireUser() };
+    return { user: write ? await requireEditor() : await requireUser() };
   } catch {
     return { response: NextResponse.json({ ok: false, code: "UNAUTHENTICATED" }, { status: 401 }) };
   }
@@ -16,7 +16,7 @@ async function guard() {
 
 /** Demande l'actualisation du modèle sémantique (l'API répond 202 : le suivi se fait par GET). */
 export async function POST() {
-  const g = await guard();
+  const g = await guard(true);
   if (g.response) return g.response;
   const result = await triggerRefresh();
   if (result.ok) {

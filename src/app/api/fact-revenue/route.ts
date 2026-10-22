@@ -1,3 +1,4 @@
+import { hasRole } from "@/lib/core/roles";
 import { getDb } from "@/lib/db";
 import { requirePowerBiConfig } from "@/lib/integrations/powerbi/client";
 import { fetchFactRevenueInvoices, storeFactRevenueSnapshot } from "@/lib/integrations/powerbi/fact-revenue";
@@ -16,6 +17,8 @@ export const maxDuration = 300;
 export async function POST() {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Session expirée." }, { status: 401 });
+  if (!hasRole(user.role, "editor"))
+    return Response.json({ error: "Accès en lecture seule : rôle éditeur requis." }, { status: 403 });
   let config: ReturnType<typeof requirePowerBiConfig>;
   try {
     config = requirePowerBiConfig();

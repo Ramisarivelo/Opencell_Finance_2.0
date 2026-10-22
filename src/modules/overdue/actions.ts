@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { todayParis } from "@/lib/core/dates";
 import { getDb } from "@/lib/db";
-import { requireUser } from "@/lib/server/session";
+import { requireEditor, requireUser } from "@/lib/server/session";
 import { fixtureBackend, overdueFixtureEnabled, overdueSetup, resetFixtureBackend } from "./config";
 import { errorText } from "./errors";
 import { loadOverdueView } from "./queries";
@@ -36,7 +36,7 @@ export type ValidateOutcome =
 
 /** Valide des dates attendues : écriture immédiate dans la table lue par Power BI. */
 export async function validateOverdue(items: z.input<typeof itemSchema>[]): Promise<ValidateOutcome> {
-  const user = await requireUser();
+  const user = await requireEditor();
   const t = await getTranslations("overdue");
   const setup = overdueSetup();
   if (!setup.companyId) return { ok: false, conflict: false, error: t("errors.notConfigured") };
@@ -72,7 +72,7 @@ export async function invoiceHistory(invoiceId: string) {
 
 /** Scénarios du faux Pennylane (développement uniquement). */
 export async function simulatePennylane(action: "new" | "paid" | "partial" | "reset") {
-  await requireUser();
+  await requireEditor();
   if (!overdueFixtureEnabled()) throw new Error("Indisponible.");
   const backend = fixtureBackend();
   if (action === "reset") {

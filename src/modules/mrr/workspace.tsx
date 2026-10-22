@@ -53,6 +53,8 @@ import { checkVersion } from "./engine/controls";
 import type { EditRequest } from "./engine/edit";
 import { addableYears } from "./engine/horizon";
 import { listNegatives, unconfirmedCount } from "./engine/negatives";
+import type { PsCatalog } from "./engine/ps-catalog";
+import type { PsGridRequest } from "./engine/ps-grid";
 import { computeScenario, defaultFiscalYear, fiscalYears, yearKpis } from "./engine/scenario";
 import {
   addMrrYear,
@@ -64,15 +66,18 @@ import {
   createMrrVersion,
   deleteMrrDraft,
   editMrr,
+  editMrrScenarios,
   type MrrState,
   manageMrr,
   mrrCatalog,
+  mrrPsCatalog,
   mrrState,
   newMrrVersionFrom,
   previewClosingChange,
   refreshMrrActuals,
   removeMrrLastYear,
   renameMrrVersion,
+  savePsGrid,
   undoMrrEdit,
   validateMrr,
 } from "./server/actions";
@@ -90,6 +95,7 @@ import { exportFileName, exportMrr, exportWarnings } from "./workbook";
 
 const field = "h-9 rounded-md border border-input bg-background px-3 text-sm";
 const empty: MrrState = {
+  canEdit: false,
   versions: [],
   data: null,
   changes: [],
@@ -133,6 +139,8 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
   const [renameLabel, setRenameLabel] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<CatalogItem[] | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [psCatalog, setPsCatalog] = useState<PsCatalog | null>(null);
+  const [psCatalogLoading, setPsCatalogLoading] = useState(false);
 
   function syncUrl(id: string | null) {
     try {
@@ -227,8 +235,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
   );
   const unconfirmedNegatives = unconfirmedCount(negatives);
   const status = data?.version.status;
-  const isDraft = status === "DRAFT";
-  const readOnly = status === "VALIDATED" ? "validated" : status === "ARCHIVED" ? "archived" : null;
+  const canEdit = state.canEdit;
+  const isDraft = status === "DRAFT" && canEdit;
+  const readOnly = !canEdit
+    ? "viewer"
+    : status === "VALIDATED"
+      ? "validated"
+      : status === "ARCHIVED"
+        ? "archived"
+        : null;
   const blockingText = controls?.blocking.map((c) => `${c.label} (${c.count})`).join(", ") ?? "";
 
   function openSheet(target: SheetTarget) {
@@ -242,14 +257,42 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
     }
   }
 
-  async function saveEdit(request: EditRequest): Promise<boolean> {
+  // Catalogues clients / projets / sous-catégories de la saisie des Professional Services.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: chargé une fois, à la première ouverture de l'onglet.
+  useEffect(() => {
+    if (tab !== "ps" || psCatalog || psCatalogLoading || !state.facts.available) return;
+    setPsCatalogLoading(true);
+    mrrPsCatalog()
+      .then(setPsCatalog)
+      .catch(() => setPsCatalog({ clients: [], projects: [], products: [] }))
+      .finally(() => setPsCatalogLoading(false));
+  }, [tab, state.facts.available]);
+
+  /** Message de portée : scénarios modifiés et scénarios ignorés (avec la raison). */
+  function reportScope(applied: string[], skipped: { scenario: string; reason: string }[]) {
+    for (const item of skipped) {
+      toast.warning(t("scope.skipped", { scenario: item.scenario, reason: item.reason }), {
+        duration: 15000,
+      });
+    }
+    return applied.length > 1
+      ? t("scope.applied", { count: applied.length, list: applied.join(", ") })
+      : undefined;
+  }
+
+  async function saveEdit(request: EditRequest, targetIds?: string[]): Promise<boolean> {
     if (!data || !scenario) return false;
+    const scoped = targetIds !== undefined && !(targetIds.length === 1 && targetIds[0] === scenario.id);
     setBusy(true);
     try {
-      const result = await editMrr(data.version.id, data.version.revision, scenario.id, request);
+      const result = scoped
+        ? await editMrrScenarios(data.version.id, data.version.revision, scenario.id, targetIds, request)
+        : await editMrr(data.version.id, data.version.revision, scenario.id, request);
       adopt(result.state);
       const undo = result.undo;
+      const scopeNote = "applied" in result ? reportScope(result.applied, result.skipped) : undefined;
       toast.success(result.summary, {
+        description: scopeNote,
         duration: 12000,
         position: "bottom-left",
         action: undo
@@ -264,7 +307,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
                       undo.revision,
                       undo.patch,
                       result.summary,
-                      result.meta,
+                      result.meta ?? undefined,
                     ),
                   );
                   toast.message(t("workspace.undone"));
@@ -280,6 +323,27 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
       return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("workspace.editFailed"));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePs(request: PsGridRequest, targetIds: string[]): Promise<boolean> {
+    if (!data) return false;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await savePsGrid(data.version.id, data.version.revision, targetIds, request);
+      adopt(result.state);
+      toast.success(request.mode === "delete" ? t("workspace.psDeleted") : t("workspace.psSaved"), {
+        description: reportScope(result.applied, result.skipped),
+      });
+      return true;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : t("workspace.operationFailed");
+      setError(message);
+      toast.error(message);
       return false;
     } finally {
       setBusy(false);
@@ -324,7 +388,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
   }
 
   const inVersion = data !== null && scenario !== undefined && computed !== null && kpis !== null;
-  const primary = !inVersion ? (
+  const primary = !canEdit ? undefined : !inVersion ? (
     <Button disabled={busy} onClick={() => setCreate({ mode: "empty", source: null })}>
       {t("workspace.newMrr")}
     </Button>
@@ -372,6 +436,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
 
       {loaded && !inVersion && (
         <VersionsView
+          canEdit={canEdit}
           versions={state.versions}
           busy={busy}
           onOpen={(id) => run(() => mrrState(id))}
@@ -494,73 +559,79 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               <Button variant="outline" size="sm" onClick={exportBook} disabled={busy}>
                 <Download aria-hidden /> {t("workspace.export")}
               </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={<Button variant="outline" size="icon-sm" aria-label={t("workspace.moreActions")} />}
-                >
-                  <MoreHorizontal aria-hidden />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <DropdownMenuItem
-                    onClick={() =>
-                      onCreateFromVersion({
-                        ...data.version,
-                        closingMonth: data.closingMonth,
-                      } as VersionListItem)
+              {canEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button variant="outline" size="icon-sm" aria-label={t("workspace.moreActions")} />
                     }
                   >
-                    <GitBranchPlus aria-hidden />{" "}
-                    {t("shared.newVersionFrom", { number: data.version.number })}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setCreate({ mode: "duplicate", source: data.version.id })}>
-                    <Copy aria-hidden /> {t("shared.duplicate")}
-                  </DropdownMenuItem>
-                  {status !== "ARCHIVED" && (
-                    <DropdownMenuItem onClick={() => setRenameLabel(data.version.label ?? "")}>
-                      <Pencil aria-hidden /> {t("workspace.renameVersion")}
+                    <MoreHorizontal aria-hidden />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        onCreateFromVersion({
+                          ...data.version,
+                          closingMonth: data.closingMonth,
+                        } as VersionListItem)
+                      }
+                    >
+                      <GitBranchPlus aria-hidden />{" "}
+                      {t("shared.newVersionFrom", { number: data.version.number })}
                     </DropdownMenuItem>
-                  )}
-                  {isDraft && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setScenarioCode("");
-                          setScenarioLabel("");
-                          setScenarioDialog({ mode: "create" });
-                        }}
-                      >
-                        {t("workspace.scenarioAddMenu")}
+                    <DropdownMenuItem
+                      onClick={() => setCreate({ mode: "duplicate", source: data.version.id })}
+                    >
+                      <Copy aria-hidden /> {t("shared.duplicate")}
+                    </DropdownMenuItem>
+                    {status !== "ARCHIVED" && (
+                      <DropdownMenuItem onClick={() => setRenameLabel(data.version.label ?? "")}>
+                        <Pencil aria-hidden /> {t("workspace.renameVersion")}
                       </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setScenarioCode(scenario.code);
-                          setScenarioLabel(scenario.label);
-                          setScenarioDialog({ mode: "rename" });
-                        }}
-                      >
-                        {t("workspace.scenarioRename")}
-                      </DropdownMenuItem>
-                      {data.scenarios.length > 1 && (
+                    )}
+                    {isDraft && (
+                      <>
+                        <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          className="text-destructive"
+                          onClick={() => {
+                            setScenarioCode("");
+                            setScenarioLabel("");
+                            setScenarioDialog({ mode: "create" });
+                          }}
+                        >
+                          {t("workspace.scenarioAddMenu")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
                           onClick={() => {
                             setScenarioCode(scenario.code);
                             setScenarioLabel(scenario.label);
-                            setScenarioDialog({ mode: "delete" });
+                            setScenarioDialog({ mode: "rename" });
                           }}
                         >
-                          {t("workspace.scenarioDelete")}
+                          {t("workspace.scenarioRename")}
                         </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-destructive" onClick={() => setConfirm("delete")}>
-                        <Trash2 aria-hidden /> {t("workspace.deleteThisDraft")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                        {data.scenarios.length > 1 && (
+                          <DropdownMenuItem
+                            className="text-destructive"
+                            onClick={() => {
+                              setScenarioCode(scenario.code);
+                              setScenarioLabel(scenario.label);
+                              setScenarioDialog({ mode: "delete" });
+                            }}
+                          >
+                            {t("workspace.scenarioDelete")}
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="text-destructive" onClick={() => setConfirm("delete")}>
+                          <Trash2 aria-hidden /> {t("workspace.deleteThisDraft")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
@@ -609,34 +680,15 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
           {tab === "ps" && (
             <PsView
               data={data}
+              scenarios={data.scenarios}
+              scenario={scenario}
               rows={ps}
+              year={selectedYear}
               editable={isDraft}
               busy={busy}
-              onSave={async (input) =>
-                run(
-                  () =>
-                    manageMrr(data.version.id, data.version.revision, {
-                      action: "ps-save",
-                      id: input.id,
-                      scenarioId: scenario.id,
-                      client: input.client,
-                      projectCode: input.projectCode,
-                      projectName: input.projectName,
-                      product: input.product,
-                      month: input.month,
-                      amount: input.amount,
-                      vatPercent: input.vatPercent,
-                    }),
-                  t("workspace.psSaved"),
-                )
-              }
-              onDelete={(row) =>
-                run(
-                  () =>
-                    manageMrr(data.version.id, data.version.revision, { action: "ps-delete", id: row.id }),
-                  t("workspace.psDeleted"),
-                )
-              }
+              catalog={psCatalog}
+              catalogLoading={psCatalogLoading}
+              onSave={(request: PsGridRequest, targetIds: string[]) => savePs(request, targetIds)}
             />
           )}
           {tab === "history" && (

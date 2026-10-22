@@ -52,6 +52,7 @@ type Pending = { kind: "delete" | "archive" | "rename"; version: VersionListItem
  * archiver (version validée) ou supprimer (brouillon uniquement).
  */
 export function VersionsView({
+  canEdit,
   versions,
   busy,
   onOpen,
@@ -62,6 +63,8 @@ export function VersionsView({
   onDelete,
   onCreate,
 }: {
+  /** Lecteur : consultation seule (ni création, ni nouvelle version, ni renommage, archivage ou suppression). */
+  canEdit: boolean;
   versions: VersionListItem[];
   busy: boolean;
   onOpen: (id: string) => void;
@@ -86,9 +89,11 @@ export function VersionsView({
         <FilePlus2 className="size-8 text-brand-text" aria-hidden strokeWidth={1.6} />
         <h2 className="font-heading text-lg font-semibold text-ink">{t("versions.emptyTitle")}</h2>
         <p className="max-w-md text-sm text-muted-foreground">{t("versions.emptyText")}</p>
-        <Button variant="outline" onClick={onCreate}>
-          {t("versions.emptyAction")}
-        </Button>
+        {canEdit && (
+          <Button variant="outline" onClick={onCreate}>
+            {t("versions.emptyAction")}
+          </Button>
+        )}
       </div>
     );
 
@@ -198,13 +203,18 @@ export function VersionsView({
                             <DropdownMenuItem onClick={() => onOpen(v.id)}>
                               {t("versions.menu.open")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onNewVersion(v)} disabled={busy}>
-                              <GitBranchPlus aria-hidden /> {t("shared.newVersionFrom", { number: v.number })}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onDuplicate(v)} disabled={busy}>
-                              <Copy aria-hidden /> {t("shared.duplicate")}
-                            </DropdownMenuItem>
-                            {v.status !== "ARCHIVED" && (
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => onNewVersion(v)} disabled={busy}>
+                                <GitBranchPlus aria-hidden />{" "}
+                                {t("shared.newVersionFrom", { number: v.number })}
+                              </DropdownMenuItem>
+                            )}
+                            {canEdit && (
+                              <DropdownMenuItem onClick={() => onDuplicate(v)} disabled={busy}>
+                                <Copy aria-hidden /> {t("shared.duplicate")}
+                              </DropdownMenuItem>
+                            )}
+                            {canEdit && v.status !== "ARCHIVED" && (
                               <DropdownMenuItem
                                 onClick={() => {
                                   setLabel(v.label ?? "");
@@ -214,13 +224,13 @@ export function VersionsView({
                                 <Pencil aria-hidden /> {t("versions.menu.rename")}
                               </DropdownMenuItem>
                             )}
-                            {v.status !== "ARCHIVED" && <DropdownMenuSeparator />}
-                            {v.status === "VALIDATED" && (
+                            {canEdit && v.status !== "ARCHIVED" && <DropdownMenuSeparator />}
+                            {canEdit && v.status === "VALIDATED" && (
                               <DropdownMenuItem onClick={() => setPending({ kind: "archive", version: v })}>
                                 <Archive aria-hidden /> {t("versions.menu.archive")}
                               </DropdownMenuItem>
                             )}
-                            {v.status === "DRAFT" && (
+                            {canEdit && v.status === "DRAFT" && (
                               <DropdownMenuItem
                                 className="text-destructive"
                                 onClick={() => setPending({ kind: "delete", version: v })}

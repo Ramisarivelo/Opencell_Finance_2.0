@@ -1,3 +1,4 @@
+import { hasRole } from "@/lib/core/roles";
 import { getDb } from "@/lib/db";
 import { requirePowerBiConfig } from "@/lib/integrations/powerbi/client";
 import { fetchFactForecast, storeFactForecastSnapshot } from "@/lib/integrations/powerbi/fact-forecast";
@@ -16,6 +17,8 @@ export async function POST() {
   const user = await getCurrentUser();
   if (!user)
     return Response.json({ error: mrrT(await currentLang())("api.sessionExpired") }, { status: 401 });
+  if (!hasRole(user.role, "editor"))
+    return Response.json({ error: "Accès en lecture seule : rôle éditeur requis." }, { status: 403 });
   try {
     const config = requirePowerBiConfig();
     const extraction = await fetchFactForecast(config);
