@@ -25,6 +25,7 @@ import { requireEditor, requireUser } from "@/lib/server/session";
 import {
   type ActiveFaeValidation,
   accrualInsertRows,
+  activeFaeAccruals,
   activeFaeValidation,
   buildPowerBiAccruals,
   type PowerBiAccrual,
@@ -47,7 +48,7 @@ import {
   writeGuard,
 } from "./entry";
 import { type AccrualOverride, defaultInvoiceDate } from "./fae/accrual-dates";
-import { accrualGenerationInput } from "./fae/accrual-input";
+import { accrualGenerationInput, accrualLinesInput } from "./fae/accrual-input";
 
 const actionSchema = z.enum(["PCA", "FAE", "AAE"]);
 const entrySchema = z.enum(["PCA", "FAE"]);
@@ -408,6 +409,31 @@ export async function generateFaeAccrualsAction(
     validatedBy: user.email,
     draftRevision: 0,
     rows: accrualInsertRows(month, proposal.accruals),
+  });
+  return { ...result, current: await activeFaeValidation(db, month) };
+}
+
+/** Accruals de la génération active du mois, pour les modifier sans relire Pennylane. */
+export async function loadActiveFaeAccrualsAction(month: string): Promise<PowerBiAccrual[]> {
+  await requireUser();
+  monthSchema.parse(month);
+  return activeFaeAccruals(await getDb(), month);
+}
+
+/**
+ * Enregistre les accruals tels qu'édités (toute colonne modifiable, lignes ajoutées ou retirées) comme
+ * nouvelle génération active du mois, lue par Power BI. L'ancienne génération est conservée en historique.
+ */
+export async function saveFaeAccrualsAction(month: string, lines: unknown): Promise<FaeValidationResult> {
+  const user = await requireEditor();
+  monthSchema.parse(month);
+  const accruals = accrualLinesInput.parse(lines);
+  const db = await getDb();
+  const result = await replaceFaeAccruals(db, {
+    month,
+    validatedBy: user.email,
+    draftRevision: 0,
+    rows: accrualInsertRows(month, accruals),
   });
   return { ...result, current: await activeFaeValidation(db, month) };
 }

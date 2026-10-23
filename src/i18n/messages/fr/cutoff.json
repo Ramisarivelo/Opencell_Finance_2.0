@@ -460,7 +460,7 @@
     "reload": "Relire les accruals Pennylane",
     "export": "Exporter en Excel",
     "invoiceDate": "Date de facturation par défaut",
-    "resetEdits": "Annuler les dates saisies",
+    "resetEdits": "Annuler les modifications",
     "noneFound": "Aucun accrual FAE dans le grand livre Pennylane au {month}.",
     "noSnapshot": "Aucun instantané Fact_Revenue : délais de paiement et attributs inconnus. Actualisez Fact_Revenue depuis Données.",
     "delays": "Délai de paiement : moyenne par client sur les factures Pennylane payées ({customers, plural, one {# client} other {# clients}}), moyenne globale {global} j en repli. Date de paiement prévue = date de facturation + délai.",
@@ -482,7 +482,35 @@
       "ttc": "TTC",
       "invoiceDate": "Facturation",
       "delay": "Délai (j)",
-      "expected": "Paiement prévu"
+      "expected": "Paiement prévu",
+      "actions": "Actions"
+    },
+    "loadActive": "Modifier la génération active",
+    "addLine": "Ajouter une ligne",
+    "edit": "Modifier la ligne",
+    "remove": "Retirer la ligne",
+    "noActive": "Aucune génération active à modifier pour ce mois.",
+    "activeLoaded": "Génération active de {month} chargée : modifiez les lignes puis régénérez la base pour que Power BI lise le nouveau jeu.",
+    "invalidAmounts": "Montants invalides : corrigez les cellules marquées (nombre avec deux décimales au plus).",
+    "dialog": {
+      "addTitle": "Ajouter un accrual",
+      "editTitle": "Modifier l'accrual",
+      "description": "Tous les champs lus par Power BI sont modifiables. Les montants HT et TVA se saisissent dans le tableau ; la TVA suit le taux quand le HT change.",
+      "endCustomer": "Client (End customer) *",
+      "billableCustomer": "Client facturé",
+      "longCode": "Code analytique (Long code)",
+      "shortCode": "Code court",
+      "project": "Projet",
+      "account": "N° de compte",
+      "revenueCategory": "Catégorie de revenu",
+      "revenueSubCategory": "Sous-catégorie de revenu",
+      "label": "Libellé de facture",
+      "periodStart": "Début de période",
+      "periodEnd": "Fin de période",
+      "vatPercent": "Taux de TVA (%)",
+      "delay": "Délai de paiement (jours)",
+      "save": "Valider",
+      "cancel": "Annuler"
     }
   }
 }

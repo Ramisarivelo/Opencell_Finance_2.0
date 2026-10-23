@@ -460,7 +460,7 @@
     "reload": "Read the Pennylane accruals again",
     "export": "Export to Excel",
     "invoiceDate": "Default invoice date",
-    "resetEdits": "Discard entered dates",
+    "resetEdits": "Cancel changes",
     "noneFound": "No FAE accrual in the Pennylane ledger on {month}.",
     "noSnapshot": "No Fact_Revenue snapshot: payment delays and attributes unknown. Refresh Fact_Revenue from Data.",
     "delays": "Payment delay: per-customer average over paid Pennylane invoices ({customers, plural, one {# customer} other {# customers}}), global average {global} d as fallback. Expected payment date = invoice date + delay.",
@@ -482,7 +482,35 @@
       "ttc": "Incl. VAT",
       "invoiceDate": "Invoicing",
       "delay": "Delay (d)",
-      "expected": "Expected payment"
+      "expected": "Expected payment",
+      "actions": "Actions"
+    },
+    "loadActive": "Edit the active generation",
+    "addLine": "Add a line",
+    "edit": "Edit line",
+    "remove": "Remove line",
+    "noActive": "No active generation to edit for this month.",
+    "activeLoaded": "Active generation for {month} loaded: edit the lines then regenerate the base so Power BI reads the new set.",
+    "invalidAmounts": "Invalid amounts: fix the marked cells (a number with two decimals at most).",
+    "dialog": {
+      "addTitle": "Add an accrual",
+      "editTitle": "Edit accrual",
+      "description": "Every field read by Power BI can be edited. Amounts excl. VAT and VAT are entered in the table; VAT follows the rate when the amount excl. VAT changes.",
+      "endCustomer": "Customer (End customer) *",
+      "billableCustomer": "Billable customer",
+      "longCode": "Analytic code (Long code)",
+      "shortCode": "Short code",
+      "project": "Project",
+      "account": "Account no.",
+      "revenueCategory": "Revenue category",
+      "revenueSubCategory": "Revenue sub-category",
+      "label": "Invoice label",
+      "periodStart": "Period start",
+      "periodEnd": "Period end",
+      "vatPercent": "VAT rate (%)",
+      "delay": "Payment delay (days)",
+      "save": "Apply",
+      "cancel": "Cancel"
     }
   }
 }
