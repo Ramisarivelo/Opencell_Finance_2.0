@@ -10,20 +10,26 @@
  */
 
 /** Ordre d'affichage des codes connus ; tout autre code suit dans l'ordre alphabétique. */
-export const ORDER = ["BC", "MC", "WC"] as const;
+export const ORDER = ["BC", "SF", "MC", "WC"] as const;
 
 /** Libellés par défaut des scénarios du format v2. */
-export const DEFAULT_LABELS: Record<string, string> = { BC: "Base case", MC: "Mid case", WC: "Worst case" };
+export const DEFAULT_LABELS: Record<string, string> = {
+  BC: "Base case",
+  SF: "Sales - Funnel",
+  MC: "Mid case",
+  WC: "Worst case",
+};
 
 export type ScenarioAlias = readonly [label: string, code: string];
 
 export const SCENARIO_ALIASES: readonly ScenarioAlias[] = [
   ["Board - Forecast", "BC"],
   ["Board case", "BC"],
-  ["Sales - Funnel", "MC"],
-  ["Sales Funnel", "MC"],
-  ["Sales case", "MC"],
-  ["SF", "MC"],
+  // Sales funnel = code SF (celui du module MRR et du rapport Power BI), jamais MC.
+  ["Sales - Funnel", "SF"],
+  ["Sales Funnel", "SF"],
+  ["Sales case", "SF"],
+  ["SF", "SF"],
   ["BC", "BC"],
   ["Base case", "BC"],
   ["Mid case", "MC"],
@@ -64,7 +70,7 @@ export function scenarioFor(label: unknown, table?: Map<string, string>): string
   return (table ?? aliasTable()).get(normalizeScenarioLabel(label)) ?? null;
 }
 
-/** Codes distincts dans l'ordre d'affichage (BC, MC, WC, puis les autres). */
+/** Codes distincts dans l'ordre d'affichage (BC, SF, MC, WC, puis les autres). */
 export function orderedScenarios(codes: Iterable<string>): string[] {
   const unique = new Set(codes);
   const known = ORDER.filter((code) => unique.has(code));

@@ -160,7 +160,7 @@ describe("export au format MRR final", () => {
     const read = readMrrWorkbook(grid, { sourceName: exportFileName(data), sha256: "x" });
     expect(read.source.errors).toEqual([]);
     expect(read.source.metadata.format).toBe("v6");
-    expect(read.source.metadata.scenarios).toEqual(["BC", "MC"]);
+    expect(read.source.metadata.scenarios).toEqual(["BC", "SF"]);
     expect(read.source.metadata.closingMonth).toBe("2026-09");
     const codes = read.source.warnings.map((w) => w.code);
     for (const code of ["ROLLFORWARD", "SUMMARY_CLOSING", "SERVICES_TOTAL", "CUSTOMER_REVENUE"]) {
