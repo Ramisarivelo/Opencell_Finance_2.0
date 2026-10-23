@@ -300,3 +300,34 @@ export async function activeFaeValidation(db: Db, month: IsoMonth): Promise<Acti
     .groupBy(faeAccrual.validationId);
   return row ?? null;
 }
+
+/** Accruals de la génération active du mois (pour les modifier), dans l'ordre de la grille. */
+export async function activeFaeAccruals(db: Db, month: IsoMonth): Promise<PowerBiAccrual[]> {
+  const rows = await db
+    .select()
+    .from(faeAccrual)
+    .where(and(eq(faeAccrual.closingMonth, month), eq(faeAccrual.status, "active")))
+    .orderBy(faeAccrual.lineNo);
+  return rows.map((row) => ({
+    key: row.source ?? `ligne ${row.lineNo}`,
+    endCustomer: row.endCustomer,
+    billableCustomer: row.billableCustomer,
+    shortCode: row.shortCode,
+    longCode: row.longCode,
+    project: row.project,
+    revenueCategory: row.revenueCategory,
+    revenueSubCategory: row.revenueSubCategory,
+    label: row.invoiceLabel,
+    periodStartDate: row.periodStartDate,
+    periodEndDate: row.periodEndDate,
+    vatRate: row.vatRate === null ? null : new D(row.vatRate).toFixed(),
+    baseAmountExVat: new D(row.baseAmountExVat).toFixed(2),
+    amountVat: new D(row.amountVat).toFixed(2),
+    amountIncVat: new D(row.amountIncVat).toFixed(2),
+    account: row.account,
+    delayDays: row.paymentDelayDays,
+    invoiceDate: row.invoiceDate ?? lastDay(month),
+    datePaymentExpected: row.datePaymentExpected,
+    flags: [],
+  }));
+}
