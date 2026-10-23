@@ -276,7 +276,7 @@ describe("génération (ports de test_billing / test_mrr_v6)", () => {
     invalid.errors = [{ code: "X", message: "m", severity: "ERROR", blocking: true }];
     invalid.metadata.valid = false;
     const result = generateForecast(invalid, { reference: known });
-    expect(result.errors.map((e) => e.code)).toEqual(["X", "INVALID_INPUT"]);
+    expect(result.errors.map((e) => e.code)).toEqual(["X"]);
     expect(result.metadata.generatedRows).toBe(0);
     const empty = generateForecast(billingSource([]), { reference: known });
     expect(empty.warnings.map((w) => w.code)).toContain("NO_DATA");

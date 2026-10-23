@@ -166,6 +166,7 @@
       "none": "The source raised no issue.",
       "blocking": "Blocking",
       "warning": "Warning",
+      "row": "row {row}",
       "more": "Show {count} more",
       "less": "Show fewer"
     },
@@ -370,8 +371,8 @@
     "BLOCK_ALIGNMENT_MISMATCH": "A field differs between a block and Opening. Check the contract and align this field across blocks, then re-import the MRR.",
     "EXCEL_ERROR": "The cell contains an Excel error.",
     "MISSING_VALUE": "Required value missing.",
-    "MISSING_AMOUNT": "Monthly amount missing or invalid; not converted to zero.",
-    "INVALID_AMOUNT": "Monthly amount missing or invalid; not converted to zero.",
+    "MISSING_AMOUNT": "Monthly amount empty; counted as zero.",
+    "INVALID_AMOUNT": "Monthly amount invalid (neither a number nor an empty cell); not converted.",
     "INVALID_DATE": "Invalid date (accepted formats: Excel date, YYYY-MM-DD or DD/MM/YYYY).",
     "INVALID_IDENTIFIER": "Invalid identifier or label.",
     "UNKNOWN_BILLING_MODE_SOURCE": "Unknown billing frequency; value kept.",
@@ -401,7 +402,7 @@
     "UNMAPPED_COLUMN_DATA": "Value found under an empty header; kept in raw_data, not interpreted.",
     "NO_DATA_SOURCE": "No usable MRR detail row found.",
     "CLOSING_UNKNOWN_SOURCE": "Closing month not found (no Summary, no YYMM sheet prefix, no YYYYMMDD date in the file name): specify it before generating.",
-    "INVALID_INPUT": "The MRR must be validated before generation.",
+    "INVALID_INPUT": "The MRR source is invalid.",
     "INVALID_CLOSING": "Closing month unreadable: {value}.",
     "FACT_REVENUE_MISSING": "No Fact_Revenue invoice available: VAT, billable customer, payment delays and reclassification stay empty. Refresh the invoices before generating."
   }

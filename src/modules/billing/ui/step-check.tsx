@@ -24,6 +24,7 @@ type Props = {
 };
 
 const ISSUES_SHOWN = 8;
+const LOCATIONS_SHOWN = 6;
 
 export function StepCheck({ source, closing, result, computationError, candidates, onComplete }: Props) {
   const t = useTranslations("billing");
@@ -41,6 +42,16 @@ export function StepCheck({ source, closing, result, computationError, candidate
   const toComplete = candidates.filter((c) => c.needs.length > 0);
   const listed = showAvailable ? candidates : toComplete;
   const money = (v: string) => f.number(v, 0);
+  /** Emplacement dans le classeur : feuille, puis cellules (ou lignes) concernées. */
+  const where = (issue: GeneratedIssue) => {
+    const places = (issue.locations ?? []).map(
+      (l) => l.cell ?? (l.row !== null ? t("check.issues.row", { row: l.row }) : ""),
+    );
+    const shown = places.filter(Boolean).slice(0, LOCATIONS_SHOWN);
+    const rest = (issue.count ?? places.length) - shown.length;
+    const cells = shown.join(", ") + (shown.length && rest > 0 ? ` +${rest}` : "");
+    return [issue.sheet?.trim(), cells].filter(Boolean).join(" · ");
+  };
   const blockingCount = errors.length + (computationError ? 1 : 0);
 
   return (
@@ -183,6 +194,11 @@ export function StepCheck({ source, closing, result, computationError, candidate
                       <span className="figure mr-1.5 text-xs text-muted-foreground">{issue.scenario}</span>
                     ) : null}
                     {text(issue)}
+                    {where(issue) && (
+                      <span className="figure mt-0.5 block text-xs text-muted-foreground">
+                        {where(issue)}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
