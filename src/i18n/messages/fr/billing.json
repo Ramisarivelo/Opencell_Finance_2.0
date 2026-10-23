@@ -166,6 +166,7 @@
       "none": "La source n’a remonté aucune anomalie.",
       "blocking": "Bloquante",
       "warning": "Alerte",
+      "row": "ligne {row}",
       "more": "Afficher {count} de plus",
       "less": "Afficher moins"
     },
@@ -370,8 +371,8 @@
     "BLOCK_ALIGNMENT_MISMATCH": "Un champ diffère entre un bloc et Opening. Vérifier le contrat et harmoniser ce champ dans les blocs, puis réimporter le MRR.",
     "EXCEL_ERROR": "La cellule contient une erreur Excel.",
     "MISSING_VALUE": "Valeur obligatoire absente.",
-    "MISSING_AMOUNT": "Montant mensuel absent ou invalide ; aucune conversion en zéro.",
-    "INVALID_AMOUNT": "Montant mensuel absent ou invalide ; aucune conversion en zéro.",
+    "MISSING_AMOUNT": "Montant mensuel vide ; compté comme zéro.",
+    "INVALID_AMOUNT": "Montant mensuel invalide (ni nombre ni cellule vide) ; non converti.",
     "INVALID_DATE": "Date invalide (formats acceptés : date Excel, AAAA-MM-JJ ou JJ/MM/AAAA).",
     "INVALID_IDENTIFIER": "Identifiant ou libellé invalide.",
     "UNKNOWN_BILLING_MODE_SOURCE": "Périodicité inconnue ; valeur conservée.",
@@ -401,7 +402,7 @@
     "UNMAPPED_COLUMN_DATA": "Valeur présente sous un en-tête vide ; conservée dans raw_data, non interprétée.",
     "NO_DATA_SOURCE": "Aucune ligne de détail MRR exploitable trouvée.",
     "CLOSING_UNKNOWN_SOURCE": "Mois de clôture introuvable (ni Summary, ni feuilles AAMM, ni date AAAAMMJJ dans le nom du fichier) : le préciser avant la génération.",
-    "INVALID_INPUT": "Le MRR doit être validé avant génération.",
+    "INVALID_INPUT": "La source MRR est invalide.",
     "INVALID_CLOSING": "Mois de clôture illisible : {value}.",
     "FACT_REVENUE_MISSING": "Aucune facture Fact_Revenue disponible : TVA, client facturé, délais de paiement et reclassement restent vides. Actualiser les factures avant de générer."
   }

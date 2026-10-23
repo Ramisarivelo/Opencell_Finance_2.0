@@ -61,20 +61,33 @@ export type ReadOptions = {
 
 const SOURCE_BLOCKS = new Set<string>([...BLOCK_ROLES, "Professional Services"]);
 
-/** Montants mensuels contrôlés et signes inhabituels, sans reclassement. */
+/**
+ * Montants mensuels contrôlés et signes inhabituels, sans reclassement. Une cellule vide vaut 0
+ * (`amount` est alors renseigné ici, avec une alerte) ; un texte ou une erreur Excel reste bloquant.
+ */
 export function validateNumericFields(observations: Observation[]): ReaderIssue[] {
   const issues: ReaderIssue[] = [];
   for (const o of observations) {
     const context = { sheet: o.sourceSheet, row: o.sourceRow, field: "amount", cell: o.sourceCell };
     const number = readNumber(o.amountRaw);
     if (number === null) {
-      issues.push(
-        issue(
-          missing(o.amountRaw) ? "MISSING_AMOUNT" : "INVALID_AMOUNT",
-          "Montant mensuel absent ou invalide ; aucune conversion en zéro.",
-          context,
-        ),
-      );
+      if (missing(o.amountRaw)) {
+        o.amount = "0";
+        issues.push(
+          issue("MISSING_AMOUNT", "Montant mensuel vide ; compté comme zéro.", {
+            severity: "WARNING",
+            ...context,
+          }),
+        );
+      } else {
+        issues.push(
+          issue(
+            "INVALID_AMOUNT",
+            "Montant mensuel invalide (ni nombre ni cellule vide) ; non converti.",
+            context,
+          ),
+        );
+      }
       continue;
     }
     const value = new D(number);

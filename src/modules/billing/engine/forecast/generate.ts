@@ -117,10 +117,11 @@ export function generateForecast(
   };
   result.warnings = [...source.warnings];
   if (source.errors.length || !source.metadata.valid) {
-    result.errors = [
-      ...source.errors,
-      generatedIssue("INVALID_INPUT", "Le MRR doit être validé avant génération.", "ERROR", { params: {} }),
-    ];
+    // Les erreurs de la source se suffisent ; le message générique n'est ajouté que si la source
+    // est marquée invalide sans en détailler la raison.
+    result.errors = source.errors.length
+      ? [...source.errors]
+      : [generatedIssue("INVALID_INPUT", "La source MRR est invalide.", "ERROR", { params: {} })];
     return result;
   }
   if (!source.records.length) {
