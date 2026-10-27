@@ -1,5 +1,23 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
+import { T15ProtocolSchema } from "./t15-contracts";
 
+const canonicalJson = (value: unknown): string => {
+  const normalize = (item: unknown): unknown => {
+    if (item === null || typeof item === "string" || typeof item === "boolean") return item;
+    if (typeof item === "number" && Number.isFinite(item)) return item;
+    if (Array.isArray(item)) return item.map(normalize);
+    if (typeof item === "object" && Object.getPrototypeOf(item) === Object.prototype)
+      return Object.fromEntries(
+        Object.keys(item as Record<string, unknown>)
+          .sort()
+          .map((key) => [key, normalize((item as Record<string, unknown>)[key])]),
+      );
+    throw new Error("T15_PROTOCOL_NON_JSON");
+  };
+  return JSON.stringify(normalize(value));
+};
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const Hash = z.string().regex(/^[a-f0-9]{64}$/),
   Ref = z.string().trim().min(3).max(512);
 export const ReadinessFactsSchema = z.strictObject({
@@ -51,12 +69,12 @@ export function evaluateReadiness(raw: ReadinessFacts): Readiness {
   const f = ReadinessFactsSchema.parse(raw),
     b: string[] = [],
     w: string[] = [];
-  const int04 = !!f.int04ArtifactHash && !!f.int04ApprovalReference && f.int04RealParity;
+  const int04 = !!f.int04ArtifactHash && f.int04RealParity;
   if (!f.int04ArtifactHash) b.push("INT04_MANIFEST_MISSING");
-  if (!f.int04ApprovalReference) b.push("INT04_APPROVAL_REFERENCE_MISSING");
+  if (!f.int04ApprovalReference) w.push("INT04_APPROVAL_REFERENCE_NOT_REQUIRED_FOR_PILOT");
   if (!f.int04RealParity) b.push("INT04_REAL_PARITY_PENDING");
-  const int05 = !!f.int05WorkerReference && f.int05SharedDatabase && f.int05TargetSmoke;
-  if (!f.int05WorkerReference) b.push("INT05_WORKER_REFERENCE_MISSING");
+  const int05 = f.int05SharedDatabase && f.int05TargetSmoke;
+  if (!f.int05WorkerReference) w.push("INT05_WORKER_REFERENCE_NOT_REQUIRED_FOR_PILOT");
   if (!f.int05SharedDatabase) b.push("INT05_SHARED_DATABASE_PENDING");
   if (!f.int05TargetSmoke) b.push("INT05_TARGET_SMOKE_PENDING");
   const int09 =
@@ -64,10 +82,11 @@ export function evaluateReadiness(raw: ReadinessFacts): Readiness {
     f.int09ProspectiveClosures >= 3 &&
     f.int09MatureSignedClosures >= 3 &&
     f.int09RealT15;
-  if (!f.int09ProtocolReference) b.push("INT09_PROTOCOL_REFERENCE_MISSING");
-  if (f.int09ProspectiveClosures < 3) b.push("INT09_THREE_PROSPECTIVE_CLOSURES_REQUIRED");
-  if (f.int09MatureSignedClosures < 3) b.push("INT09_MATURE_SIGNED_CLOSURES_REQUIRED");
-  if (!f.int09RealT15) b.push("INT09_REAL_T15_PENDING");
+  // T15 is optional for the pilot. It remains a later reliability/publication control.
+  if (!f.int09ProtocolReference) w.push("T15_OPTIONAL_PROTOCOL_NOT_CONFIGURED");
+  if (f.int09ProspectiveClosures < 3) w.push("T15_OPTIONAL_THREE_CLOSURES_NOT_AVAILABLE");
+  if (f.int09MatureSignedClosures < 3) w.push("T15_OPTIONAL_MATURE_CLOSURES_NOT_AVAILABLE");
+  if (!f.int09RealT15) w.push("T15_OPTIONAL_REAL_RECONCILIATION_PENDING");
   const app = f.applicationTests && f.typecheck && f.build && f.pythonTests;
   if (!f.applicationTests) b.push("INT10_APPLICATION_TESTS_PENDING");
   if (!f.typecheck) b.push("INT10_TYPECHECK_PENDING");
@@ -89,8 +108,8 @@ export function evaluateReadiness(raw: ReadinessFacts): Readiness {
     warnings: w,
     runbook: {
       steps: [
-        "Vérifier les preuves INT04/INT05/INT09.",
-        "Relire le plan SQL et tester l’infrastructure cible.",
+        "Vérifier INT04/INT05 pour le pilote ; T15 reste facultatif jusqu'à la validation de fiabilité.",
+        "Relire le plan SQL et tester l'infrastructure cible.",
         "Exécuter build, tests applicatifs et Python.",
         "Faire signer le procès-verbal technique et métier.",
         "Autoriser séparément backend puis interface.",
@@ -103,7 +122,18 @@ export function evaluateReadiness(raw: ReadinessFacts): Readiness {
 }
 export function factsFromEnvironment(overrides: Partial<ReadinessFacts> = {}): ReadinessFacts {
   const e = (k: string) => process.env[k]?.trim() || null,
-    h = e("PAYMENT_PREDICTION_ENGINE_MANIFEST_SHA256");
+    h = e("PAYMENT_PREDICTION_ENGINE_MANIFEST_SHA256"),
+    protocolReference = e("PAYMENT_PREDICTION_T15_APPROVAL_REFERENCE");
+  let protocolConfigured = false;
+  try {
+    const protocol = T15ProtocolSchema.parse(
+      JSON.parse(process.env.PAYMENT_PREDICTION_T15_PROTOCOL_JSON ?? ""),
+    );
+    protocolConfigured =
+      sha256(canonicalJson(protocol)) === process.env.PAYMENT_PREDICTION_T15_PROTOCOL_SHA256?.trim();
+  } catch {
+    protocolConfigured = false;
+  }
   return ReadinessFactsSchema.parse({
     int04ArtifactHash: h && /^[a-f0-9]{64}$/.test(h) ? h : null,
     int04ApprovalReference: e("PAYMENT_PREDICTION_INT04_APPROVAL_REFERENCE"),
@@ -111,7 +141,7 @@ export function factsFromEnvironment(overrides: Partial<ReadinessFacts> = {}): R
     int05WorkerReference: e("PAYMENT_PREDICTION_INT05_WORKER_REFERENCE"),
     int05SharedDatabase: !!process.env.DATABASE_URL,
     int05TargetSmoke: false,
-    int09ProtocolReference: e("PAYMENT_PREDICTION_T15_APPROVAL_REFERENCE"),
+    int09ProtocolReference: protocolConfigured ? protocolReference : null,
     int09ProspectiveClosures: 0,
     int09MatureSignedClosures: 0,
     int09RealT15: false,

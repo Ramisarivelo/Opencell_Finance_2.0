@@ -38,6 +38,7 @@ describe("INT02 complete counted extraction (synthetic source)", () => {
     const api = fake([
       raw({
         Source: "Legacy",
+        TransType: "Invoice",
         "Invoice date": "2026-08-01",
         "Date paid": "2026-08-31",
         "Payment status": "Paid",

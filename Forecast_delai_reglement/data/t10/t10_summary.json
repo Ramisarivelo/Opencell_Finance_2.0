@@ -1,7 +1,7 @@
 {
-  "run_id": "76f45354703e",
-  "generated_at": "2026-10-26T06:08:00.160308+00:00",
-  "started_at": "2026-10-26T06:07:59.647667+00:00",
+  "run_id": "b11f838d5020",
+  "generated_at": "2026-10-27T06:50:02.514038+00:00",
+  "started_at": "2026-10-27T06:50:02.001796+00:00",
   "script_version": "1.0.0",
   "package_version": "0.1.0",
   "python_version": "3.13.14",
@@ -25,15 +25,15 @@
   },
   "inputs": {
     "t9_predictions": {
-      "path": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t9\\t9_rsf_predictions_dev.csv",
+      "path": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t9\\t9_rsf_predictions_dev.csv",
       "sha256": "5a5439c851d38d94968f4e770b93100f233ed5dc293f4701f307be7aba5d674a"
     },
     "t8_predictions": {
-      "path": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t8\\t8_cox_predictions_dev.csv",
+      "path": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_predictions_dev.csv",
       "sha256": "b2c0230527c0f59604c44de117d5547139e6c2e9855e2556a0c575efd6cc8d38"
     },
     "t9_fits": {
-      "path": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t9\\t9_rsf_fits.csv",
+      "path": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t9\\t9_rsf_fits.csv",
       "sha256": "076b9a8f85993a0df6920c3fd370756419a9595c6dee8f3e77a0865f53b88a0f"
     }
   },
@@ -1121,35 +1121,35 @@
   "failed_checks": 0,
   "outputs": {
     "t10_interval_predictions_dev.csv": {
-      "file": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t10\\t10_interval_predictions_dev.csv",
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t10\\t10_interval_predictions_dev.csv",
       "rows": 3384,
       "bytes": 1431894
     },
     "t10_calibration_parameters.csv": {
-      "file": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t10\\t10_calibration_parameters.csv",
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t10\\t10_calibration_parameters.csv",
       "rows": 9,
       "bytes": 1094
     },
     "t10_coverage_by_partition.csv": {
-      "file": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t10\\t10_coverage_by_partition.csv",
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t10\\t10_coverage_by_partition.csv",
       "rows": 9,
       "bytes": 3022
     },
     "t10_coverage_by_segment.csv": {
-      "file": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t10\\t10_coverage_by_segment.csv",
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t10\\t10_coverage_by_segment.csv",
       "rows": 33,
       "bytes": 5986
     },
     "t10_checks.csv": {
-      "file": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\t10\\t10_checks.csv",
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t10\\t10_checks.csv",
       "rows": 9,
       "bytes": 570
     }
   },
   "figures": [
-    "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_coverage_calibration.png",
-    "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_width_calibration.png",
-    "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_coverage_horizon.png"
+    "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_coverage_calibration.png",
+    "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_width_calibration.png",
+    "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t10_figures\\t10_coverage_horizon.png"
   ],
-  "finished_at": "2026-10-26T06:08:00.318695+00:00"
+  "finished_at": "2026-10-27T06:50:02.571017+00:00"
 }

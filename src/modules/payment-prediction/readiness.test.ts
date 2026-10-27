@@ -28,7 +28,9 @@ it("blocks missing evidence", () => {
   const r = evaluateReadiness({ ...base, int04RealParity: false, int09RealT15: false });
   expect(r.status).toBe("BLOCKED");
   expect(r.canLaunch).toBe(false);
-  expect(r.blockers).toEqual(expect.arrayContaining(["INT04_REAL_PARITY_PENDING", "INT09_REAL_T15_PENDING"]));
+  expect(r.blockers).toContain("INT04_REAL_PARITY_PENDING");
+  expect(r.blockers).not.toContain("INT09_REAL_T15_PENDING");
+  expect(r.warnings).toContain("T15_OPTIONAL_REAL_RECONCILIATION_PENDING");
 });
 it("never activates when hypothetical facts pass", () => {
   const r = evaluateReadiness(base);
@@ -44,21 +46,29 @@ it("does not treat flags or hash alone as approval", () => {
   const r = evaluateReadiness(factsFromEnvironment());
   expect(r.status).toBe("BLOCKED");
   expect(r.blockers).toEqual(
-    expect.arrayContaining([
-      "INT04_APPROVAL_REFERENCE_MISSING",
-      "INT05_WORKER_REFERENCE_MISSING",
-      "INT09_PROTOCOL_REFERENCE_MISSING",
-    ]),
+    expect.not.arrayContaining(["INT04_APPROVAL_REFERENCE_MISSING", "INT05_WORKER_REFERENCE_MISSING"]),
   );
-  expect(r.warnings).toHaveLength(2);
+  expect(r.blockers).not.toContain("INT09_PROTOCOL_REFERENCE_MISSING");
+  expect(r.warnings).toContain("T15_OPTIONAL_PROTOCOL_NOT_CONFIGURED");
+  expect(r.warnings).toContain("INT04_APPROVAL_REFERENCE_NOT_REQUIRED_FOR_PILOT");
+  expect(r.warnings).toContain("INT05_WORKER_REFERENCE_NOT_REQUIRED_FOR_PILOT");
 });
-it("requires three mature signed closures", () => {
-  const r = evaluateReadiness({ ...base, int09ProspectiveClosures: 2, int09MatureSignedClosures: 1 });
-  expect(r.status).toBe("BLOCKED");
-  expect(r.blockers).toEqual(
+it("keeps prospective T15 optional for pilot readiness", () => {
+  const r = evaluateReadiness({
+    ...base,
+    int09ProtocolReference: null,
+    int09ProspectiveClosures: 0,
+    int09MatureSignedClosures: 0,
+    int09RealT15: false,
+  });
+  expect(r.status).toBe("READY_FOR_AUTHORIZED_ACTIVATION");
+  expect(r.blockers.some((code) => code.startsWith("INT09_"))).toBe(false);
+  expect(r.warnings).toEqual(
     expect.arrayContaining([
-      "INT09_THREE_PROSPECTIVE_CLOSURES_REQUIRED",
-      "INT09_MATURE_SIGNED_CLOSURES_REQUIRED",
+      "T15_OPTIONAL_PROTOCOL_NOT_CONFIGURED",
+      "T15_OPTIONAL_THREE_CLOSURES_NOT_AVAILABLE",
+      "T15_OPTIONAL_MATURE_CLOSURES_NOT_AVAILABLE",
+      "T15_OPTIONAL_REAL_RECONCILIATION_PENDING",
     ]),
   );
 });

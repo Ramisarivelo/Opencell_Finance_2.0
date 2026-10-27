@@ -40,11 +40,13 @@ L'historique provient de `loadArchivedRequest` et de son snapshot historique INT
 
 L'état terminé du modèle du job d'observation n'est pas nécessaire : c'est sa requête préparée et son historique archivé qui constituent la source. Aucun moteur n'est appelé pour observer un paiement. Un identifiant d'extraction brute ou un chemin de fichier local n'est pas accepté à la place de ce contrat.
 
-Les sources externes portant les noms Legacy et Pennylane sont les valeurs de Source de Fact_Revenue dans les archives Power BI. **INT09 n'appelle pas l'API Pennylane.**
+Les sources externes portant les noms Legacy et Pennylane sont les valeurs de Source de Fact_Revenue dans les archives Power BI. **INT09 n'appelle pas l'API Pennylane.** Le rapprochement Forecast→Invoice est optionnel : la prédiction et son apprentissage utilisent l'historique réel Invoice ; une prévision conserve Date paid=null.
 
 ### Identification des factures
 
-- Rapprochement automatique uniquement par référence Invoice ID existante, avec un client canonique identique et une seule facture/source possible.
+- Rapprochement automatique en deux niveaux, avec un client canonique identique et une seule facture/source possible :
+  1. référence `Invoice ID` exacte lorsqu'elle existe déjà ;
+  2. traduction Forecast→Invoice par `(clientId, sourceKey)` lorsque le Forecast n'a pas encore d'Invoice ID. Le Forecast porte `TransType=Forecast` et sa clé stable (`Key` normalisée en `sourceKey`) ; lors de la facturation, la ligne historique porte `TransType=Invoice`, un nouvel `Invoice ID` et la même clé stable. Cette seconde correspondance accepte une date de facture réelle postérieure ou égale à la date Forecast, mais refuse une date antérieure.
 - Plusieurs scénarios d'un événement ne créent qu'une observation. Leurs références peuvent différer ; si elles conduisent à plusieurs factures réelles, le cas reste ambigu.
 - À défaut, l'API peut recevoir une association motivée `eventId + source + invoiceId`. La facture doit réellement exister dans l'historique archivé et le client doit correspondre. Le lien est conservé dans la preuve privée ; il n'autorise aucune saisie de paiement.
 - La même facture réelle affectée à plusieurs événements du même rapprochement place ces événements en revue. Aucun doublage des métriques.
@@ -65,7 +67,7 @@ L'interface courante lance les liens automatiques. Les liens manuels motivés re
 
 Les données canoniques actuelles ne fournissent pas de preuve structurée suffisante pour déclarer automatiquement une annulation, un remplacement ou un éclatement. Ces cas restent non observés/modifiés/en revue ; il faudra une preuve source ou une décision métier spécifique, sans inventer leur réalisation.
 
-`Date paid` reste une observation réelle future, inconnue lors de la prédiction. INT09 l'enregistre uniquement dans `prediction_observation.observed_paid_date`, avec ses preuves. Il ne modifie ni Fact_Revenue, ni la date attendue source, ni les prédictions initiales, ni les variables du moteur.
+`Date paid` reste une observation réelle future, inconnue lors de la prédiction. Pour une conversion Forecast→Invoice, elle est lue exclusivement sur la ligne `TransType=Invoice` archivée ; elle n'est jamais copiée depuis la prévision ni déduite de la date attendue. INT09 l'enregistre uniquement dans `prediction_observation.observed_paid_date`, avec ses preuves. Il ne modifie ni Fact_Revenue, ni la date attendue source, ni les prédictions initiales, ni les variables du moteur.
 
 L'interprétation Paid/datePaid reprend le contrat historique qualifié déjà validé (règlement intégral). L'application ne reconstitue ni paiements partiels ni distinction paiement/avoir si ces éléments ne sont pas exposés dans ce contrat ; tout changement de cette sémantique impose une nouvelle qualification de la source.
 
@@ -123,7 +125,7 @@ Un replay, un rapport non mature, une source en revue ou un seuil non satisfait 
 
 Une extraction ultérieure produit un nouveau rapport et exige de nouvelles attestations. Les anciennes preuves restent conservées. Si la revue INT08 est ensuite rejetée, la clôture cesse de compter, sans effacement des signatures historiques.
 
-Le bilan exige trois **mois distincts et consécutifs**, compatibles en protocole, empreinte du manifeste moteur et versions modèle/règles/variables, avec leur dernier rapprochement mature et doublement attesté. Plusieurs runs du même mois ne font pas trois clôtures. Le statut READY concerne uniquement une **revue de gouvernance** ; `reliabilityValidated` et `publicationAuthorized` restent false et INT10 n'est pas exécutée.
+Pour le pilote, le bilan n'exige aucune clôture prospective. Trois **mois distincts et consécutifs** restent une exigence optionnelle de validation de fiabilité et de publication, avec leur rapprochement mature et leurs attestations. Plusieurs runs du même mois ne font pas trois clôtures. Le statut READY concerne uniquement une **revue de gouvernance** ; `reliabilityValidated` et `publicationAuthorized` restent false et INT10 n'est pas exécutée.
 
 ## 6. Persistance, idempotence et sécurité
 
@@ -202,9 +204,9 @@ INT10, activation et publication restent hors périmètre. INT09 est une implém
 
 ### Bilan chiffré final
 
-- **47 nouveaux tests INT09**, tous réussis.
+- **49 nouveaux tests INT09**, tous réussis.
 - **356 tests ciblés** dans 31 fichiers, tous réussis.
-- **912 tests applicatifs**, 90 suites réussies et une suite MRR ignorée faute de classeurs réels. L'exécution finale comprend l'épingle d'artefact et l'ordre des révisions.
+- **917 tests applicatifs**, 91 suites réussies et une suite MRR ignorée faute de classeurs réels. L'exécution finale comprend l'épingle d'artefact et l'ordre des révisions.
 - Typage TypeScript strict ciblé : réussi.
 - Biome : **21 fichiers contrôlés**, aucune correction restante.
 - `drizzle-kit check` : réussi ; migrations et initialisation locale vérifiées sur PGlite en test.

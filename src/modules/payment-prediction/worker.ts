@@ -12,6 +12,8 @@ import type { PrivatePredictionArchives } from "./private-archives";
 import { loadArchivedRequest, PredictionRepository } from "./repository";
 import type { ExtractedSources } from "./source-extraction";
 import type { ClientDirectory } from "./source-mapper";
+import { parseUploadedSources, uploadSnapshotId } from "./upload-source";
+import { uploadedInput } from "./upload-store";
 
 export type FetchedSources = ExtractedSources & {
   datasetId: string;
@@ -143,7 +145,27 @@ async function preparedRequest(
       throw new PredictionJobError("PREDICTION_RUN_ARCHIVE_INVALID", "Archive de requête illisible.", 409);
     }
   } else {
-    const sources = await abortable(deps.fetchSources(signal), signal);
+    const uploaded = await uploadedInput(deps.db, deps.config.scopeId, job.id, deps.archives);
+    let sources: FetchedSources;
+    if (uploaded) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of uploaded.bytes) {
+        signal.throwIfAborted();
+        chunks.push(chunk);
+      }
+      const parsed = await parseUploadedSources(Buffer.concat(chunks), uploaded.filename);
+      const now = new Date().toISOString();
+      sources = {
+        ...parsed,
+        datasetId: randomUUID(),
+        startedAt: now,
+        finishedAt: now,
+        refreshStamp: uploadSnapshotId(parsed),
+        consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY",
+      };
+    } else {
+      sources = await abortable(deps.fetchSources(signal), signal);
+    }
     signal.throwIfAborted();
     await jobs.checkpoint(job.id, deps.config.workerId, "VALIDATING", 2, deps.config.leaseSeconds);
     const repository = new PredictionRepository(

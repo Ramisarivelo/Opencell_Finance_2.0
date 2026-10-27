@@ -21,6 +21,7 @@ export function syntheticResults(input: ResultFilters = DEFAULT_RESULT_FILTERS):
     longCode: "SU-SYNTHETIC",
     revenueCategory: "License",
     revenueSubCategory: null,
+    sourceKey: "SYNTHETIC-KEY",
     invoiceDate: "2026-10-15",
     dueDate: null,
     paymentTerms: null,

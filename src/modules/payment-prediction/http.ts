@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { hasRole, type Role } from "@/lib/core/roles";
 import { getCurrentUser } from "@/lib/server/session";
-import { PredictionJobError } from "./errors";
+import { PredictionJobError, PredictionSourceError } from "./errors";
 import type { PredictionPrincipal } from "./service";
 
 export type ApiFailure = {
@@ -12,6 +12,11 @@ export type ApiFailure = {
 };
 
 export function failure(error: unknown): { body: ApiFailure; status: number } {
+  if (error instanceof PredictionSourceError)
+    return {
+      body: { status: "BLOCKED", code: error.code, publicationAuthorized: false },
+      status: 400,
+    };
   if (error instanceof PredictionJobError)
     return {
       body: { status: "BLOCKED", code: error.code, publicationAuthorized: false },

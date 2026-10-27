@@ -12,6 +12,15 @@ export type MappingContext = Pick<
   PredictionRequest,
   "runId" | "closingDate" | "modelVersion" | "rulesVersion" | "featureVersion"
 > & { extractedAt: string };
+const OPTIONAL_SOURCE_COLUMNS = new Set([
+  "Invoice ID",
+  "Invoice Line ID",
+  "Key",
+  "Date payment expected",
+  "Date paid",
+  "Due date",
+]);
+const REQUIRED_SOURCE_COLUMNS = SOURCE_COLUMNS.filter((column) => !OPTIONAL_SOURCE_COLUMNS.has(column));
 const text = (value: unknown): string | null => {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value !== "string") throw new Error("TEXT_INVALID");
@@ -50,7 +59,7 @@ type Normalized = {
   raw: RawRow;
 };
 function normalize(raw: RawRow, clients: ClientDirectory): Normalized {
-  if (SOURCE_COLUMNS.some((c) => !(c in raw))) throw new Error("COLUMNS_MISSING");
+  if (REQUIRED_SOURCE_COLUMNS.some((c) => !(c in raw))) throw new Error("COLUMNS_MISSING");
   const customer = text(raw["End customer"]);
   const clientId = customer === null ? null : clients[clientDirectoryKey(customer)];
   if (!clientId || typeof clientId !== "string" || clientId.length > 256 || !clientId.trim())
@@ -155,8 +164,8 @@ export function mapPredictionSources(
         exclude(stream, "SOURCE_OUT_OF_SCOPE", raw);
         continue;
       }
+      const type = typeof raw.TransType === "string" ? raw.TransType.trim().toLowerCase() : "";
       if (stream === "history") {
-        const type = typeof raw.TransType === "string" ? raw.TransType.trim().toLowerCase() : "";
         if (!type) {
           review(stream, "HISTORY_TYPE_UNKNOWN", [raw]);
           continue;
@@ -165,6 +174,10 @@ export function mapPredictionSources(
           exclude(stream, "HISTORY_NOT_INVOICE", raw);
           continue;
         }
+      } else if (type !== "forecast") {
+        if (!type) review(stream, "FORECAST_TYPE_UNKNOWN", [raw]);
+        else exclude(stream, "FORECAST_NOT_FORECAST", raw);
+        continue;
       }
       const status =
         typeof raw["Payment status"] === "string" ? raw["Payment status"].trim().toLowerCase() : null;

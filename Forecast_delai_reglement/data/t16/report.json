@@ -1,61 +1,16 @@
 {
   "task": "T16",
   "status": "GOVERNANCE_READY_EXECUTION_PENDING",
-  "publication_status": "BLOCKED",
   "gate": {
     "status": "BLOCKED",
     "publication_authorized": false,
     "mode": "OMBRE",
     "reasons": [
-      "T11-T12 rétrospectifs uniquement : aucune validation hors échantillon",
-      "T15 : 3 clôtures rejouées sur le même snapshot, 0 clôture prospective mature et 0 paiement Forecast observé",
-      "adaptateur ML Cox/RSF non validé en production",
+      "T11-T12 rétrospectifs uniquement",
+      "T15 sans clôture prospective observée",
+      "adaptateur ML Cox/RSF non validé",
       "validation humaine et arrêté métier non signés"
     ],
-    "evidence": {
-      "closures": [
-        "2026-07-31",
-        "2026-08-31",
-        "2026-09-30"
-      ],
-      "monthly_closures_replayed": 3,
-      "prospective_closures_observed": 0,
-      "observed_forecast_payments": 0,
-      "distinct_prediction_sets": 1,
-      "replays_are_identical": true,
-      "maturity_days_required": 120,
-      "observation_date": "2026-10-26",
-      "closures_mature_at_observation": 0,
-      "source_paid_max": "2026-09-18",
-      "forecast_invoice_date_min": "2026-10-01",
-      "forecast_invoice_date_max": "2027-12-15"
-    },
-    "verification": {
-      "t11_t12_retrospective_only": {
-        "resolved": false,
-        "evidence": "T11=VALIDATED_DEVELOPMENT_ONLY ; T12=FROZEN_SHADOW_SELECTOR (selection_scope=development_only, test_used=false)"
-      },
-      "t15_no_prospective_closure": {
-        "resolved": false,
-        "evidence": "3 replays identiques, 0 clôture prospective, 0 paiement Forecast observé, 0 clôture mature à 120 jours"
-      },
-      "cox_rsf_not_validated_production": {
-        "resolved": false,
-        "evidence": "Cox=TESTED_NOT_VALIDATED_PRODUCTION ; RSF=CHALLENGER_TESTED_INSUFFICIENT_OR_UNSTABLE"
-      },
-      "human_validation_not_signed": {
-        "resolved": false,
-        "evidence": "aucune validation finance ni arrêté métier signé"
-      }
-    },
-    "blockers_resolved": 0,
-    "model_status": {
-      "Baseline_Mediane_Client": "SELECTED_SHADOW",
-      "Kaplan_Meier": "EVALUATED_NOT_RETAINED",
-      "Cox": "TESTED_NOT_VALIDATED_PRODUCTION",
-      "RSF": "CHALLENGER_TESTED_INSUFFICIENT_OR_UNSTABLE",
-      "Hybrid_Selector": "FROZEN_SHADOW_SELECTOR"
-    },
-    "generated_at_utc": "2026-10-26T06:32:44.044378+00:00"
+    "generated_at_utc": "2026-10-27T06:52:04.554671+00:00"
   }
 }

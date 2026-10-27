@@ -3,7 +3,7 @@ import { z } from "zod";
 import { closingDate, terminal, type UiJob, UiJobSchema, type WorkspaceAccess } from "./model";
 export type WorkspaceState = {
   job: UiJob | null;
-  busy: "launch" | "read" | "cancel" | null;
+  busy: "launch" | "upload" | "read" | "cancel" | null;
   error: string | null;
   stale: boolean;
   pollingStopped: boolean;
@@ -117,6 +117,70 @@ export class PredictionController {
       if (this.current(epoch)) {
         this.failures = 0;
         this.set({ job, busy: null, stale: false });
+        this.schedule();
+      }
+    } catch (error) {
+      if (this.current(epoch)) this.set({ busy: null, error: this.code(error) });
+    }
+  }
+  async upload(file: File, month: string) {
+    if (this.disposed || !this.access.canLaunch) {
+      this.set({ error: "LAUNCH_BLOCKED" });
+      return;
+    }
+    if (this.value.busy || (this.value.job && !terminal(this.value.job))) return;
+    const date = closingDate(month);
+    if (!date) {
+      this.set({ error: "INVALID_MONTH" });
+      return;
+    }
+    const { epoch, signal } = this.begin("upload");
+    try {
+      const call = async (url: string, init: RequestInit) => {
+        const response = await this.fetcher(url, {
+          ...init,
+          cache: "no-store",
+          credentials: "same-origin",
+          signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+          headers: { Accept: "application/json", ...(init.headers ?? {}) },
+        });
+        const body = await response.json();
+        if (!response.ok)
+          throw new UiRequestError(typeof body?.code === "string" ? body.code : "REQUEST_FAILED");
+        return body as Record<string, unknown>;
+      };
+      const started = await call("/api/prediction/uploads/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: file.name, size: file.size, closingDate: date }),
+      });
+      const uploadId = String(started.uploadId),
+        chunkBytes = Number(started.chunkBytes),
+        count = Number(started.chunkCount);
+      for (let seq = 0; seq < count; seq++) {
+        const bytes = new Uint8Array(
+          await file.slice(seq * chunkBytes, Math.min(file.size, (seq + 1) * chunkBytes)).arrayBuffer(),
+        );
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000)
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        await call(`/api/prediction/uploads/${uploadId}/chunk`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seq, base64: btoa(binary) }),
+        });
+      }
+      const body = await call(`/api/prediction/uploads/${uploadId}/complete`, { method: "POST" });
+      const {
+        status: _status,
+        source: _source,
+        historyRows: _history,
+        forecastRows: _forecast,
+        ...metadata
+      } = body;
+      const parsed = UiJobSchema.parse(metadata);
+      if (this.current(epoch)) {
+        this.set({ job: parsed, busy: null, stale: false });
         this.schedule();
       }
     } catch (error) {

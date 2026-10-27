@@ -481,3 +481,7 @@ Les tests de durabilité utilisent désormais `PREDICTION_TEST_TEMP_ROOT` pour p
 ## Activation du menu — 27/10/2026
 
 Le module Prediction est désormais visible dans le registre de navigation (`status: live`). Cette activation concerne uniquement le menu : `PAYMENT_PREDICTION_WORKSPACE_ENABLED=false` maintient la page en présentation contrôlée et `PAYMENT_PREDICTION_ENABLED=false` maintient le backend, les jobs et la publication désactivés.
+
+## Décision d’intégration pilote — références INT04/INT05
+
+Les références textuelles d’approbation INT04 et INT05 ne sont pas des prérequis bloquants pour le pilote validé par l’encadreur. Le backend peut exécuter le bundle épinglé en mode PAYMENT_PREDICTION_PILOT_MODE=true; les contrôles d’intégrité (hash du manifeste, hash du bundle, parité et invariance des scénarios) restent actifs. La publication externe reste toujours interdite (publicationAuthorized=false). Les références peuvent être ajoutées ultérieurement à des fins de traçabilité.

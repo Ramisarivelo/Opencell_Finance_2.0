@@ -23,6 +23,7 @@ export function PredictionWorkspace({ access, initialRunId }: PredictionWorkspac
   const f = useFormat();
   const id = useId();
   const [month, setMonth] = useState("");
+  const [upload, setUpload] = useState<File | null>(null);
   const [runInput, setRunInput] = useState(initialRunId ?? "");
   const [state, setState] = useState(EMPTY_STATE);
   const [now, setNow] = useState(0);
@@ -66,6 +67,10 @@ export function PredictionWorkspace({ access, initialRunId }: PredictionWorkspac
   function launch(event: FormEvent) {
     event.preventDefault();
     void controller.current?.launch(month);
+  }
+  function uploadFile(event: FormEvent) {
+    event.preventDefault();
+    if (upload) void controller.current?.upload(upload, month);
   }
   function load(event: FormEvent) {
     event.preventDefault();
@@ -153,6 +158,23 @@ export function PredictionWorkspace({ access, initialRunId }: PredictionWorkspac
             <Badge variant="info">{t("sourceBadge")}</Badge>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">{t("sourceBody")}</p>
+          <form onSubmit={uploadFile} className="space-y-2 border-t border-border pt-3">
+            <Label htmlFor={`${id}-upload`}>Charger un fichier Excel/CSV</Label>
+            <Input
+              id={`${id}-upload`}
+              type="file"
+              accept=".xlsx,.csv"
+              disabled={busy || active}
+              onChange={(event) => setUpload(event.target.files?.[0] ?? null)}
+            />
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!canLaunch || !upload || !selected || busy || active}
+            >
+              {state.busy === "upload" ? "Chargement…" : "Charger et prédire"}
+            </Button>
+          </form>{" "}
           <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
             {t("snapshotNote")}
           </p>

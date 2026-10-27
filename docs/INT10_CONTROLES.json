@@ -7,7 +7,7 @@
   "newTests": 4,
   "readinessTestsPassed": 4,
   "focusedDiskTests": 10,
-  "applicationTests": 916,
+  "applicationTests": 918,
   "applicationSuites": 91,
   "skippedSuites": 1,
   "skippedReason": "MRR real workbook fixtures absent",

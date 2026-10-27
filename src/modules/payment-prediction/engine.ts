@@ -11,6 +11,8 @@ export type EngineConfig = {
   directory: string;
   manifestSha256: string;
   timeoutMs: number;
+  serviceUrl?: string;
+  serviceToken?: string;
 };
 export type EngineRunner = (request: unknown, signal?: AbortSignal) => Promise<unknown>;
 const text = z.string().trim().min(1);
@@ -21,7 +23,7 @@ export function assertEngineExecutionAllowed() {
     throw new PredictionEngineError("ENGINE_SERVERLESS_UNSUPPORTED");
 }
 export function engineConfigFromEnvironment(): EngineConfig {
-  assertEngineExecutionAllowed();
+  if (!process.env.PAYMENT_PREDICTION_SERVICE_URL) assertEngineExecutionAllowed();
   const value = z
     .object({
       python: text,
@@ -29,13 +31,21 @@ export function engineConfigFromEnvironment(): EngineConfig {
       directory: text,
       manifestSha256: z.string().regex(/^[0-9a-f]{64}$/),
       timeoutMs: z.coerce.number().int().min(1000).max(600_000),
+      serviceUrl: z.string().url().optional(),
+      serviceToken: text.optional(),
     })
     .safeParse({
       python: process.env.PAYMENT_PREDICTION_PYTHON ?? "python",
-      cwd: process.env.PAYMENT_PREDICTION_ENGINE_CWD,
-      directory: process.env.PAYMENT_PREDICTION_ENGINE_DIRECTORY,
+      cwd:
+        process.env.PAYMENT_PREDICTION_ENGINE_CWD ??
+        (process.env.PAYMENT_PREDICTION_SERVICE_URL ? "remote" : undefined),
+      directory:
+        process.env.PAYMENT_PREDICTION_ENGINE_DIRECTORY ??
+        (process.env.PAYMENT_PREDICTION_SERVICE_URL ? "remote" : undefined),
       manifestSha256: process.env.PAYMENT_PREDICTION_ENGINE_MANIFEST_SHA256,
       timeoutMs: process.env.PAYMENT_PREDICTION_ENGINE_TIMEOUT_MS ?? 120_000,
+      serviceUrl: process.env.PAYMENT_PREDICTION_SERVICE_URL || undefined,
+      serviceToken: process.env.PAYMENT_PREDICTION_SERVICE_TOKEN || undefined,
     });
   if (!value.success) throw new PredictionEngineError("APPROVED_ENGINE_NOT_CONFIGURED");
   return value.data;
@@ -65,6 +75,7 @@ function pythonEnvironment(config: EngineConfig): NodeJS.ProcessEnv {
     PYTHONDONTWRITEBYTECODE: "1",
     PYTHONUNBUFFERED: "1",
     PYTHONUTF8: "1",
+    PAYMENT_PREDICTION_PILOT_MODE: process.env.PAYMENT_PREDICTION_PILOT_MODE ?? "false",
   };
 }
 
@@ -74,6 +85,7 @@ function execute(
   check: boolean,
   signal?: AbortSignal,
 ): Promise<unknown> {
+  if (config.serviceUrl) return executeRemote(config, input, check, signal);
   assertEngineExecutionAllowed();
   if (Buffer.byteLength(input, "utf8") > MAX_EXCHANGE_BYTES)
     throw new PredictionEngineError("REQUEST_SIZE_LIMIT");
@@ -117,6 +129,53 @@ function execute(
     });
     child.stdin?.end(input, "utf8");
   });
+}
+async function executeRemote(
+  config: EngineConfig,
+  input: string,
+  check: boolean,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  if (Buffer.byteLength(input, "utf8") > MAX_EXCHANGE_BYTES)
+    throw new PredictionEngineError("REQUEST_SIZE_LIMIT");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  try {
+    const response = await fetch(`${config.serviceUrl}${check ? "/check" : "/predict"}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(config.serviceToken ? { Authorization: `Bearer ${config.serviceToken}` } : {}),
+      },
+      body: input || "{}",
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    const body = await response.text();
+    if (body.length > MAX_EXCHANGE_BYTES) throw new PredictionEngineError("ENGINE_RESPONSE_TOO_LARGE");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      throw new PredictionEngineError("ENGINE_RESPONSE_INVALID");
+    }
+    if (!response.ok) {
+      const code = z.object({ code: z.string().regex(/^[A-Z0-9_]{1,128}$/) }).safeParse(parsed);
+      throw new PredictionEngineError(code.success ? code.data.code : "ENGINE_REQUEST_REJECTED");
+    }
+    return parsed;
+  } catch (error) {
+    if (error instanceof PredictionEngineError) throw error;
+    if (signal?.aborted) throw new PredictionEngineError("ENGINE_CANCELLED");
+    if (controller.signal.aborted) throw new PredictionEngineError("ENGINE_TIMEOUT");
+    throw new PredictionEngineError("ENGINE_NETWORK_FAILURE");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 export async function runApprovedEngine(config: EngineConfig, request: unknown, signal?: AbortSignal) {
   return execute(config, JSON.stringify(request), false, signal);

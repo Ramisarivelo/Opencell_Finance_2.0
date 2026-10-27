@@ -4,7 +4,6 @@ import json
 import os
 import sys
 from .artifacts import ServingArtifactError, load_engine
-from .predictor import predict_request
 
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 
@@ -14,7 +13,8 @@ def main() -> int:
         pin = os.environ.get("PAYMENT_PREDICTION_ENGINE_MANIFEST_SHA256", "")
         if not directory or not pin:
             raise ServingArtifactError("APPROVED_ENGINE_NOT_CONFIGURED")
-        engine = load_engine(directory, pin)  # production only; no test switch
+        pilot = os.environ.get("PAYMENT_PREDICTION_PILOT_MODE", "false").strip().lower() == "true"
+        engine = load_engine(directory, pin, mode="pilot" if pilot else "production")
         if sys.argv[1:] == ["--check"]:
             print(json.dumps({"status": "READY", "publicationAuthorized": False}))
             return 0
@@ -23,6 +23,7 @@ def main() -> int:
         raw = sys.stdin.buffer.read(MAX_REQUEST_BYTES + 1)
         if len(raw) > MAX_REQUEST_BYTES:
             raise ServingArtifactError("REQUEST_SIZE_LIMIT")
+        from .predictor import predict_request
         response = predict_request(json.loads(raw), engine)
         print(json.dumps(response, ensure_ascii=False, allow_nan=False))
         return 0

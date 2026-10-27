@@ -23,7 +23,7 @@ export function raw(overrides: RawRow = {}): RawRow {
     "Revenue sub-category": "SaaS",
     Scenario: "Board Forecast",
     Source: "Forecast",
-    TransType: "Invoice",
+    TransType: "Forecast",
     Period: "2026-10",
     Currency: "EUR",
     "Base Amount Ex VAT": "100.00",

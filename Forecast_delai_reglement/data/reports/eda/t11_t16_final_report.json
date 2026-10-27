@@ -1,24 +1,12 @@
 {
-  "generated_at_utc": "2026-10-26T06:08:01.180891+00:00",
+  "generated_at_utc": "2026-10-27T06:52:04.555642+00:00",
   "tasks": {
     "T11": "VALIDATED_DEVELOPMENT_ONLY",
     "T12": "FROZEN_SHADOW_SELECTOR",
     "T13": "EXPORT_PREPARED_EXPERIMENTAL",
     "T14": "NOT_ESTIMABLE",
-    "T15": "REPLAY_ONLY_THREE_CLOSURES",
+    "T15": "REGISTER_TEMPLATE_ONLY",
     "T16": "BLOCKED_PUBLICATION"
   },
-  "publication_authorized": false,
-  "three_closures": {
-    "closures": [
-      "2026-07-31",
-      "2026-08-31",
-      "2026-09-30"
-    ],
-    "distinct_prediction_sets": 1,
-    "prospective_closures_observed": 0,
-    "observed_forecast_payments": 0,
-    "closures_mature_at_observation": 0
-  },
-  "updated_at_utc": "2026-10-26T06:32:44.053188+00:00"
+  "publication_authorized": false
 }

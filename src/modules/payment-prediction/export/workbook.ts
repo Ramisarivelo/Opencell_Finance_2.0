@@ -40,6 +40,36 @@ export async function buildPredictionWorkbook(
     "Intervalle début",
     "Intervalle fin",
     "Niveau intervalle",
+    "End customer",
+    "Billable customer",
+    "Short code",
+    "Long code",
+    "Project",
+    "TransType",
+    "Invoice ID source",
+    "VAT rate",
+    "Invoice Line ID",
+    "Source",
+    "Revenue category",
+    "Revenue sub-category",
+    "Invoice date",
+    "Accrual date",
+    "Period start date",
+    "Period end date",
+    "Payment terms",
+    "Due date",
+    "Payment status",
+    "Date paid",
+    "Date payment expected",
+    "Bad debt status",
+    "Bad debt transfer date",
+    "Currency",
+    "Base Amount Ex VAT",
+    "Amount Inc VAT",
+    "Amount VAT",
+    "Deal status",
+    "Sales status",
+    "Note",
   ];
   for (const [name, rows] of [
     ["Résultats", report.rows],
@@ -73,6 +103,36 @@ export async function buildPredictionWorkbook(
         date(r.interval?.lower ?? null),
         date(r.interval?.upper ?? null),
         r.interval?.level ?? null,
+        null,
+        r.customer,
+        r.shortCode,
+        r.longCode,
+        r.project,
+        "Forecast",
+        r.invoiceId,
+        null,
+        r.invoiceLineId ?? null,
+        "Forecast",
+        r.revenueCategory,
+        r.revenueSubCategory,
+        date(r.invoiceDate),
+        null,
+        date(r.periodStartDate),
+        date(r.periodEndDate),
+        r.paymentTerms,
+        date(r.dueDate),
+        "Unpaid",
+        null,
+        date(r.predictedDatePaymentExpected),
+        null,
+        null,
+        r.currency,
+        money(r.baseAmountExVat),
+        null,
+        null,
+        null,
+        null,
+        null,
       ];
       sheet.addRow(values.map((v) => (typeof v === "string" ? safeText(v) : v)));
     }
@@ -84,7 +144,8 @@ export async function buildPredictionWorkbook(
       column.width = [2, 3, 14].includes(i) ? 45 : i === 0 ? 38 : 24;
     });
     for (let n = 2; n <= sheet.rowCount; n++) {
-      for (const col of [8, 9, 10, 11, 22, 23]) sheet.getCell(n, col).numFmt = "dd/mm/yyyy";
+      for (const col of [8, 9, 10, 11, 22, 23, 37, 39, 40, 42, 44, 46])
+        sheet.getCell(n, col).numFmt = "dd/mm/yyyy";
       sheet.getCell(n, 17).numFmt = "#,##0.00";
     }
   }

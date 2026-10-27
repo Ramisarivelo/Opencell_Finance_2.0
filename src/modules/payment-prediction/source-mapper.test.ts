@@ -14,6 +14,7 @@ const context = {
 const history = (overrides: RawRow = {}) =>
   raw({
     Source: "Legacy",
+    TransType: "Invoice",
     "Invoice date": "2026-08-01",
     "Date paid": "2026-08-31",
     "Payment status": "Paid",
@@ -70,6 +71,11 @@ describe("INT02 mapping (synthetic fixtures)", () => {
   it("keeps missing money and currency null, never EUR/zero by default", () => {
     const r = map([], [raw({ Currency: null, "Base Amount Ex VAT": null })]);
     expect(r.request.forecastEvents[0]).toMatchObject({ currency: null, baseAmountExVat: null });
+  });
+  it("rejects a forecast source with a real Invoice transaction type", () => {
+    const r = map([], [raw({ TransType: "Invoice" })]);
+    expect(r.request.forecastEvents).toHaveLength(0);
+    expect(r.excluded[0].code).toBe("FORECAST_NOT_FORECAST");
   });
   for (const [name, patch, code] of [
     ["unknown status", { "Payment status": null }, "STATUS_UNKNOWN"],

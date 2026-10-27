@@ -42,9 +42,22 @@ export function reconcileT15(
   const rows: ObservationRow[] = events.map((e) => {
     const link = explicit.get(e.eventId);
     const references = [...(referencesByEvent.get(e.eventId) ?? [])];
-    const candidates = link
+    const directCandidates = link
       ? history.filter((h) => h.source === link.source && h.invoiceId === link.invoiceId)
       : references.flatMap((id) => historyIds.get(id) ?? []);
+    let matchMethod: "EXACT_ID" | "HUMAN_ID_LINK" | "FORECAST_TO_INVOICE" | null = link
+      ? "HUMAN_ID_LINK"
+      : directCandidates.length
+        ? "EXACT_ID"
+        : null;
+    let candidates = directCandidates;
+    if (!link && !candidates.length) {
+      const sourceKey = typeof e.sourceKey === "string" ? e.sourceKey.trim() : "";
+      if (sourceKey) {
+        candidates = history.filter((h) => h.clientId === e.clientId && h.sourceKey === sourceKey);
+        if (candidates.length) matchMethod = "FORECAST_TO_INVOICE";
+      }
+    }
     const unique = [...new Map(candidates.map((h) => [key(h.source, h.invoiceId), h])).values()];
     const row: ObservationRow = {
       eventId: e.eventId,
@@ -86,9 +99,11 @@ export function reconcileT15(
     row.observedInvoiceDate = h.invoiceDate;
     row.observedPaidDate = h.datePaid;
     row.observedPaymentStatus = h.paymentStatus;
-    row.matchMethod = link ? "HUMAN_ID_LINK" : "EXACT_ID";
+    row.matchMethod = matchMethod;
+    const translated = matchMethod === "FORECAST_TO_INVOICE";
     const changed =
-      h.invoiceDate !== e.invoiceDate ||
+      (!translated && h.invoiceDate !== e.invoiceDate) ||
+      (translated && h.invoiceDate < e.invoiceDate) ||
       (["longCode", "periodStartDate", "periodEndDate"] as const).some(
         (k) => e[k] !== null && h[k] !== null && e[k] !== h[k],
       );
@@ -107,7 +122,9 @@ export function reconcileT15(
     }
     if (h.paymentStatus === "Paid" && h.datePaid !== null) {
       row.status = "MATCHED_PAID";
-      row.reasonCodes = ["OBSERVED_PAYMENT_FROM_ARCHIVED_HISTORY"];
+      row.reasonCodes = [
+        translated ? "FORECAST_TRANSLATED_TO_INVOICE" : "OBSERVED_PAYMENT_FROM_ARCHIVED_HISTORY",
+      ];
       row.metricEligible = e.status === "ESTIMATED" && e.predictedDatePaymentExpected !== null;
       if (row.metricEligible) {
         row.signedErrorDays = elapsed(e.predictedDatePaymentExpected as string, h.datePaid);

@@ -72,6 +72,24 @@ def _estimate(row: pd.Series, engine: VerifiedEngine) -> EventEstimate:
     selected = bundle.selector.method_for(str(row['client_id']))
     if selected is None:
         return missing('SELECTOR_NO_APPROVED_ROUTE', 'REVIEW')
+    # AUTO is the approved route: client median at sufficient support, then
+    # Cox, then RSF when those native artefacts are present; otherwise median
+    # category/global fallback. The model does not fit or select on the test.
+    if selected == 'AUTO':
+        trend = row.get('client_prior_delay_trend')
+        evolving = False
+        try:
+            evolving = pd.notna(trend) and math.isfinite(float(trend)) and abs(float(trend)) > 0.0
+        except (TypeError, ValueError):
+            evolving = False
+        if count >= 5 and not evolving and bundle.median is not None:
+            selected = 'B3_CLIENT_MEDIAN'
+        elif bundle.cox is not None:
+            selected = 'COX_P50'
+        elif bundle.rsf is not None:
+            selected = 'RSF_P50'
+        else:
+            selected = 'B3_CLIENT_MEDIAN'
     frame = row.to_frame().T
     if selected == 'B3_CLIENT_MEDIAN':
         if bundle.median is None:

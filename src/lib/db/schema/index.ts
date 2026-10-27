@@ -7,3 +7,4 @@ export * from "./mrr";
 export * from "./overdue";
 export * from "./payment-prediction";
 export * from "./shared";
+export * from "./prediction-upload";

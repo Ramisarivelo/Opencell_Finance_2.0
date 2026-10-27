@@ -5,7 +5,7 @@ from opencell_payment.baselines import MedianBaselineModel
 from opencell_payment.survival_models import CoxPHFit
 from opencell_payment.rsf import RSFFit
 
-METHODS = frozenset({"B3_CLIENT_MEDIAN", "COX_P50", "RSF_P50"})
+METHODS = frozenset({"AUTO", "B3_CLIENT_MEDIAN", "COX_P50", "RSF_P50"})
 
 @dataclass(frozen=True)
 class FrozenClientSelector:

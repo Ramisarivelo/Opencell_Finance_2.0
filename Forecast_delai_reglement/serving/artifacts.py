@@ -87,7 +87,7 @@ class VerifiedEngine:
 
 def load_engine(directory: str | Path, expected_manifest_sha256: str,
                 *, mode: str = 'production') -> VerifiedEngine:
-    if mode not in {'production', 'synthetic-test'}:
+    if mode not in {'production', 'pilot', 'synthetic-test'}:
         raise ServingArtifactError('EXECUTION_MODE_INVALID')
     if (len(expected_manifest_sha256) != 64
             or any(c not in '0123456789abcdef' for c in expected_manifest_sha256)):
@@ -105,7 +105,9 @@ def load_engine(directory: str | Path, expected_manifest_sha256: str,
     schema = json.loads((ROOT / 'serving/manifest.schema.json').read_text(encoding='utf-8-sig'))
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(manifest)
     approval = manifest['approval']
-    if (approval['status'] != 'APPROVED' or not approval['approvedBy']
+    # Pilot serving is read-only and may run before formal references exist.
+    # Publication remains impossible because the response is always false.
+    if mode != 'pilot' and (approval['status'] != 'APPROVED' or not approval['approvedBy']
             or not approval['approvedAt'] or not approval['evidenceRefs']):
         raise ServingArtifactError('MODEL_APPROVAL_PENDING')
     if (manifest['purpose'] == 'SYNTHETIC_TEST_ONLY') != (mode == 'synthetic-test'):

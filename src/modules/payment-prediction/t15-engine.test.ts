@@ -102,6 +102,44 @@ it("requires an existing invoice and reasoned explicit link, never a submitted p
     }).success,
   ).toBe(false);
 });
+it("translates a Forecast into its later Invoice using client and stable sourceKey", () => {
+  const report = syntheticT15Report();
+  report.rows.forEach((r) => {
+    r.invoiceId = null;
+    r.sourceKey = "FORECAST-2026-001";
+  });
+  const h = {
+    ...syntheticT15History(),
+    invoiceId: "REAL-INVOICE-2027-001",
+    sourceKey: "FORECAST-2026-001",
+    invoiceDate: "2026-10-16",
+    datePaid: "2026-11-18",
+  };
+  const out = reconcileT15(report, [h], asOf, freeze, protocol, []);
+  expect(out.rows[0]).toMatchObject({
+    status: "MATCHED_PAID",
+    matchMethod: "FORECAST_TO_INVOICE",
+    matchedInvoiceId: "REAL-INVOICE-2027-001",
+    observedPaidDate: "2026-11-18",
+    reasonCodes: ["FORECAST_TRANSLATED_TO_INVOICE"],
+  });
+  expect(out.rows[0].metricEligible).toBe(true);
+});
+it("does not translate a Forecast when the stable key belongs to another client", () => {
+  const report = syntheticT15Report();
+  report.rows.forEach((r) => {
+    r.invoiceId = null;
+    r.sourceKey = "FORECAST-2026-002";
+  });
+  const h = {
+    ...syntheticT15History(),
+    invoiceId: "REAL-INVOICE-2027-002",
+    sourceKey: "FORECAST-2026-002",
+    clientId: "ANOTHER-CLIENT",
+  };
+  const out = reconcileT15(report, [h], asOf, freeze, protocol, []);
+  expect(out.rows[0]).toMatchObject({ status: "FORECAST_NOT_OBSERVED", observedPaidDate: null });
+});
 it("excludes an actual invoice assigned to two events", () => {
   const report = syntheticT15Report();
   report.rows.push({ ...report.rows[0], eventId: "SYNTHETIC-SECOND" });

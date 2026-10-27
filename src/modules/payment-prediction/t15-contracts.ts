@@ -72,7 +72,7 @@ export const ObservationRowSchema = z.strictObject({
   observedInvoiceDate: z.iso.date().nullable(),
   observedPaidDate: z.iso.date().nullable(),
   observedPaymentStatus: z.enum(["Paid", "Unpaid"]).nullable(),
-  matchMethod: z.enum(["EXACT_ID", "HUMAN_ID_LINK"]).nullable(),
+  matchMethod: z.enum(["EXACT_ID", "HUMAN_ID_LINK", "FORECAST_TO_INVOICE"]).nullable(),
   reasonCodes: z.array(id),
   linkReason: z.string().nullable(),
   metricEligible: z.boolean(),
