@@ -1,0 +1,257 @@
+--- TABLE 1 ---
+STATUT DU DOCUMENT / Spécification de référence pour repartir sur une base contrôlée. Les résultats exploratoires décrits dans les anciennes notes ne valent pas validation actuelle. Aucune publication ou intégration opérationnelle du modèle ne doit être déclarée avant réussite des contrôles et critères de validation de ce document.
+--- TABLE 2 ---
+Élément | Définition
+Objet | Définir le besoin métier, les règles de données, la stratégie de modélisation, la validation, le contrat de prédiction et les critères de publication du module.
+Périmètre métier | Prédire la date de paiement attendue uniquement pour les événements Forecast éligibles ; utiliser les factures historiques Legacy/Pennylane pour apprendre le comportement de paiement.
+Livrable applicatif | L’utilisateur charge un fichier MRR/Revenue compatible ; l’application contrôle le fichier, génère ou complète la base de facturation prévisionnelle et ajoute des dates prédites dans des colonnes distinctes.
+Source de référence | `GUIDE_Prediction_Delai_Reglement_Forecast.md` v2.4, mis à jour le 19–20 octobre 2026, complété par les notes d’architecture hybride et la documentation historique du module.
+Règle de priorité | Les décisions les plus récentes du guide Forecast priment sur les noms de colonnes, résultats et règles plus anciens. Les métriques anciennes doivent être reproduites depuis les sources brutes avant d’être utilisées comme preuve.
+Statut de publication | Non publié par défaut. Le pilote d’intégration a été retiré dans les décisions de cadrage : la validation prospective et la revue de publication restent des portes obligatoires.
+--- TABLE 3 ---
+OBJECTIF PRINCIPAL / Prédire `Date payment expected` pour les lignes/événements `Source = Forecast` et explicitement `Unpaid`, en choisissant pour chaque client l’estimation la plus fiable entre une référence historique robuste et un modèle de survie, puis en intégrant le résultat à la base de facturation prévisionnelle.
+--- TABLE 4 ---
+Condition | Règle obligatoire
+Source | La source doit être exactement `Forecast` après normalisation contrôlée.
+Statut | Le statut doit être explicitement `Unpaid`. Le nom exact de la colonne source (par exemple `Payment status` ou `Deal Status`) doit être confirmé à l’audit du classeur ; ne pas confondre statut commercial et statut de paiement.
+Date de facturation prévue | Elle doit être strictement postérieure au dernier jour du mois de clôture sélectionné.
+Date paid | Doit être vide pour l’événement prévisionnel. Si elle est renseignée, placer l’événement en revue ; ne pas en déduire une cible.
+Identité événementielle | La clé canonique doit être validée et non ambiguë. Si un champ requis est absent ou si des collisions restent, s’abstenir de prédire ce cas.
+Scénarios | Conserver tous les scénarios existants. La prédiction est calculée une seule fois par événement canonique, puis reportée sur ses lignes/scénarios.
+Dates de facturation passées ou à la clôture | Elles ne sont pas automatiquement prédites. Elles sont hors de la sélection future et doivent être traitées comme cas à revoir/réaliser/replanifier.
+--- TABLE 5 ---
+EXEMPLE DE CLÔTURE / Clôture sélectionnée : `2026-09-30`. Sont éligibles les événements Forecast explicitement Unpaid dont la date de facturation prévue est strictement postérieure au 30/09/2026. La sélection n’est pas limitée au mois d’octobre : elle peut inclure toutes les dates futures présentes dans le fichier.
+--- TABLE 6 ---
+Terme | Définition de travail | Usage
+`Invoice date` | Date d’émission réelle pour l’historique ou date prévue pour un événement Forecast. | Origine du délai ; vérification de l’éligibilité future.
+`Date paid` | Date de règlement réel observée sur une facture historique et confirmée selon la définition métier actuelle de règlement intégral. | Cible historique / audit uniquement ; jamais une variable explicative.
+`Date payment expected` source | Date prévue ou théorique déjà présente dans la source. | Conservée, utilisée comme référence de comparaison quand elle est disponible ; exclue du modèle initial.
+`Duration` / délai réel | Nombre de jours entre `Invoice date` et `Date paid` pour un paiement observé. | Variable cible historique, pas une variable X.
+`Event` | Indique si le paiement a été observé à la clôture : 1 observé, 0 censuré. | Élément du jeu de survie.
+`pred_Delay_P50` | Médiane estimée du délai entre la date de facturation prévue et le paiement attendu. | Sortie technique interprétable.
+`pred_Date_payment_expected_P50` | Date de facturation prévue + délai P50 estimé. | Sortie principale métier.
+P10 / P90 | Quantiles inférieur et supérieur du délai/date, s’ils sont estimables et correctement calibrés. | Intervalle d’incertitude ; ne pas le présenter comme une garantie.
+--- TABLE 7 ---
+Pour une facture historique candidate, observée et réglée au plus tard à la clôture : /     duration_days = (Date paid - Invoice date).days /     event = 1 /  / Pour une facture historique ouverte à la clôture, avec snapshot/statut fiable : /     duration_days = (cutoff_date - Invoice date).days /     event = 0  # censure à droite /  / Si un paiement est daté après la clôture : le censurer à cette clôture. / Si Invoice date est postérieure à la clôture : aucune cible historique à cette origine. / Les Forecast futurs ne sont jamais convertis en observations censurées.
+--- TABLE 8 ---
+Population | Grain d’analyse | Règle
+Historique | Une facture réelle, identifiée par une clé justifiée telle que `Source + Invoice ID` après audit. | Réunir les lignes de reconnaissance d’une même facture uniquement avec une règle justifiée ; un conflit de `Date paid` n’est jamais masqué par un maximum.
+Forecast | Un événement canonique de facturation indépendant du scénario. | La clé est auditée à partir des champs métier ; `Invoice ID` peut être une date texte générique et ne suffit pas à garantir l’unicité.
+Fichier de sortie | Les lignes originales du classeur + colonnes prédictives ajoutées. | Ne pas supprimer ou réordonner silencieusement les lignes ; joindre la prédiction canonique à toutes les lignes source correspondantes.
+--- TABLE 9 ---
+Champ / groupe | Rôle potentiel | Contrôle
+`Source`, `TransType` | Séparer historique, Forecast, Invoice, Credit note, Accrual. | Valeurs inconnues conservées comme inconnues et signalées.
+`Payment status` / `Deal Status` | Éligibilité Unpaid et statut historique. | Confirmer le nom et la sémantique canonique ; ne jamais substituer un statut inconnu.
+`Invoice ID` | Identifiant historique potentiel. | Ne pas supposer son unicité dans Forecast.
+`Invoice date` | Origine temporelle du délai ; date prévue côté Forecast. | Contrôler nulls, format, dates futures et dates impossibles.
+`Date paid` | Cible réelle historique. | Facture payée sans date, date antérieure ou contradictoire : revue/exclusion du label.
+`Date payment expected` | Référence théorique source. | Conserver comme comparateur ; non utilisée dans X du modèle initial.
+`Billable customer`, `End customer` | Historique client et regroupement hiérarchique. | Tester quelle clé est la plus stable et disponible à chaque origine.
+`Short code`, `Long code`, `Project` | Décodage métier et identité événementielle. | Parser sans fusion approximative ; traiter les collisions.
+`Revenue category`, `Revenue sub-category` | Catégories de l’événement. | Comparer aux règles de codes ; incompatibilités en revue.
+`Period start date`, `Period end date` | Distinguer les événements de service distincts. | Inclure dans l’audit de clé canonique.
+`Scenario` | Alternative commerciale. | Conservé pour cash-flow et reporting ; interdit comme prédicteur de date.
+Montants et dérivés | Calcul des encaissements après prédiction. | Exclus des prédicteurs de date ; pas de somme ou max sans règle comptable.
+--- TABLE 10 ---
+ID / règle | Application concrète
+BR-01 — Éligibilité Forecast | Prédire uniquement si `Source = Forecast`, statut de paiement explicitement `Unpaid` et `Invoice date` prévue strictement postérieure à la clôture choisie.
+BR-02 — Historique autorisé | L’apprentissage se fonde sur les factures réelles `Source ∈ {Legacy, Pennylane}` et `TransType = Invoice`, admissibles après contrôle de qualité.
+BR-03 — Aucun Forecast dans l’apprentissage | Une ligne Forecast n’est jamais une facture historique, ni un paiement censuré, ni une cible d’entraînement.
+BR-04 — Avoirs et accruals | Les lignes `Credit note` et `Accrual` restent conservées dans la traçabilité mais sont exclues du jeu principal d’apprentissage.
+BR-05 — Contradiction statut/règlement | Une facture considérée payée uniquement en raison d’un avoir, avec statut/date contradictoire, est placée en revue/exclue de l’entraînement jusqu’à réconciliation justifiée.
+BR-06 — Erreur de saisie historique | Un règlement antérieur à la date de facture, un statut Paid sans date, des dates incompatibles ou un lettrage ambigu ne sont jamais corrigés par hypothèse ; ils sont signalés, vérifiés à la source ou exclus du label.
+BR-07 — Retards légitimes | Les délais longs ne sont pas éliminés seulement parce qu’ils détériorent le score. Ne pas fixer une limite arbitraire de 365 jours.
+BR-08 — Censure | Une facture historique ouverte à la clôture peut contribuer à l’analyse de survie comme observation censurée si sa couverture, son statut et sa date d’origine sont fiables.
+BR-09 — Date paid est une cible | `Date paid` est réservée à la construction et à l’audit de la cible historique. Elle est strictement interdite dans les variables X et reste vide pour Forecast.
+BR-10 — Date théorique conservée | `Date payment expected` source est préservée pour comparaison ; elle n’est ni la vérité terrain ni une variable du modèle initial.
+BR-11 — Code SU | Un code projet commençant par `SU` indique la catégorie `License`.
+BR-12 — Code PS | Un code projet commençant par `PS` indique la catégorie `Professional services`.
+BR-13 — Client et projet | Dans le modèle `SUXXX-XX-XXX` / `PSXXX-XX-XXX`, le trigramme qui suit le préfixe de catégorie est le code client ; les suffixes restants identifient le projet (ex. `SUALQ-FR-B2C`).
+BR-14 — NBN | `NBN` signifie nouveau business non identifié ; il ne faut pas inventer de client historique. Pour un code de type `SUNBN` sans sous-catégorie, appliquer le défaut confirmé `License Enterprise SaaS` avec journal avant/après. Ne pas appliquer ce défaut à `PSNBN`.
+BR-15 — NBI | `NBI` signifie nouveau business identifié ; le code peut contenir le client/projet attendu, par exemple `PSNBI-FR-MIN`. Ne rattacher un historique client que si le mapping est confirmé.
+BR-16 — Pas d’alias inventé | Des suffixes comme `XXX` et `MIN` ne sont pas fusionnés sans preuve métier. Un code `SU...` et un code `PS...` restent des événements distincts même si le suffixe paraît similaire.
+BR-17 — Catégorie contradictoire | Si la catégorie issue du code ne correspond pas à la catégorie source, créer un diagnostic et une entrée de revue ; ne pas écraser silencieusement la source.
+BR-18 — Événement inter-scénarios | La même échéance réelle/prévisionnelle a une seule identité canonique, indépendante du scénario et des montants. La même clôture et le même modèle doivent donner la même date/quantiles sur tous les scénarios de cet événement.
+BR-19 — Pas de fusion approximative | Champs identitaires manquants, collisions ou dates de facturation prévues divergentes déclenchent une revue ; aucune correspondance floue automatique.
+BR-20 — Montants alternatifs | Ne jamais additionner les montants de scénarios alternatifs comme s’ils se réalisaient ensemble. Conserver les montants propres à chaque scénario pour les calculs de cash.
+BR-21 — Événement canonique d’abord | Calculer une seule prédiction par événement, puis la rejoindre sur chaque scénario/ligne de reconnaissance.
+BR-22 — Entrées originales préservées | Aucune colonne source n’est écrasée ; prédictions et diagnostics sont ajoutés à droite. Toute correction manuelle est séparée, datée et attribuée.
+BR-23 — Forecast déjà passé | Une date de facturation prévue passée ne doit pas être assimilée à une facture réelle impayée ; générer un statut de revue/réalisation/replanification.
+BR-24 — Termes contractuels absents | Ne jamais inventer une échéance standard si `Due date` / conditions de paiement ne sont pas disponibles dans Forecast.
+BR-25 — Échec acceptable | Si les méthodes statistiques ne battent pas la référence avec les critères prévus, conserver la référence validée et documenter le résultat ; ne pas forcer un modèle en production.
+--- TABLE 11 ---
+Pour une clôture M, un modèle V et un événement canonique E : /     P50(E, scenario_1, M, V) == P50(E, scenario_2, M, V) /     P10/P90(E, scenario_1, M, V) == P10/P90(E, scenario_2, M, V) /  / Changer uniquement le scénario ou le montant ne doit pas changer la date prédite. / Le modèle prédit une fois au niveau événement ; les montants restent propres au scénario.
+--- TABLE 12 ---
+État | Quand l’utiliser | Conséquence
+`CANDIDATE` | Facture historique de type Invoice, dates/statuts cohérents et label exploitable. | Peut entrer dans la validation/entraînement selon sa date et son état à la clôture.
+`CENSORED` | Facture réelle ouverte à la clôture, observation valide et durée de suivi connue. | Contribue à l’analyse de survie comme événement non observé jusqu’à la clôture.
+`REVIEW` | Ambiguïté à résoudre : statut inconnu, Paid sans date, date/ID contradictoire, clé Forecast ambiguë, avoir suspect. | Pas de label ni de prédiction automatique tant que le cas n’est pas résolu.
+`EXCLUDED_LABEL` | Erreur de saisie probable confirmée ou contradiction non réconciliable. | Exclue du train/test évalué ; reste dans le journal d’audit.
+`FORECAST_TARGET` | Source Forecast, Unpaid, date future post-clôture, identité validée. | À prédire ; ne participe jamais à l’entraînement.
+`OUT_OF_SCOPE` | Accrual, Credit note, source absente, Legacy Forecast ou prévision non éligible à cette clôture. | Conservée et expliquée, mais exclue de la population principale correspondante.
+--- TABLE 13 ---
+POINT DE VIGILANCE / L’exclusion des contradictions ne signifie pas supprimer tous les retards, les clients difficiles ou les grosses erreurs de prédiction. Seules les données dont la cible est incohérente ou non vérifiable sont mises à l’écart du label ; les retards réels restent représentés.
+--- TABLE 14 ---
+Variable candidate | Utilisation possible | Condition avant emploi
+Billable customer | Profil de paiement du client facturé. | Identifiant fiable et disponible à la clôture ; tester la stabilité et les valeurs manquantes.
+End customer | Niveau hiérarchique de profil/pooling. | Confirmer la relation avec Billable customer ; tester les deux clés lors de la validation.
+Code projet et catégories | Regroupement par License/Professional services/projet. | Parser les codes et auditer les conflits ; ne pas utiliser l’identité technique comme clé continue.
+Date de facture prévue / mois / saison | Effets calendaires éventuels. | La date est connue à la prédiction et comparable entre scénarios.
+Historique client antérieur | Nombre de règlements, délai, stabilité, évolution récente. | Calculé exclusivement avec les paiements observables avant la clôture.
+Conditions de paiement | Variable candidate si vraiment disponible dans le Forecast. | Absent du Forecast : ne pas inventer ou imputer par une constante ; modèle principal doit fonctionner sans cette donnée.
+--- TABLE 15 ---
+ID | Méthode | Utilité / précaution
+B0 | Date théorique `Date payment expected` | Référence métier lorsqu’elle est disponible ; comparateur seulement, pas variable explicative.
+B1 | Médiane globale ou par groupe | Solution de repli transparente pour un nouveau client, sans historique fiable.
+B2 | Médiane historique du client parmi les paiements observés | Baseline utile, mais peut sous-estimer les délais lorsqu’on ignore la censure ; ne pas l’utiliser seule sans mesurer ce biais.
+A | Quantiles Kaplan-Meier par client avec réduction hiérarchique | Estimateur historique prioritaire quand l’historique est suffisant et la courbe permet d’estimer les quantiles.
+B | Cox pénalisé / modèle de survie poolé ou hiérarchique | Candidat pour clients avec peu d’historique ou comportement changeant, sous réserve de validation.
+C | Random Survival Forest à complexité contrainte | Challenger uniquement ; à retenir seulement si l’amélioration est démontrée et stable.
+H | Arbitre hybride | Règle apprise en validation interne qui sélectionne A, B ou un repli et explique la décision.
+--- TABLE 16 ---
+À chaque clôture M : /   1. Construire le profil du client avec les seules informations connues à M. /   2. Calculer A (Kaplan-Meier / estimateur client) si le support le permet. /   3. Calculer B (modèle de survie) si ses conditions d’application sont satisfaites. /   4. Comparer les performances par profil dans la validation temporelle interne. /   5. Choisir la méthode avec la meilleure performance démontrée et un support suffisant. /   6. En cas d’égalité/incertitude/non-conclusion, préférer la méthode la plus simple et explicable. /   7. Si aucune estimation n’est défendable, laisser la date indisponible et expliquer pourquoi.
+--- TABLE 17 ---
+PAS DE GAIN DÉMONTRÉ = PAS DE REMPLACEMENT / Si la méthode hybride ne bat pas significativement la meilleure référence simple, la livraison recommandée est la référence la plus robuste, avec intervalle/repli et explication. Le modèle de survie ne doit pas être maintenu en production uniquement parce qu’il est plus sophistiqué.
+--- TABLE 18 ---
+Protocole | But | Exigences
+P1 — Test temporel figé | Comparer les estimateurs et produire un score final non utilisé pour le réglage. | Frontières et IDs gelés/empreinte enregistrée ; test consulté une fois ; maturité/censure décrites.
+P2 — Rolling-origin as-of | Simuler le fonctionnement mensuel : à chaque clôture, n’utiliser que ce qui était observable. | Réentraîner/recalculer les historiques à chaque origine ; évaluer par mois et client ; ne pas réutiliser les labels futurs.
+P3 — Suivi prospectif | Évaluer sur les factures réelles postérieures au gel. | Enregistrer la date et la version de chaque prédiction avant que le règlement survienne ; rapprocher ensuite le vrai paiement.
+--- TABLE 19 ---
+Famille | Métriques | Interprétation / précaution
+Erreur de date | MAE, MedAE, RMSE en jours. | Calcul sur factures avec date réelle observable, avec nombre et pourcentage des cas évalués explicités.
+Biais | Biais signé moyen (date prédite − date réelle) en jours. | Négatif = prédiction en avance ; positif = prédiction tardive. Ne pas masquer le sens du biais.
+Précision par seuil | Pourcentage d’erreurs absolues ≤ 7 jours et ≤ 15 jours. | Utile à interpréter pour le métier ; présenter globalement et par profil client.
+Survie | Concordance/C-index, Brier et Brier intégré si le support le permet. | Ces métriques tiennent compte de la censure ; rapporter le support et les limites.
+Incertitude | Couverture empirique P10–P90 et largeur moyenne/médiane. | Couverture mesurée uniquement là où la vérité devient observable ; la nominale P10–P90 est proche de 80 %, mais la couverture réelle doit être vérifiée.
+Gain apparié | Gain relatif MAE vs référence ; IC 95 % bootstrap par blocs client/mois. | Comparer exactement les mêmes factures et clôtures ; ne pas conclure sur un gain sans intervalle de confiance.
+Cash mensuel | WAPE, biais et erreur cumulée par mois. | Seulement après arbitrage du grain et de la règle de montant ; ne pas additionner les scénarios alternatifs.
+Service/couverture | Part des Forecast éligibles pour lesquels une date non nulle est publiée. | À distinguer de la couverture de l’intervalle P10–P90.
+--- TABLE 20 ---
+Critère | Seuil / règle documentée | Comment l’appliquer
+MAE de date | ≤ 15 jours. | Mesurer sur les cas réellement observés, avec décompte des cas ; documenter les résultats par période et profil.
+Biais signé | ≥ −5 jours selon la règle actuellement documentée. | La borne haute de biais n’est pas précisée dans le guide : obtenir une confirmation métier avant de geler la fiche de publication.
+Précision à ±15 jours | Au moins 65 % des erreurs absolues à 15 jours ou moins. | Calculer sur les mêmes dossiers pour chaque méthode.
+Couverture opérationnelle | Au moins 50 % des événements Forecast éligibles reçoivent une date publiée. | Seuil mis à jour le 20/10/2026 ; il concerne la part de lignes prédites, pas la couverture de l’intervalle.
+Dégradation par profil | Dégradation maximale de +1 jour par profil selon la règle documentée. | Définir les profils et la métrique de référence avant l’évaluation finale ; signaler les strates non concluantes.
+Remplacement d’une baseline par ML | Gain relatif ≥ 2 %, borne basse de l’IC 95 % > 0, gain positif sur deux fenêtres non chevauchantes. | Le gain doit être apparié à la meilleure méthode simple et l’IC bootstrap défini avant le test.
+Support de validation total | Au moins 50 paiements et 10 clients distincts. | Compter uniquement les paiements utilisables, au niveau de facture, après exclusions justifiées.
+Support par fenêtre | Au moins 20 paiements et 5 clients distincts dans chaque fenêtre non chevauchante. | En dessous, le gain du challenger reste non concluant.
+Validation prospective | Au moins 3 clôtures, 50 paiements et 10 clients distincts. | Condition nécessaire avant publication/intégration opérationnelle du ML.
+Intervalle P10–P90 | Couverture empirique proche du nominal, à confirmer et geler dans le protocole ; les notes historiques proposaient une zone 75–85 % autour de 80 %. | Ne pas confondre cette couverture avec le seuil opérationnel de 50 % de prédictions publiées.
+--- TABLE 21 ---
+STATUT ACTUEL À RETENIR / Les notes les plus récentes signalent que le pilote dans l’application a été retiré/suspendu et que les preuves prospectives de précision restent à obtenir. Le travail peut préparer le contrat, les exports expérimentaux et les tests, mais le modèle ne doit pas être déclaré « publié » ni activé par défaut dans un flux opérationnel avant franchissement des portes ci-dessus.
+--- TABLE 22 ---
+Colonne de sortie canonique | Signification
+`pred_Date_payment_expected_P10` | Date de paiement attendue basse si estimable/calibrée.
+`pred_Date_payment_expected_P50` | Date de paiement attendue centrale ; sortie principale.
+`pred_Date_payment_expected_P90` | Date de paiement attendue haute si estimable/calibrée.
+`pred_Delay_P50` | Délai prédit médian en jours.
+`pred_Method` | Méthode retenue : A/KM-client, B/Cox-pooling, hybride, repli, ou abstention.
+`pred_Method_Reason` | Raison lisible par un financier, courte et spécifique.
+`pred_N_hist` | Nombre de règlements historiques disponibles à la clôture.
+`pred_Stability` | Indicateur de stabilité défini dans la configuration.
+`pred_Drift_flag` | Indique une évolution récente détectée selon la règle validée.
+`pred_Confidence` | Niveau de confiance calibré ; vide/non évalué si aucune calibration valide.
+`pred_Fallback_Level` | Niveau de repli (client, catégorie/groupe, global, aucun).
+`pred_Theoretical_Gap` | Écart entre P50 et la date théorique/source lorsqu’elle existe.
+`pred_Status` / `pred_Reason_Code` | Statut de sortie : predicted, review, abstained, out_of_scope ou error ; code de raison.
+`pred_Model_Version`, `pred_Cutoff_Date`, `pred_Run_ID` | Traçabilité de la prédiction et reproduction du calcul.
+--- TABLE 23 ---
+Statut | Comportement applicatif
+`PREDICTED` | Méthode autorisée ; date centrale calculée ; intervalles fournis seulement s’ils sont estimables.
+`REVIEW` | Identité ou données ambiguës, statut contradictoire, date de facture passée, ou cas métier à arbitrer. La date reste vide.
+`ABSTAINED` | La qualité/le support ne permettent pas une estimation défendable ; afficher la raison et le niveau de repli tenté.
+`OUT_OF_SCOPE` | La ligne ne répond pas aux règles d’éligibilité Forecast + Unpaid + date future.
+`ERROR` | Erreur technique de lecture, schéma ou calcul ; aucun export silencieux d’une fausse date.
+--- TABLE 24 ---
+Usage | Outils recommandés
+Langage / notebooks | Python, JupyterLab ; VS Code pour structurer les scripts.
+Traitement des données | pandas, NumPy, parsing de dates et règles de schéma.
+Survie | lifelines pour Kaplan-Meier et Cox ; scikit-survival si disponible et justifié pour RSF.
+Statistiques / métriques | SciPy, statsmodels, scikit-learn pour les outils de validation adaptés.
+Graphiques | Matplotlib, Seaborn.
+Excel | openpyxl pour lecture/écriture ; ne pas altérer les classeurs sources.
+Tests | pytest ; tests de règles, fuite, invariance, qualité, reproductibilité et sortie.
+Versionnement / pilotage | Git pour le code, Trello pour le backlog et les jalons.
+Base de données / cloud | Aucun moteur de base de données ni service cloud n’est imposé par le cadrage actuel. Ne pas en déclarer un avant confirmation de l’architecture de l’application.
+--- TABLE 25 ---
+C:/Projet_Analyse_Survie/projet_opencell/Forecast_delai_reglement/ /   data/ /     raw/             # classeur source immuable + SHA-256 /     t1/               # sorties de l’audit du chargement /     interim/          # données typées et états de revue /     processed/        # tables factures / événements canoniques /     outputs/          # résultats, exports, figures et rapports /   notebooks/ /     01_audit_chargement.ipynb /     02_nettoyage_factures.ipynb /     03_jeu_survie.ipynb /     04_baselines_eda.ipynb /     05_validation_temporelle.ipynb /     06_features.ipynb /     07_kaplan_meier.ipynb /     08_cox.ipynb /     09_rsf_challenger.ipynb /     10_intervalles_calibration.ipynb /     11_evaluation_comparative.ipynb /     12_modele_final_et_arbitre.ipynb /     13_application_forecast.ipynb /     14_mesure_encaissements.ipynb /     15_suivi_prospectif.ipynb /   src/                # fonctions utilisées par l’application /   tests/              # tests unitaires et d’intégration /   docs/               # décisions, dictionnaire, fiche modèle /   config/             # paramètres versionnés ; README.md / requirements.txt
+--- TABLE 26 ---
+Module suggéré | Responsabilité
+`io/loader.py` | Lecture en lecture seule, validation du schéma, hash source.
+`cleaning/project_codes.py` | Parser SU/PS, trigramme client, suffixes projet, NBN/NBI et diagnostics.
+`cleaning/invoices.py` | Normaliser statuts/dates, construire les factures historiques au bon grain, journaliser les anomalies.
+`cleaning/events.py` | Construire l’identité événementielle Forecast et les liens avec toutes les lignes source.
+`survival/dataset.py` | Construire durée/événement « as of » et la censure.
+`features/client_profile.py` | Profil client disponible à la clôture : volume, stabilité, dérive.
+`models/km_client.py` | Estimateur A : Kaplan-Meier par client et replis hiérarchiques.
+`models/cox_pooled.py` | Estimateur B : Cox régularisé/pooling si support et validations satisfaisants.
+`models/router.py` | Arbitre hybride, seuils validés, méthode retenue et raison.
+`models/intervals.py` | Calibration P10/P90 et évaluation de la couverture.
+`predict/forecast.py` | Sélection des Forecast éligibles, prédiction par événement, invariance de scénario.
+`predict/export.py` | Export Excel avec colonnes de prédiction et synthèse sans modifier les sources.
+--- TABLE 27 ---
+Étape | Livrable concret | Critère d’acceptation principal
+T0 — Cadrage métier | `docs/00_cadrage.md` : définition de la cible, arrêtés, statut, scénarios, identités, seuils et questions ouvertes. | Décisions datées, auteurs/justificatifs renseignés ; aucune hypothèse présentée comme décision confirmée.
+T1 — Audit de chargement | `01_audit_chargement.ipynb`, copies tabulaires/Parquet, SHA-256, schéma, journal de transformations, `audit_t1_report.json`. | Aucune perte de lignes ; comparaison des deux feuilles expliquée ; aucune modélisation.
+T2 — Grain et événements | `02_nettoyage_factures.ipynb`, historique canonique, Forecast events, table de correspondance de lignes et rapport collisions. | Identité testée ; aucune fusion approximative ; prédiction une seule fois par événement.
+T3 — Cibles de survie | `03_jeu_survie.ipynb`, cibles candidates, censures, revues/exclusions avec motifs. | Pas de paiement post-clôture dans les labels ; pas de cible Forecast ; règles de censure testées.
+T4 — EDA et baselines | `04_baselines_eda.ipynb`, distributions, profils clients, taux d’exclusion et score des références. | Graphiques anonymisés ; tests et comparaisons sur populations explicitement définies.
+T5 — Validation temporelle | `05_validation_temporelle.ipynb`, partitions et protocole gelés avec empreinte. | Sélection/calibration/test séparés ; aucune facture répétée entre partitions.
+T6 — Features | `06_features.ipynb`, dictionnaire des variables et jeux par pli. | Toutes les variables disponibles à l’origine ; tous les champs interdits exclus ; tests anti-fuite réussis.
+T7 — Kaplan-Meier | `07_kaplan_meier.ipynb`, courbes/quantiles par sous-population, replis documentés. | Quantiles hors support laissés indisponibles ; censures conservées.
+T8 — Cox | `08_cox.ipynb`, modèle régularisé, diagnostics, courbes et quantiles estimables. | Convergence, stabilité et hypothèses vérifiées ; pas de traduction abusive des hazard ratios en jours.
+T9 — RSF challenger | `09_rsf_challenger.ipynb`, hyperparamètres bornés et comparaison si bibliothèque/support le permettent. | Hors production par défaut ; aucun balayage du test pour trouver un score.
+T10 — Intervalles | `10_intervalles_calibration.ipynb`, quantiles, calibration et couverture par profils/horizon. | Calibration faite hors test ; couverture et largeur publiées avec limites.
+T11 — Évaluation comparative | `11_evaluation_comparative.ipynb`, tableau modèle × métrique, gain, IC et analyse de dommage. | Comparaison appariée ; verdict écrit, y compris si aucun gain n’est démontré.
+T12 — Arbitre et modèle final | `12_modele_final_et_arbitre.ipynb`, règles de sélection, version, hash, fiche modèle. | Règle choisie en validation interne et gelée avant test final.
+T13 — Prédiction Forecast | `13_application_forecast.ipynb`, export expérimental enrichi, synthèse par client et statut de prédiction. | Uniquement les Forecast Unpaid éligibles ; colonnes originales inchangées ; même événement = même date tous scénarios.
+T14 — Encaissements | `14_mesure_encaissements.ipynb`, comparaison dates théoriques/prédites/réel et incertitude. | Montants/grain validés ; scénarios alternatifs non additionnés ; WAPE/biais documentés.
+T15 — Suivi prospectif | Registre des prédictions horodatées, évaluateur mensuel et rapport de suivi. | Trois clôtures et supports minimum observés avant décision opérationnelle.
+T16 — Livraison et mémoire | README, environnement, tests, documentation, fiche modèle et chapitre rédigé depuis les sorties vérifiées. | Code reproductible, sources anonymisées, limites explicites, aucun chiffre non mesuré.
+--- TABLE 28 ---
+Test | Critère attendu
+TST-01 — Périmètre | Aucune ligne prédite n’a un Source différent de Forecast, un statut autre que Unpaid ou une date prévue non strictement postérieure à la clôture.
+TST-02 — Historique exclu du Forecast | Aucun Forecast ne se trouve dans le dataset d’entraînement.
+TST-03 — Absence de fuite | Aucune variable interdite dans la matrice X ; aucune information datée postérieure à la clôture.
+TST-04 — Censure | Paiements postérieurs à la clôture recensurés ; factures ouvertes admissibles censurées ; Forecast non convertis en censure.
+TST-05 — Données contradictoires | Factures payées sans date, paiement avant facture, statuts incompatibles et cas affectés par un avoir sont en revue/exclusion, jamais corrigés silencieusement.
+TST-06 — Code projet | Tests unitaires sur SU/PS, codes client, suffixes projet, NBN/NBI, catégories et exceptions.
+TST-07 — Identité événement | Pas de doublon dans la table canonique ; toute collision ou identité incomplète est signalée.
+TST-08 — Invariance scénario/montant | Changer seulement scénario ou montant ne change ni P10, ni P50, ni P90 pour un même événement.
+TST-09 — Unicité de prédiction | Au plus une prédiction par événement/clôture/version ; les résultats sont joints sans multiplier les événements.
+TST-10 — Conservation fichier | Nombre de lignes et valeurs originales inchangés ; `Date paid` Forecast reste vide.
+TST-11 — Reproductibilité | Même classeur, clôture, version et configuration produisent les mêmes résultats.
+TST-12 — Support de quantile | Quantile non atteint : valeur vide et raison ; aucune extrapolation arbitraire.
+TST-13 — Séparation temporelle | Une facture/événement ne se retrouve pas dans plusieurs partitions ; aucune censure future révélée au train.
+TST-14 — Export contrôlé | Un onglet de prédiction et une synthèse des revues/abstentions, méthodes et erreurs sont produits.
+TST-15 — Règle hybride | Sélecteur gelé, monotone au volume quand la règle le prévoit, sans basculements instables ; méthode et raison enregistrées.
+--- TABLE 29 ---
+Question / risque | Action requise | Bloque quoi ?
+Nom exact et sens du champ statut Unpaid | Auditer le schéma, confirmer si la colonne canonique vient de `Payment status`, `Deal Status` ou d’un autre champ. | Sélection des Forecast et reproductibilité.
+Couverture historique à chaque clôture | Vérifier snapshots/horodatages disponibles et l’état « connu à la clôture ». | Validation as-of, qualité des censures.
+Identité événement Forecast | Valider la clé candidate, tester répétitions/scénarios, expliciter collisions. | Prédiction une fois par événement et invariance scénario.
+Avoirs affectant le statut/date payé | Réconcilier les cas critiques avec justificatifs Pennylane/registre comptable ; conserver les exclusions en attente. | Cibles de survie fiables et publication.
+Règlement intégral | Conserver la décision métier documentée et vérifier que le champ représente bien le règlement intégral dans le fichier analysé. | Définition de la cible.
+Termes / échéance manquants dans Forecast | Ne pas imputer une constante ; confirmer si des informations contractuelles communes sont disponibles. | Déployabilité des variables contractuelles.
+Règle de montant pour le cash-flow | Arbitrer le montant économique par événement et la façon de pondérer WAPE. | Évaluation d’encaissements mensuels.
+Borne supérieure de biais acceptable | La règle existante précise seulement un biais signé ≥ −5 jours ; faire confirmer la tolérance supérieure. | Décision de publication non ambiguë.
+Mapping client des NBI / NBN | Confirmer les mappings réellement connus ; nouveaux clients sans historique = repli étiqueté. | Fiabilité des estimations cold start.
+Périodes futures éloignées (ex. 2027) | Mesurer la dérive/horizon et calibrer un élargissement des intervalles seulement si les données le soutiennent. | Confiance sur prévisions lointaines.
+Validation prospective | Enregistrer des dates prédites avant paiement, puis attendre plusieurs clôtures et rapprocher les règlements. | Publication/activation opérationnelle.
+--- TABLE 30 ---
+Terme | Définition
+MRR Rollforward | Prévision commerciale/financière d’évolution des revenus récurrents ; donnée d’entrée du générateur.
+Forecast | Événement de facturation prévisionnel non encore réalisé dans le périmètre de prédiction.
+Date théorique/source | Date déjà calculée ou fournie par la source, utilisée comme référence de comparaison.
+Date attendue prédite | Date P50 estimée à partir du délai de règlement ; elle ne remplace pas la date réelle.
+Censure à droite | On sait que le règlement n’a pas encore été observé au moment de la clôture, sans connaître le délai final.
+Kaplan-Meier | Estimateur non paramétrique de la fonction de survie, tenant compte des observations censurées.
+Cox | Modèle de risques proportionnels permettant d’étudier des facteurs associés au rythme de règlement.
+Baseline | Méthode de référence qu’une méthode plus élaborée doit battre pour justifier son adoption.
+Rolling-origin / as-of | Validation répétée dans le temps qui reconstitue ce qui était connu à chaque clôture.
+Démarrage à froid | Prédiction d’un client sans historique individuel exploitable.
+Arbitre hybride | Règle qui choisit la méthode de prédiction selon les performances et le profil du client, évaluée hors du test final.
+Couverture opérationnelle | Part des événements Forecast éligibles pour lesquels une date est effectivement publiée.
+Couverture P10–P90 | Proportion des paiements observés située dans l’intervalle prédit P10 à P90.

@@ -5,4 +5,5 @@ export * from "./billing";
 export * from "./cutoff";
 export * from "./mrr";
 export * from "./overdue";
+export * from "./payment-prediction";
 export * from "./shared";

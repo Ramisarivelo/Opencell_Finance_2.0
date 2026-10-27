@@ -1,0 +1,44 @@
+{
+  "task": "INT06",
+  "date": "2026-10-26",
+  "status": "LOCAL_INTERFACE_ACCEPTANCE_PASSED",
+  "moduleActivated": false,
+  "menuStatus": "soon",
+  "defaultPage": "ComingSoon",
+  "workspaceFlag": "PAYMENT_PREDICTION_WORKSPACE_ENABLED=false",
+  "backendFlag": "PAYMENT_PREDICTION_ENABLED=false",
+  "launchAllowedByCurrentServerGate": false,
+  "publicationAuthorized": false,
+  "realExtractionsExecuted": false,
+  "realPredictionsGenerated": false,
+  "tests": {
+    "int06Tests": 37,
+    "focusedPassed": 231,
+    "applicationPassed": 787,
+    "applicationFilesPassed": 78,
+    "applicationFilesSkipped": 1,
+    "skippedReason": "MRR real Excel fixtures unavailable",
+    "strictTargetedTypes": "PASS",
+    "biomeFilesChecked": 13
+  },
+  "browserChecks": {
+    "environment": "Isolated loopback fixture; real workspace components/CSS; mocked backend; local fallback fonts",
+    "checks": [
+      "Light theme",
+      "Dark theme and native calendar contrast",
+      "English locale",
+      "375px single-column layout",
+      "Native month keyboard input -> 2026-09-30 with launch disabled",
+      "Enter submits GET-only run lookup",
+      "Server-like progress and terminal state; no publication"
+    ],
+    "realApplicationActivation": false
+  },
+  "remaining": [
+    "INT04 approved artifact and real parity",
+    "INT05 shared PostgreSQL and target worker acceptance",
+    "Authoritative release evidence wired into the server launch gate",
+    "Full target Next.js/session/browser acceptance before activation"
+  ],
+  "report": "docs/INT06_INTERFACE_BIOS.md"
+}

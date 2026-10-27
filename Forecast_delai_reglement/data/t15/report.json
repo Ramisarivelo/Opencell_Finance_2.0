@@ -1,0 +1,60 @@
+{
+  "task": "T15",
+  "status": "REPLAY_ONLY_THREE_CLOSURES",
+  "register_directory": "data/t15/three_closures",
+  "pipeline_outputs": "data/outputs/forecast_pipeline/closures",
+  "monthly_closures_replayed": 3,
+  "prospective_closures_observed": 0,
+  "observed_forecast_payments": 0,
+  "distinct_prediction_sets": 1,
+  "replays_are_identical": true,
+  "maturity_days_required": 120,
+  "observation_date": "2026-10-26",
+  "closures_mature_at_observation": 0,
+  "source_paid_max": "2026-09-18",
+  "forecast_invoice_date_min": "2026-10-01",
+  "forecast_invoice_date_max": "2027-12-15",
+  "publication_authorized": false,
+  "reason": "Les trois clôtures sont des replays sur le même snapshot ; aucune prédiction n'a été gelée avant observation, aucune clôture n'a atteint 120 jours de maturité et aucun paiement Forecast n'est observé après les dates de facture.",
+  "next_step": "Geler les prédictions avant la première facture Forecast, puis attendre une extraction postérieure d'au moins 120 jours pour rapprocher les paiements observés.",
+  "closures": [
+    {
+      "closing": "2026-07-31",
+      "source_rows": 227054,
+      "eligible_forecast_rows": 37610,
+      "predicted_rows": 37610,
+      "observed_forecast_payments": 0,
+      "prospective_status": "NOT_OBSERVED_REPLAY_ONLY",
+      "source_paid_max": "2026-09-18",
+      "publication_authorized": false,
+      "reason": "les predictions sont recalculées après coup et aucun paiement Forecast correspondant n’est observé dans le snapshot"
+    },
+    {
+      "closing": "2026-08-31",
+      "source_rows": 227054,
+      "eligible_forecast_rows": 37610,
+      "predicted_rows": 37610,
+      "observed_forecast_payments": 0,
+      "prospective_status": "NOT_OBSERVED_REPLAY_ONLY",
+      "source_paid_max": "2026-09-18",
+      "publication_authorized": false,
+      "reason": "les predictions sont recalculées après coup et aucun paiement Forecast correspondant n’est observé dans le snapshot"
+    },
+    {
+      "closing": "2026-09-30",
+      "source_rows": 227054,
+      "eligible_forecast_rows": 37610,
+      "predicted_rows": 37610,
+      "observed_forecast_payments": 0,
+      "prospective_status": "NOT_OBSERVED_REPLAY_ONLY",
+      "source_paid_max": "2026-09-18",
+      "publication_authorized": false,
+      "reason": "les predictions sont recalculées après coup et aucun paiement Forecast correspondant n’est observé dans le snapshot"
+    }
+  ],
+  "prediction_signatures": {
+    "2026-07-31": "564a087ba4e7f4e49a00215a8a4d413d378dd3ea0c3aa534515fe155a737f840",
+    "2026-08-31": "564a087ba4e7f4e49a00215a8a4d413d378dd3ea0c3aa534515fe155a737f840",
+    "2026-09-30": "564a087ba4e7f4e49a00215a8a4d413d378dd3ea0c3aa534515fe155a737f840"
+  }
+}

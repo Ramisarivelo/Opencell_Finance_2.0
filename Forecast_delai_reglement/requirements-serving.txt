@@ -1,0 +1,2 @@
+# INT04 reproducible serving environment (research dependencies are separate).
+-r requirements-serving-int04.lock

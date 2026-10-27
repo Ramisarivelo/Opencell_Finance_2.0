@@ -1,0 +1,38 @@
+{
+  "task": "T11",
+  "status": "VALIDATED_DEVELOPMENT_ONLY",
+  "test_rows_excluded": 0,
+  "methods": [
+    {
+      "method": "RSF_P50",
+      "mae_days": 17.08255994332455,
+      "n_evaluated": 957.0,
+      "splits": 2
+    },
+    {
+      "method": "KM_P50",
+      "mae_days": 17.125245717634844,
+      "n_evaluated": 2871.0,
+      "splits": 2
+    },
+    {
+      "method": "B3_CLIENT_MEDIAN",
+      "mae_days": 17.2285955667931,
+      "n_evaluated": 2871.0,
+      "splits": 2
+    },
+    {
+      "method": "B1_GLOBAL_MEDIAN",
+      "mae_days": 20.03903307420123,
+      "n_evaluated": 2871.0,
+      "splits": 2
+    },
+    {
+      "method": "COX_P50",
+      "mae_days": 20.298306558727166,
+      "n_evaluated": 1914.0,
+      "splits": 2
+    }
+  ],
+  "publication_authorized": false
+}

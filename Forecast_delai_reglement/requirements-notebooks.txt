@@ -1,0 +1,7 @@
+# Environnement de reproduction des notebooks 10 à 15.
+-r requirements.txt
+matplotlib>=3.8
+scipy>=1.11
+nbformat>=5.10
+nbclient>=0.10
+ipykernel>=6.29

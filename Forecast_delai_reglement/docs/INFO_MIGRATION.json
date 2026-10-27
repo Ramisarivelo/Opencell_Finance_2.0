@@ -1,0 +1,15 @@
+{
+  "deletion_authorized_by_user": true,
+  "source_info": "info",
+  "excluded": [
+    "legacy_info/powerbi/*.py (source canonique déjà présente dans src/src/powerbi)",
+    "legacy_info/prediction/* (code legacy non utilisé par la pipeline active)",
+    "legacy_info/utils/*"
+  ],
+  "migrated_at_utc": "2026-10-26T07:01:59.7780980Z",
+  "retained": [
+    "legacy_info/powerbi/Fact_Revenue.parquet -> data/raw/powerbi/Fact_Revenue.parquet",
+    "legacy_info/models/* -> data/models/*"
+  ]
+}
+

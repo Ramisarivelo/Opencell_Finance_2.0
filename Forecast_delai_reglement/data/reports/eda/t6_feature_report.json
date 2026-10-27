@@ -1,0 +1,161 @@
+{
+  "run_id": "cca009f82b0d",
+  "generated_at": "2026-10-26T12:43:11.302238+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "feature_version": "T6-FEATURES-V1",
+  "modeling_performed": false,
+  "counts": {
+    "t1_rows": 227054,
+    "canonical_invoices": 2415,
+    "assignments": 7737,
+    "dataset_rows": 7737,
+    "eligible_rows": 7411,
+    "rows_with_history": 6913,
+    "rows_without_history": 824,
+    "primary_features": 27,
+    "partitions": 8,
+    "failed_checks": 0
+  },
+  "blocks": {
+    "calibration": 2162,
+    "selection": 3160,
+    "test": 2415
+  },
+  "leakage": {
+    "pivot_date": "2024-12-31",
+    "future_payment_shift_days": 90,
+    "differences": 0,
+    "status": "PASS"
+  },
+  "inputs": {
+    "t1_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+    "t1_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "canonical_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t3\\canonical_with_status.csv",
+    "canonical_sha256": "21c2451261225ec284c2cc6f0fe2a2131a7f155c5260e022012ef840d52b75ce",
+    "assignments_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t5\\t5_partition_assignments.csv",
+    "assignments_sha256": "1ede3a13c8e84bc39e01c8619fedd0d096dc158aa68ad5ed8351f4c84cd0c1f3"
+  },
+  "outputs": {
+    "dataset": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_features_by_partition.csv",
+      "rows": 7737,
+      "bytes": 3399747
+    },
+    "dictionary": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_feature_dictionary.csv",
+      "rows": 34,
+      "bytes": 5017
+    },
+    "history": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_history_features.csv",
+      "rows": 2415,
+      "bytes": 341639
+    },
+    "checks": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_feature_checks.csv",
+      "rows": 10,
+      "bytes": 574
+    },
+    "partitions": {
+      "calibration|CAL|calibration": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\calibration_CAL_calibration.csv",
+        "rows": 405,
+        "bytes": 197000
+      },
+      "calibration|CAL|train": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\calibration_CAL_train.csv",
+        "rows": 1757,
+        "bytes": 774880
+      },
+      "selection|S1|train": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\selection_S1_train.csv",
+        "rows": 994,
+        "bytes": 421730
+      },
+      "selection|S1|validation": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\selection_S1_validation.csv",
+        "rows": 409,
+        "bytes": 189637
+      },
+      "selection|S2|train": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\selection_S2_train.csv",
+        "rows": 1403,
+        "bytes": 606162
+      },
+      "selection|S2|validation": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\selection_S2_validation.csv",
+        "rows": 354,
+        "bytes": 162784
+      },
+      "test|TEST|test": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\test_TEST_test.csv",
+        "rows": 253,
+        "bytes": 113976
+      },
+      "test|TEST|train": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\partitions\\test_TEST_train.csv",
+        "rows": 2162,
+        "bytes": 940004
+      }
+    }
+  },
+  "checks": [
+    {
+      "check_id": "T6-01",
+      "status": "PASS",
+      "detail": "toutes les features primaires sont présentes"
+    },
+    {
+      "check_id": "T6-02",
+      "status": "PASS",
+      "detail": "aucune colonne interdite dans X"
+    },
+    {
+      "check_id": "T6-03",
+      "status": "PASS",
+      "detail": "lignes Forecast dans les features: 0"
+    },
+    {
+      "check_id": "T6-04",
+      "status": "PASS",
+      "detail": "doublons partition/target: 0"
+    },
+    {
+      "check_id": "T6-05",
+      "status": "PASS",
+      "detail": "features non strictement antérieures à la facture: 0"
+    },
+    {
+      "check_id": "T6-06",
+      "status": "PASS",
+      "detail": "features incohérentes entre partitions: 0"
+    },
+    {
+      "check_id": "T6-07",
+      "status": "PASS",
+      "detail": "compteurs d'historique incohérents: 0"
+    },
+    {
+      "check_id": "T6-08",
+      "status": "PASS",
+      "detail": "cibles durée/événement invalides: 0"
+    },
+    {
+      "check_id": "T6-09",
+      "status": "PASS",
+      "detail": "dictionnaire complet"
+    },
+    {
+      "check_id": "T6-10",
+      "status": "PASS",
+      "detail": "paiements futurs modifiés après 2024-12-31: 0 différence(s) sur les features passées"
+    }
+  ],
+  "runtime_seconds": 44.0,
+  "environment": {
+    "python": "3.13.14",
+    "pandas": "2.3.3",
+    "platform": "Windows-11-10.0.26200-SP0"
+  }
+}

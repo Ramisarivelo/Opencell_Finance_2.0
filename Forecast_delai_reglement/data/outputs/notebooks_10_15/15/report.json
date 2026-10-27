@@ -1,0 +1,25 @@
+{
+  "status": "PENDING_GENUINE_PROSPECTIVE_DATA",
+  "publication_authorized": false,
+  "register_file": "data\\outputs\\notebooks_10_15\\15\\registers\\99cc19559e0d73bbbc8c.json",
+  "register_fingerprint": "66c6b00767972596086e03e0278daee4bad8e5c6babd25f33298ed1e1ad2acc4",
+  "mode": "RETROSPECTIVE_REPLAY",
+  "n_registered_events": 478,
+  "observations_file_present": false,
+  "n_matched_observed": 0,
+  "genuine_prospective_closures": 0,
+  "genuine_unique_payments": 0,
+  "genuine_clients": 0,
+  "evaluation_date": "2026-10-26",
+  "next_steps": [
+    "Geler un snapshot réel et son heure avant chaque nouvelle clôture.",
+    "Enregistrer les prédictions avant émission/règlement, sans réécrire les originaux.",
+    "Fournir un rapprochement confirmé par identifiant stable dans observations.csv.",
+    "Comparer au minimum trois clôtures et mesurer les critères de publication."
+  ],
+  "limitations": [
+    "Le replay de septembre enregistré aujourd’hui ne constitue pas une validation prospective.",
+    "Les preuves externes ne sont pas auto-approuvées : contrôle humain du snapshot et des signatures requis.",
+    "Sans observations postérieures, ni dérive mesurée ni taux de réussite prospectif ne sont inventés."
+  ]
+}

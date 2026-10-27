@@ -1,0 +1,286 @@
+{
+  "run_id": "517ae9e203da",
+  "generated_at_utc": "2026-10-25T14:34:05+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "input": {
+    "input_mode": "t1_csv",
+    "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+    "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "n_rows": 227054,
+    "n_columns": 44
+  },
+  "input_unchanged": true,
+  "environment": {
+    "python": "3.12.7",
+    "pandas": "3.0.3",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "cutoff": "2026-09",
+  "cutoff_date": "2026-09-30",
+  "sensitivity_cutoffs": [
+    "2025-09",
+    "2026-03",
+    "2026-09"
+  ],
+  "target_summary": [
+    {
+      "metric": "cutoff",
+      "value": "2026-09"
+    },
+    {
+      "metric": "n_target_rows",
+      "value": 2415
+    },
+    {
+      "metric": "n_state_CANDIDATE",
+      "value": 2217
+    },
+    {
+      "metric": "n_state_CENSORED",
+      "value": 112
+    },
+    {
+      "metric": "n_state_EXCLUDED_LABEL",
+      "value": 33
+    },
+    {
+      "metric": "n_state_REVIEW",
+      "value": 53
+    },
+    {
+      "metric": "n_event_observed",
+      "value": 2217
+    },
+    {
+      "metric": "n_event_censored",
+      "value": 112
+    },
+    {
+      "metric": "candidate_duration_min_days",
+      "value": 0.0
+    },
+    {
+      "metric": "candidate_duration_median_days",
+      "value": 60.0
+    },
+    {
+      "metric": "candidate_duration_max_days",
+      "value": 884.0
+    },
+    {
+      "metric": "censored_followup_min_days",
+      "value": 21.0
+    },
+    {
+      "metric": "censored_followup_median_days",
+      "value": 90.0
+    },
+    {
+      "metric": "censored_followup_max_days",
+      "value": 329.0
+    },
+    {
+      "metric": "reason_PAID_ON_OR_BEFORE_CUTOFF",
+      "value": 2217
+    },
+    {
+      "metric": "reason_OPEN_AT_CUTOFF",
+      "value": 112
+    },
+    {
+      "metric": "reason_PAYMENT_BEFORE_INVOICE_DATE",
+      "value": 33
+    },
+    {
+      "metric": "reason_CANONICAL_QUALITY:REVIEW_IDENTITY_CONFLICT",
+      "value": 27
+    },
+    {
+      "metric": "reason_PAID_WITHOUT_DATE",
+      "value": 22
+    },
+    {
+      "metric": "reason_CANONICAL_QUALITY:REVIEW_DATE_PAID_CONFLICT",
+      "value": 2
+    },
+    {
+      "metric": "reason_CANONICAL_QUALITY:REVIEW_INVOICE_DATE_CONFLICT",
+      "value": 2
+    }
+  ],
+  "exclusion_breakdown": [
+    {
+      "target_state": "CANDIDATE",
+      "target_reason": "PAID_ON_OR_BEFORE_CUTOFF",
+      "n": 2217,
+      "proportion": 0.9180124223602485
+    },
+    {
+      "target_state": "CENSORED",
+      "target_reason": "OPEN_AT_CUTOFF",
+      "n": 112,
+      "proportion": 0.0463768115942029
+    },
+    {
+      "target_state": "EXCLUDED_LABEL",
+      "target_reason": "PAYMENT_BEFORE_INVOICE_DATE",
+      "n": 33,
+      "proportion": 0.013664596273291925
+    },
+    {
+      "target_state": "REVIEW",
+      "target_reason": "CANONICAL_QUALITY:REVIEW_IDENTITY_CONFLICT",
+      "n": 27,
+      "proportion": 0.011180124223602485
+    },
+    {
+      "target_state": "REVIEW",
+      "target_reason": "PAID_WITHOUT_DATE",
+      "n": 22,
+      "proportion": 0.009109730848861283
+    },
+    {
+      "target_state": "REVIEW",
+      "target_reason": "CANONICAL_QUALITY:REVIEW_DATE_PAID_CONFLICT",
+      "n": 2,
+      "proportion": 0.0008281573498964803
+    },
+    {
+      "target_state": "REVIEW",
+      "target_reason": "CANONICAL_QUALITY:REVIEW_INVOICE_DATE_CONFLICT",
+      "n": 2,
+      "proportion": 0.0008281573498964803
+    }
+  ],
+  "censoring_sensitivity": [
+    {
+      "cutoff": "2025-09",
+      "n_target_rows": 2415,
+      "n_CANDIDATE": 1895,
+      "n_CENSORED": 63,
+      "n_REVIEW": 52,
+      "n_EXCLUDED_LABEL": 33,
+      "n_OUT_OF_SCOPE": 372
+    },
+    {
+      "cutoff": "2026-03",
+      "n_target_rows": 2415,
+      "n_CANDIDATE": 2111,
+      "n_CENSORED": 51,
+      "n_REVIEW": 53,
+      "n_EXCLUDED_LABEL": 33,
+      "n_OUT_OF_SCOPE": 167
+    },
+    {
+      "cutoff": "2026-09",
+      "n_target_rows": 2415,
+      "n_CANDIDATE": 2217,
+      "n_CENSORED": 112,
+      "n_REVIEW": 53,
+      "n_EXCLUDED_LABEL": 33,
+      "n_OUT_OF_SCOPE": 0
+    }
+  ],
+  "validation_violations": [],
+  "n_target_rows": 2415,
+  "modeling_performed": false,
+  "data_ready": false,
+  "open_questions": [
+    "OPEN_DECISION (OD-08): comment identifier avec certitude un avoir appliqué à une facture (lettrage) ?",
+    "OPEN_DECISION (OD-09): les paiements historiques représentent-ils le règlement intégral ?",
+    "OPEN_DECISION (OD-05): quel Deal status autorise la prédiction ?"
+  ],
+  "limitations": [
+    "La clôture est un paramètre YYYY-MM explicite ; changer de clôture reconstruit toutes les cibles (aucun historique figé n'est réutilisé).",
+    "Les contradictions (Paid sans date, date < facture, statut inconnu) sont REVIEW/EXCLUDED_LABEL, jamais corrigées par hypothèse (BR-06).",
+    "Aucune ligne Forecast n'entre dans les cibles (BR-03).",
+    "Aucun plafond de durée n'est appliqué (BR-07).",
+    "Aucune modélisation n'est exécutée en T3 ; les données ne sont PAS déclarées prêtes."
+  ],
+  "commands": [
+    "python -m pip install -r requirements.txt",
+    "python scripts/build_survival_targets.py --cutoff 2026-09",
+    "python -m pytest -q"
+  ],
+  "journal": [
+    {
+      "step": "chargement_entree",
+      "seconds": 13.742,
+      "input_mode": "t1_csv",
+      "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+      "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+      "n_rows": 227054,
+      "n_columns": 44
+    },
+    {
+      "step": "normalisation_dates",
+      "seconds": 33.355,
+      "n_columns": 8
+    },
+    {
+      "step": "cibles_survie",
+      "seconds": 90.342,
+      "n_targets": 2415,
+      "cutoff": "2026-09"
+    },
+    {
+      "step": "sensibilite_censure",
+      "seconds": 195.409,
+      "n_cutoffs": 3
+    },
+    {
+      "step": "validation",
+      "seconds": 0.008,
+      "n_violations": 0
+    },
+    {
+      "step": "integrite_entree",
+      "seconds": 0.0,
+      "unchanged": true
+    },
+    {
+      "step": "ecriture_csv",
+      "seconds": 0.392,
+      "n_files": 7
+    }
+  ],
+  "outputs": [
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t3_target_summary.csv",
+      "rows": 21,
+      "bytes": 693
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t3_survival_targets.csv",
+      "rows": 2415,
+      "bytes": 359939
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t3_exclusion_breakdown.csv",
+      "rows": 7,
+      "bytes": 497
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t3_censoring_sensitivity.csv",
+      "rows": 3,
+      "bytes": 181
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t3_validation_checks.csv",
+      "rows": 1,
+      "bytes": 71
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t3\\survival_targets.csv",
+      "rows": 2415,
+      "bytes": 359939
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t3\\canonical_with_status.csv",
+      "rows": 2415,
+      "bytes": 1237620
+    }
+  ],
+  "seconds_total": 384.695
+}

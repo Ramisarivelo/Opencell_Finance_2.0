@@ -1,0 +1,14 @@
+{
+  "task": "T15",
+  "protocol": "three_prospective_closures",
+  "read_only": true,
+  "publication_authorized": false,
+  "status": "BLOCKED",
+  "blocking_errors": [
+    "trois registres attendus, 0 trouvé(s)",
+    "les trois arrêtés ne sont pas distincts"
+  ],
+  "warnings": [],
+  "registers": [],
+  "required_next_step": "ajouter une extraction postérieure et renseigner les paiements observés sans modifier les prédictions gelées"
+}

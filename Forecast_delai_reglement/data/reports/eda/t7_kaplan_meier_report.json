@@ -1,0 +1,297 @@
+{
+  "run_id": "f27c0b3b0503",
+  "generated_at": "2026-10-26T12:43:27.688019+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "km_version": "T7-KAPLAN-MEIER-V1",
+  "modeling_performed": true,
+  "final_model_selected": false,
+  "test_final_evaluated": false,
+  "data_ready": false,
+  "counts": {
+    "dataset_rows": 7737,
+    "eligible_rows": 7411,
+    "train_rows": 3954,
+    "train_events": 3758,
+    "train_censored": 196,
+    "dev_eval_rows": 1128,
+    "dev_eval_observed": 957,
+    "test_rows_excluded": 2415,
+    "fit_partitions": 3,
+    "eval_partitions": 3,
+    "clients": 61,
+    "categories": 5,
+    "p50_estimated": 1128,
+    "p50_unavailable": 0,
+    "failed_checks": 0
+  },
+  "thresholds": {
+    "global_observations": 20,
+    "global_events": 20,
+    "category_observations": 20,
+    "category_events": 10,
+    "client_observations": 10,
+    "client_events": 5,
+    "confidence_level": 0.95,
+    "quantiles": [
+      0.1,
+      0.5,
+      0.9
+    ]
+  },
+  "fallback_counts": {
+    "CLIENT": 950,
+    "CATEGORY": 174,
+    "GLOBAL": 4
+  },
+  "quantile_status_counts": [
+    {
+      "quantile": "P10",
+      "status": "ESTIMATED",
+      "n": 109
+    },
+    {
+      "quantile": "P10",
+      "status": "INSUFFICIENT_SUPPORT",
+      "n": 74
+    },
+    {
+      "quantile": "P50",
+      "status": "ESTIMATED",
+      "n": 108
+    },
+    {
+      "quantile": "P50",
+      "status": "INSUFFICIENT_SUPPORT",
+      "n": 74
+    },
+    {
+      "quantile": "P50",
+      "status": "NOT_REACHED_IN_SUPPORT",
+      "n": 1
+    },
+    {
+      "quantile": "P90",
+      "status": "ESTIMATED",
+      "n": 108
+    },
+    {
+      "quantile": "P90",
+      "status": "INSUFFICIENT_SUPPORT",
+      "n": 74
+    },
+    {
+      "quantile": "P90",
+      "status": "NOT_REACHED_IN_SUPPORT",
+      "n": 1
+    }
+  ],
+  "predictors": [
+    {
+      "fit_partition_id": "calibration|CAL|train",
+      "fit_cutoff": "2024-12-31",
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "confidence_level": 0.95,
+      "global": {
+        "group_type": "GLOBAL",
+        "group_value": "ALL",
+        "n_observations": 1674,
+        "n_events": 1616,
+        "n_censored": 58,
+        "min_duration_days": 0.0,
+        "max_support_days": 884.0,
+        "support_ok": true,
+        "support_reason": "SUPPORT_OK"
+      },
+      "n_category_fits": 5,
+      "n_client_fits": 61,
+      "n_category_supported": 3,
+      "n_client_supported": 36,
+      "thresholds": {
+        "global_observations": 20,
+        "global_events": 20,
+        "category_observations": 20,
+        "category_events": 10,
+        "client_observations": 10,
+        "client_events": 5
+      }
+    },
+    {
+      "fit_partition_id": "selection|S1|train",
+      "fit_cutoff": "2022-12-31",
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "confidence_level": 0.95,
+      "global": {
+        "group_type": "GLOBAL",
+        "group_value": "ALL",
+        "n_observations": 948,
+        "n_events": 863,
+        "n_censored": 85,
+        "min_duration_days": 0.0,
+        "max_support_days": 822.0,
+        "support_ok": true,
+        "support_reason": "SUPPORT_OK"
+      },
+      "n_category_fits": 4,
+      "n_client_fits": 53,
+      "n_category_supported": 2,
+      "n_client_supported": 29,
+      "thresholds": {
+        "global_observations": 20,
+        "global_events": 20,
+        "category_observations": 20,
+        "category_events": 10,
+        "client_observations": 10,
+        "client_events": 5
+      }
+    },
+    {
+      "fit_partition_id": "selection|S2|train",
+      "fit_cutoff": "2023-12-31",
+      "quantiles": [
+        0.1,
+        0.5,
+        0.9
+      ],
+      "confidence_level": 0.95,
+      "global": {
+        "group_type": "GLOBAL",
+        "group_value": "ALL",
+        "n_observations": 1332,
+        "n_events": 1279,
+        "n_censored": 53,
+        "min_duration_days": 0.0,
+        "max_support_days": 884.0,
+        "support_ok": true,
+        "support_reason": "SUPPORT_OK"
+      },
+      "n_category_fits": 4,
+      "n_client_fits": 53,
+      "n_category_supported": 3,
+      "n_client_supported": 33,
+      "thresholds": {
+        "global_observations": 20,
+        "global_events": 20,
+        "category_observations": 20,
+        "category_events": 10,
+        "client_observations": 10,
+        "client_events": 5
+      }
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "T7-01",
+      "status": "PASS",
+      "detail": "cibles eligibles invalides: 0"
+    },
+    {
+      "check_id": "T7-02",
+      "status": "PASS",
+      "detail": "lignes Forecast dans l'estimation: 0"
+    },
+    {
+      "check_id": "T7-03",
+      "status": "PASS",
+      "detail": "censures du train conservees: 196 (ajustements: 196)"
+    },
+    {
+      "check_id": "T7-04",
+      "status": "PASS",
+      "detail": "blocs de prediction: ['calibration', 'selection']; blocs de score: ['calibration', 'selection']"
+    },
+    {
+      "check_id": "T7-05",
+      "status": "PASS",
+      "detail": "quantiles estimes hors support: 0; valeurs presentes sans statut estime: 0"
+    },
+    {
+      "check_id": "T7-06",
+      "status": "PASS",
+      "detail": "violations P10 <= P50 <= P90: 0"
+    },
+    {
+      "check_id": "T7-07",
+      "status": "PASS",
+      "detail": "violations de courbe (monotonie / a-risque): 0"
+    },
+    {
+      "check_id": "T7-08",
+      "status": "PASS",
+      "detail": "sources de repli invalides: 0; methodes incoherentes: 0"
+    },
+    {
+      "check_id": "T7-09",
+      "status": "PASS",
+      "detail": "scores produits uniquement sur le developpement: ['calibration', 'selection']"
+    },
+    {
+      "check_id": "T7-10",
+      "status": "PASS",
+      "detail": "lignes test presentes dans T6=2415, utilisees en prediction=0"
+    }
+  ],
+  "inputs": {
+    "t6_dataset_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_features_by_partition.csv",
+    "t6_dataset_sha256": "4d97a831d1456ff26744709936e3815feaa80cb6c3506a780e2cf38ad133d914"
+  },
+  "outputs": {
+    "curves": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t7\\t7_curves.csv",
+      "rows": 3732,
+      "bytes": 678103
+    },
+    "quantiles": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t7\\t7_quantiles.csv",
+      "rows": 549,
+      "bytes": 79890
+    },
+    "predictions": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t7\\t7_predictions_dev.csv",
+      "rows": 1128,
+      "bytes": 829210
+    },
+    "scores": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t7\\t7_scores_dev.csv",
+      "rows": 9,
+      "bytes": 2973
+    },
+    "checks": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t7\\t7_checks.csv",
+      "rows": 10,
+      "bytes": 716
+    },
+    "figures": {
+      "km_global": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t7_figures\\t7_km_global.png",
+        "bytes": 51046
+      },
+      "km_categories": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t7_figures\\t7_km_categories.png",
+        "bytes": 45045
+      },
+      "p50_fallback": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t7_figures\\t7_p50_fallback.png",
+        "bytes": 25229
+      },
+      "p50_vs_actual": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t7_figures\\t7_p50_vs_actual.png",
+        "bytes": 59365
+      }
+    }
+  },
+  "runtime_seconds": 4.1,
+  "environment": {
+    "python": "3.13.14",
+    "pandas": "2.3.3",
+    "platform": "Windows-11-10.0.26200-SP0"
+  }
+}

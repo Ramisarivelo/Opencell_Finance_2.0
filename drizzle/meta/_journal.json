@@ -71,6 +71,41 @@
       "when": 1792682065965,
       "tag": "0009_app_user_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793001600000,
+      "tag": "0010_prediction_private_archives",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793009700066,
+      "tag": "0011_prediction_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793018323627,
+      "tag": "0012_prediction_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793019902028,
+      "tag": "0013_prediction_t15_monitoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793021401682,
+      "tag": "0014_prediction_t15_revision",
+      "breakpoints": true
     }
   ]
 }

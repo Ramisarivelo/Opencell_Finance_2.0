@@ -1,0 +1,11 @@
+{
+  "task": "T15",
+  "closure_date": "2026-10-31",
+  "mode": "EXECUTION",
+  "created_at_utc": "2026-10-26T06:53:55.189244+00:00",
+  "publication_authorized": false,
+  "date_paid_written": false,
+  "source": "C:\\Projet_Analyse_Survie\\projet_opencell\\Forecast_delai_reglement\\data\\raw\\powerbi\\Fact_Revenue.parquet",
+  "status": "BLOCKED_BEFORE_CUTOFF",
+  "reason": "La clôture réelle n’est pas encore arrivée; aucune prédiction prospective ne peut être générée maintenant."
+}

@@ -1,0 +1,24 @@
+{
+  "version": "notebooks-10-15-v1",
+  "code_sha256": "dee68f7dcbc52a35c84f067187027b66cd932825a8cd98d2cdebdf2d4221f792",
+  "inputs": {
+    "data/t1/Revenue_database.csv": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "data/outputs/notebooks_10_15/11/predictions.csv": "705919f78fbaad675321e3e42c0cc60121946b5f2792b98f963e8880c3693e8f",
+    "data/outputs/notebooks_10_15/13/forecast_enriched.csv": "e9202c57d345b60bfd645174366a374f69d0ae9a3012f49abea15442ef56cde7"
+  },
+  "publication_authorized": false,
+  "status": "DIAGNOSTIC_ONLY",
+  "amount_rule_approved": false,
+  "amount_rule": "TTC constant par ligne de facture/scénario/devise ; somme des lignes distinctes. Forecast : TTC constant par événement/scénario/devise.",
+  "n_invoice_scenario_amounts": 4830,
+  "n_amounts_in_review": 3332,
+  "n_cash_invoices": 426,
+  "actual_forecast_cash_available": false,
+  "limitations": [
+    "Cash historique sur paiements observés et population appariée seulement : pas le cash total du portefeuille.",
+    "Comparaison de scénarios séparés, aucune conversion de devise.",
+    "La règle TTC exige validation comptable ; WAPE indicatif, aucune preuve de gain opérationnel.",
+    "Sans règlements futurs rapprochés, aucune précision des encaissements Forecast ne peut être mesurée.",
+    "P10/P90 manquants sur la baseline : pas de bande cash probabiliste inventée."
+  ]
+}

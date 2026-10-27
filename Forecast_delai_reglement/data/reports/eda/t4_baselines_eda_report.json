@@ -1,0 +1,740 @@
+{
+  "run_id": "b585ac45ae68",
+  "generated_at_utc": "2026-10-25T14:36:26+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "input": {
+    "input_mode": "t1_csv",
+    "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+    "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "n_rows": 227054,
+    "n_columns": 44
+  },
+  "input_unchanged": true,
+  "environment": {
+    "python": "3.12.7",
+    "pandas": "3.0.3",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "protocol": "T4_exploratory_holdout (non gelé ; T5 fera foi)",
+  "cutoff": "2026-09",
+  "cutoff_date": "2026-09-30",
+  "train_end": "2025-12",
+  "train_end_date": "2025-12-31",
+  "min_client_history": 5,
+  "min_category_history": 10,
+  "client_history_thresholds": [
+    1,
+    3,
+    5,
+    10,
+    20
+  ],
+  "n_train_invoices": 2015,
+  "n_train_observed": 2015,
+  "n_test_all_after_train_end": 253,
+  "n_test_scored": 253,
+  "n_test_excluded_states": 0,
+  "n_test_observed": 144,
+  "n_test_clients_observed": 24,
+  "support_minimum_met": true,
+  "baseline_model": {
+    "global_median": 60.0,
+    "category_medians": {
+      "Facilities recharge": 36.0,
+      "License": 60.0,
+      "Other": 21.0,
+      "Services": 62.0,
+      "T&E recharge": 49.0
+    },
+    "client_medians": {
+      "CL-027D59970C": 60.0,
+      "CL-0BEC341BE6": 52.0,
+      "CL-0D73ACF078": 32.0,
+      "CL-11239872D1": 62.0,
+      "CL-1A9B1448D3": 39.0,
+      "CL-1B4C9133DA": 30.0,
+      "CL-1E8F6C41E7": 52.5,
+      "CL-20BD7ED686": 77.0,
+      "CL-2732DB704A": 57.0,
+      "CL-279FB3C56E": 43.0,
+      "CL-297F556714": 76.0,
+      "CL-2CBBE3D5C8": 60.0,
+      "CL-2E8C3CFA1E": 61.0,
+      "CL-4213A31CA6": 50.0,
+      "CL-44ABD1D1DB": 60.0,
+      "CL-4939387264": 65.0,
+      "CL-5633C9B8AF": 63.0,
+      "CL-5A925C7549": 32.0,
+      "CL-5D20C3BA51": 71.0,
+      "CL-5EC5421C9C": 42.5,
+      "CL-6065D9D333": 62.0,
+      "CL-63479AD69A": 52.0,
+      "CL-6E102E04B4": 76.0,
+      "CL-6E1AE5DC1A": 73.0,
+      "CL-6EFCBFB1F9": 65.0,
+      "CL-76F02A0964": 31.5,
+      "CL-8639B8310C": 68.5,
+      "CL-8652F6CD90": 67.5,
+      "CL-88B9759D29": 86.0,
+      "CL-89DF84F1C7": 65.0,
+      "CL-8DC900514E": 133.0,
+      "CL-9412F1D0D8": 36.0,
+      "CL-9790B8F4A5": 52.5,
+      "CL-A9169A4881": 65.0,
+      "CL-A947169108": 30.0,
+      "CL-AAFD08A6A3": 65.5,
+      "CL-BFD1D2ED76": 31.0,
+      "CL-C2559A5389": 31.0,
+      "CL-C52D3A2FCE": 60.0,
+      "CL-C9A3A98A88": 60.0,
+      "CL-D6451142FE": 99.5,
+      "CL-D76145731D": 91.0,
+      "CL-DC4AF45B88": 29.0,
+      "CL-DFD28A98FB": 30.0,
+      "CL-E38A3D17DE": 66.0,
+      "CL-E67D8BFB91": 60.0,
+      "CL-E99D1AAE84": 69.0,
+      "CL-E9FD8071EE": 60.0,
+      "CL-EF699E0DC5": 73.0,
+      "CL-F34CD39514": 46.5
+    },
+    "category_counts": {
+      "Facilities recharge": 31,
+      "License": 1636,
+      "Other": 23,
+      "Services": 311,
+      "T&E recharge": 14
+    },
+    "client_counts": {
+      "CL-0152FFBF63": 1,
+      "CL-027D59970C": 183,
+      "CL-076F33854B": 3,
+      "CL-0BB09D8060": 1,
+      "CL-0BEC341BE6": 16,
+      "CL-0D73ACF078": 50,
+      "CL-0D9F1024FB": 1,
+      "CL-11239872D1": 13,
+      "CL-1A9B1448D3": 10,
+      "CL-1B4C9133DA": 6,
+      "CL-1E8F6C41E7": 20,
+      "CL-20BD7ED686": 15,
+      "CL-20C7C920FE": 2,
+      "CL-20E466B93C": 1,
+      "CL-2732DB704A": 8,
+      "CL-279FB3C56E": 10,
+      "CL-297F556714": 21,
+      "CL-2CBBE3D5C8": 103,
+      "CL-2E8C3CFA1E": 177,
+      "CL-4213A31CA6": 51,
+      "CL-44ABD1D1DB": 41,
+      "CL-4939387264": 49,
+      "CL-5633C9B8AF": 58,
+      "CL-5A925C7549": 50,
+      "CL-5D20C3BA51": 52,
+      "CL-5EC5421C9C": 6,
+      "CL-6065D9D333": 62,
+      "CL-63479AD69A": 7,
+      "CL-6E102E04B4": 11,
+      "CL-6E1AE5DC1A": 25,
+      "CL-6EFCBFB1F9": 49,
+      "CL-76F02A0964": 40,
+      "CL-7B9480D0BE": 1,
+      "CL-8071F09A53": 3,
+      "CL-8639B8310C": 14,
+      "CL-8652F6CD90": 6,
+      "CL-88B9759D29": 19,
+      "CL-89DF84F1C7": 9,
+      "CL-8DC900514E": 5,
+      "CL-8E837A6937": 3,
+      "CL-924D4896D6": 3,
+      "CL-9412F1D0D8": 115,
+      "CL-9790B8F4A5": 22,
+      "CL-A3F1A046F4": 2,
+      "CL-A9169A4881": 99,
+      "CL-A947169108": 28,
+      "CL-AAFD08A6A3": 8,
+      "CL-B477CC5DC1": 1,
+      "CL-BFD1D2ED76": 6,
+      "CL-C2559A5389": 7,
+      "CL-C52D3A2FCE": 43,
+      "CL-C898CA337A": 4,
+      "CL-C9A3A98A88": 26,
+      "CL-D6451142FE": 14,
+      "CL-D76145731D": 11,
+      "CL-DC4AF45B88": 131,
+      "CL-DFD28A98FB": 13,
+      "CL-E38A3D17DE": 19,
+      "CL-E67D8BFB91": 8,
+      "CL-E99D1AAE84": 9,
+      "CL-E9FD8071EE": 154,
+      "CL-EF699E0DC5": 70,
+      "CL-F34CD39514": 18,
+      "CL-F76CC9BA2F": 2
+    },
+    "min_client_history": 5,
+    "min_category_history": 10,
+    "n_train_observed": 2015,
+    "fitted_cutoff": "2025-12-31"
+  },
+  "delay_summary": [
+    {
+      "n_labeled": 2329,
+      "n_observed": 2217,
+      "n_censored": 112,
+      "censoring_rate": 0.048089308716187204,
+      "mean_days": 66.60757780784844,
+      "median_days": 60.0,
+      "std_days": 47.69841985464862,
+      "p10_days": 28.0,
+      "p25_days": 45.0,
+      "p75_days": 72.0,
+      "p90_days": 105.0,
+      "min_days": 0.0,
+      "max_days": 884.0
+    }
+  ],
+  "baseline_scores": [
+    {
+      "method": "B0_THEORETICAL_DATE",
+      "population": "all_test_observed",
+      "n_evaluated": 144,
+      "n_available_observed": 144,
+      "coverage_observed": 1.0,
+      "coverage_all": 1.0,
+      "n_negative_delay": 0,
+      "mae_gain_vs_B1": 0.2749901224812327,
+      "n_gain_paired": 144,
+      "n": 144.0,
+      "mae_days": 12.743055555555555,
+      "medae_days": 7.0,
+      "rmse_days": 19.412016610565964,
+      "bias_days": -0.9097222222222222,
+      "share_within_7_days": 0.5347222222222222,
+      "share_within_15_days": 0.7430555555555556,
+      "share_within_30_days": 0.8472222222222222,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 52.833333333333336
+    },
+    {
+      "method": "B1_GLOBAL_MEDIAN",
+      "population": "all_test_observed",
+      "n_evaluated": 144,
+      "n_available_observed": 144,
+      "coverage_observed": 1.0,
+      "coverage_all": 1.0,
+      "n_negative_delay": 0,
+      "mae_gain_vs_B1": 0.0,
+      "n_gain_paired": 144,
+      "n": 144.0,
+      "mae_days": 17.57638888888889,
+      "medae_days": 11.5,
+      "rmse_days": 23.699947257325277,
+      "bias_days": 6.256944444444445,
+      "share_within_7_days": 0.3888888888888889,
+      "share_within_15_days": 0.5833333333333334,
+      "share_within_30_days": 0.7013888888888888,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 60.0
+    },
+    {
+      "method": "B2_CATEGORY_MEDIAN",
+      "population": "all_test_observed",
+      "n_evaluated": 144,
+      "n_available_observed": 144,
+      "coverage_observed": 1.0,
+      "coverage_all": 1.0,
+      "n_negative_delay": 0,
+      "mae_gain_vs_B1": 0.12327143421572508,
+      "n_gain_paired": 144,
+      "n": 144.0,
+      "mae_days": 15.409722222222221,
+      "medae_days": 10.0,
+      "rmse_days": 21.20714633220499,
+      "bias_days": 4.145833333333333,
+      "share_within_7_days": 0.4305555555555556,
+      "share_within_15_days": 0.6388888888888888,
+      "share_within_30_days": 0.7569444444444444,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 57.888888888888886
+    },
+    {
+      "method": "B3_CLIENT_MEDIAN",
+      "population": "all_test_observed",
+      "n_evaluated": 144,
+      "n_available_observed": 144,
+      "coverage_observed": 1.0,
+      "coverage_all": 1.0,
+      "n_negative_delay": 0,
+      "mae_gain_vs_B1": 0.28190438561833264,
+      "n_gain_paired": 144,
+      "n": 144.0,
+      "mae_days": 12.621527777777779,
+      "medae_days": 9.0,
+      "rmse_days": 17.640556570332784,
+      "bias_days": 4.989583333333333,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.732638888888886
+    }
+  ],
+  "paired_scores": [
+    {
+      "method": "B0_THEORETICAL_DATE",
+      "population": "paired_with_B0",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 12.743055555555555,
+      "medae_days": 7.0,
+      "rmse_days": 19.412016610565964,
+      "bias_days": -0.9097222222222222,
+      "share_within_7_days": 0.5347222222222222,
+      "share_within_15_days": 0.7430555555555556,
+      "share_within_30_days": 0.8472222222222222,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 52.833333333333336
+    },
+    {
+      "method": "B1_GLOBAL_MEDIAN",
+      "population": "paired_with_B0",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 17.57638888888889,
+      "medae_days": 11.5,
+      "rmse_days": 23.699947257325277,
+      "bias_days": 6.256944444444445,
+      "share_within_7_days": 0.3888888888888889,
+      "share_within_15_days": 0.5833333333333334,
+      "share_within_30_days": 0.7013888888888888,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 60.0
+    },
+    {
+      "method": "B2_CATEGORY_MEDIAN",
+      "population": "paired_with_B0",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 15.409722222222221,
+      "medae_days": 10.0,
+      "rmse_days": 21.20714633220499,
+      "bias_days": 4.145833333333333,
+      "share_within_7_days": 0.4305555555555556,
+      "share_within_15_days": 0.6388888888888888,
+      "share_within_30_days": 0.7569444444444444,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 57.888888888888886
+    },
+    {
+      "method": "B3_CLIENT_MEDIAN",
+      "population": "paired_with_B0",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 12.621527777777779,
+      "medae_days": 9.0,
+      "rmse_days": 17.640556570332784,
+      "bias_days": 4.989583333333333,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.732638888888886
+    },
+    {
+      "method": "B1_GLOBAL_MEDIAN",
+      "population": "paired_median_methods",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 17.57638888888889,
+      "medae_days": 11.5,
+      "rmse_days": 23.699947257325277,
+      "bias_days": 6.256944444444445,
+      "share_within_7_days": 0.3888888888888889,
+      "share_within_15_days": 0.5833333333333334,
+      "share_within_30_days": 0.7013888888888888,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 60.0
+    },
+    {
+      "method": "B2_CATEGORY_MEDIAN",
+      "population": "paired_median_methods",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 15.409722222222221,
+      "medae_days": 10.0,
+      "rmse_days": 21.20714633220499,
+      "bias_days": 4.145833333333333,
+      "share_within_7_days": 0.4305555555555556,
+      "share_within_15_days": 0.6388888888888888,
+      "share_within_30_days": 0.7569444444444444,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 57.888888888888886
+    },
+    {
+      "method": "B3_CLIENT_MEDIAN",
+      "population": "paired_median_methods",
+      "n_evaluated": 144,
+      "n": 144.0,
+      "mae_days": 12.621527777777779,
+      "medae_days": 9.0,
+      "rmse_days": 17.640556570332784,
+      "bias_days": 4.989583333333333,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.732638888888886
+    }
+  ],
+  "fallback_levels": [
+    {
+      "fallback_level": "CLIENT",
+      "n": 235,
+      "share": 0.9288537549407114
+    },
+    {
+      "fallback_level": "CATEGORY",
+      "n": 18,
+      "share": 0.07114624505928854
+    }
+  ],
+  "threshold_sensitivity": [
+    {
+      "min_client_history": 1,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 64,
+      "n": 144.0,
+      "mae_days": 12.520833333333334,
+      "medae_days": 9.0,
+      "rmse_days": 17.565848336410564,
+      "bias_days": 4.916666666666667,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.65972222222222,
+      "coverage_observed": 1.0,
+      "n_client": 245,
+      "n_category": 8,
+      "n_global": 0,
+      "n_none": 0
+    },
+    {
+      "min_client_history": 3,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 55,
+      "n": 144.0,
+      "mae_days": 12.534722222222221,
+      "medae_days": 9.0,
+      "rmse_days": 17.617167290269265,
+      "bias_days": 4.902777777777778,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.645833333333336,
+      "coverage_observed": 1.0,
+      "n_client": 244,
+      "n_category": 9,
+      "n_global": 0,
+      "n_none": 0
+    },
+    {
+      "min_client_history": 5,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 50,
+      "n": 144.0,
+      "mae_days": 12.621527777777779,
+      "medae_days": 9.0,
+      "rmse_days": 17.640556570332784,
+      "bias_days": 4.989583333333333,
+      "share_within_7_days": 0.4166666666666667,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.732638888888886,
+      "coverage_observed": 1.0,
+      "n_client": 235,
+      "n_category": 18,
+      "n_global": 0,
+      "n_none": 0
+    },
+    {
+      "min_client_history": 10,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 38,
+      "n": 144.0,
+      "mae_days": 12.67361111111111,
+      "medae_days": 9.0,
+      "rmse_days": 17.6707935431447,
+      "bias_days": 4.9375,
+      "share_within_7_days": 0.4097222222222222,
+      "share_within_15_days": 0.7152777777777778,
+      "share_within_30_days": 0.875,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 58.68055555555556,
+      "coverage_observed": 1.0,
+      "n_client": 233,
+      "n_category": 20,
+      "n_global": 0,
+      "n_none": 0
+    },
+    {
+      "min_client_history": 20,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 25,
+      "n": 144.0,
+      "mae_days": 13.36111111111111,
+      "medae_days": 9.0,
+      "rmse_days": 18.693804677842692,
+      "bias_days": 4.208333333333333,
+      "share_within_7_days": 0.3819444444444444,
+      "share_within_15_days": 0.7083333333333334,
+      "share_within_30_days": 0.8680555555555556,
+      "mean_actual_days": 53.74305555555556,
+      "mean_predicted_days": 57.951388888888886,
+      "coverage_observed": 1.0,
+      "n_client": 218,
+      "n_category": 35,
+      "n_global": 0,
+      "n_none": 0
+    }
+  ],
+  "validation": [
+    {
+      "check": "BR-03_no_forecast_in_targets",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "0 ligne(s) Forecast"
+    },
+    {
+      "check": "temporal_split_strict",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "max train=2025-12-02, train_end=2025-12-31, min test=2026-01-05"
+    },
+    {
+      "check": "train_uses_only_observed_payments",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "2015/2015 paiements observés"
+    },
+    {
+      "check": "metrics_on_observed_test_only",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "max n_evaluated=144 <= n_observed_test=144"
+    },
+    {
+      "check": "median_delays_non_negative",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "0 délai(s) médian négatif(s)"
+    },
+    {
+      "check": "no_raw_client_name_column",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "colonnes présentes: []"
+    },
+    {
+      "check": "client_pseudonymized",
+      "status": "PASS",
+      "severity": "ERROR",
+      "detail": "0 identifiant(s) client non pseudonymisé(s)"
+    },
+    {
+      "check": "preliminary_support",
+      "status": "PASS",
+      "severity": "WARNING",
+      "detail": "n_observed=144, clients=24 (seuils T4 indicatifs 50/10)"
+    }
+  ],
+  "validation_failures": [],
+  "validation_warnings": [],
+  "figures": {
+    "delay_histogram": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_delay_histogram.png",
+    "delay_buckets": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_delay_buckets.png",
+    "delay_by_category": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_delay_by_category.png",
+    "censoring_by_category": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_censoring_by_category.png",
+    "temporal_trend": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_delay_temporal.png",
+    "client_dispersion": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_figures\\t4_client_dispersion.png"
+  },
+  "modeling_performed": false,
+  "data_ready": false,
+  "open_questions": [
+    "OPEN_DECISION (OD-02): Date payment expected est-elle une date théorique existante, une échéance calculée ou une date déjà prédite ? B0 reste un comparateur provisoire.",
+    "OPEN_DECISION (OD-08): comment identifier avec certitude un avoir appliqué à une facture (lettrage) ?",
+    "OPEN_DECISION (OD-09): les paiements historiques représentent-ils le règlement intégral ?",
+    "OPEN_DECISION: le seuil d'historique client (5 par défaut) doit être gelé en validation interne, pas choisi sur le test final."
+  ],
+  "limitations": [
+    "Le holdout T4 est exploratoire (train_end=2025-12, cutoff=2026-09) ; T5 doit geler le protocole temporel.",
+    "Les médianes B1/B2/B3 ignorent la censure du train (les paiements non observés à l'origine sont exclus) : elles peuvent sous-estimer les délais. Kaplan-Meier sera évalué en T7.",
+    "B0 dépend de Date payment expected, absente sur une large part de l'historique et de sémantique non confirmée (OD-02).",
+    "Aucune métrique de cash mensuel n'est calculée ici : l'arbitrage du grain et des montants est reporté à T14.",
+    "Aucun modèle de survie, aucun sélecteur et aucune prédiction Forecast ne sont produits en T4.",
+    "Les attributs client/catégorie sont descriptifs et ne constituent pas la matrice de features de T6."
+  ],
+  "commands": [
+    "python -m pip install -r requirements.txt",
+    "python scripts/run_baselines_eda.py --cutoff 2026-09 --train-end 2025-12",
+    "python -m pytest -q"
+  ],
+  "journal": [
+    {
+      "step": "chargement_entree",
+      "seconds": 5.782,
+      "input_mode": "t1_csv",
+      "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+      "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+      "n_rows": 227054,
+      "n_columns": 44
+    },
+    {
+      "step": "normalisation_dates",
+      "seconds": 9.931,
+      "n_columns": 8
+    },
+    {
+      "step": "attributs_descriptifs",
+      "seconds": 52.41,
+      "n_invoices": 2415
+    },
+    {
+      "step": "cibles_cloture_finale",
+      "seconds": 30.101,
+      "n_targets": 2415,
+      "cutoff": "2026-09"
+    },
+    {
+      "step": "cibles_origine_train",
+      "seconds": 25.455,
+      "n_targets": 2415,
+      "cutoff": "2025-12"
+    },
+    {
+      "step": "ajustement_baselines",
+      "seconds": 0.017,
+      "n_train_observed": 2015,
+      "n_clients_eligible": 50,
+      "n_categories_eligible": 5
+    },
+    {
+      "step": "scores_baselines",
+      "seconds": 0.144,
+      "n_test": 253
+    },
+    {
+      "step": "sensibilite_seuil_client",
+      "seconds": 0.465,
+      "n_thresholds": 5
+    },
+    {
+      "step": "tables_eda",
+      "seconds": 1.126,
+      "n_clients": 66,
+      "n_categories": 5
+    },
+    {
+      "step": "figures",
+      "seconds": 6.887,
+      "n_figures": 6
+    },
+    {
+      "step": "validation",
+      "seconds": 0.017,
+      "n_failed": 0,
+      "n_warnings": 0
+    },
+    {
+      "step": "integrite_entree",
+      "seconds": 0.0,
+      "unchanged": true
+    },
+    {
+      "step": "ecriture_csv",
+      "seconds": 0.076,
+      "n_files": 15
+    }
+  ],
+  "outputs": [
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_delay_summary.csv",
+      "rows": 1,
+      "bytes": 241
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_delay_buckets.csv",
+      "rows": 6,
+      "bytes": 199
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_delay_by_category.csv",
+      "rows": 5,
+      "bytes": 751
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_delay_by_payment_terms.csv",
+      "rows": 5,
+      "bytes": 704
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_delay_temporal.csv",
+      "rows": 47,
+      "bytes": 4740
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_client_profile.csv",
+      "rows": 66,
+      "bytes": 10084
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_exclusion_rates.csv",
+      "rows": 38,
+      "bytes": 2060
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_baseline_scores.csv",
+      "rows": 4,
+      "bytes": 1185
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_baseline_paired.csv",
+      "rows": 7,
+      "bytes": 1527
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_baseline_by_category.csv",
+      "rows": 12,
+      "bytes": 1728
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_baseline_fallback.csv",
+      "rows": 2,
+      "bytes": 88
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_client_threshold_sensitivity.csv",
+      "rows": 5,
+      "bytes": 1112
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t4_validation_checks.csv",
+      "rows": 8,
+      "bytes": 655
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t4\\t4_baseline_predictions.csv",
+      "rows": 253,
+      "bytes": 49191
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t4\\median_baselines.json",
+      "rows": 1,
+      "bytes": 3555
+    }
+  ],
+  "seconds_total": 132.542
+}

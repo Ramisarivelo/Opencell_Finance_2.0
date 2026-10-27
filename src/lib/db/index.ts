@@ -1,5 +1,10 @@
 import "server-only";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import {
+  PREDICTION_ARCHIVE_GUARDS_SQL,
+  PREDICTION_JOB_GUARDS_SQL,
+  PREDICTION_MONITORING_GUARDS_SQL,
+} from "./prediction-guards";
 import * as schema from "./schema";
 
 /**
@@ -55,6 +60,14 @@ export async function pushLocalSchema(db: unknown) {
   const current = api.generateDrizzleJson(schema, previous.id, undefined, "snake_case");
   const statements = await api.generateMigration(previous, current);
   for (const statement of statements) await local.execute(sql.raw(statement));
+  for (const guards of [
+    PREDICTION_ARCHIVE_GUARDS_SQL,
+    PREDICTION_JOB_GUARDS_SQL,
+    PREDICTION_MONITORING_GUARDS_SQL,
+  ])
+    for (const guard of guards.split("--> statement-breakpoint")) {
+      if (guard.trim()) await local.execute(sql.raw(guard));
+    }
   await local.execute(
     sql`insert into "__local_schema" (id, snapshot) values (1, ${JSON.stringify(current)}::jsonb)
         on conflict (id) do update set snapshot = excluded.snapshot`,

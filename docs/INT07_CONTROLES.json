@@ -1,0 +1,17 @@
+{
+  "moduleActivated": false,
+  "strictTargetedTypecheck": true,
+  "biomeFinalFiles": 16,
+  "technicalImplementationValidated": true,
+  "publicationAuthorized": false,
+  "int04ApprovedArtifactValidated": false,
+  "skippedSuites": 1,
+  "realPredictionsGenerated": false,
+  "syntheticBrowserOnly": true,
+  "task": "INT07",
+  "date": "2026-10-26",
+  "int05TargetDeploymentValidated": false,
+  "applicationTests": 827,
+  "focusedTests": 271,
+  "newTests": 40
+}
