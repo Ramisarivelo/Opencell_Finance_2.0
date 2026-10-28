@@ -16,6 +16,8 @@ export function errorMessageKey(code: string): string {
     return "approval";
   if (code.includes("CONFIGUR") || code === "WORKER_SHARED_DATABASE_REQUIRED") return "configuration";
   if (code === "PREDICTION_JOB_TERMINAL") return "terminal";
+  if (code === "FACT_REVENUE_MISSING") return "factRevenueMissing";
+  if (code === "FORECAST_NOT_PUBLISHED") return "forecastNotPublished";
   if (/^(HTTP_|DAX_|REFRESH_|TRUNCATED_|SOURCE_)/.test(code)) return "source";
   return "unknown";
 }

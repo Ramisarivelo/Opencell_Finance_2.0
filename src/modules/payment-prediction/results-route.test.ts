@@ -48,7 +48,7 @@ it.each([
 it.each([
   "scopeId=other",
   "modelVersion=other",
-  "scenario=WC",
+  "scenario=XX",
   "pageSize=100000",
   `q=${"a".repeat(121)}`,
   "page=1&page=2",

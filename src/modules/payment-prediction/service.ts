@@ -4,6 +4,7 @@ import { z } from "zod";
 import { hasRole, type Role } from "@/lib/core/roles";
 import type { Db } from "@/lib/db";
 import type { PredictionCreationConfig } from "./config";
+import { predictionSourceStamp } from "./database-source";
 import { PredictionJobError } from "./errors";
 import { type PredictionJobRecord, PredictionJobRepository, type PredictionJobState } from "./job-repository";
 import { canonicalJson, sha256 } from "./private-archives";
@@ -58,10 +59,14 @@ export async function queuePredictionRun(
 ) {
   principal(actor, "editor");
   const closing = validClosingDate(closingDate);
+  // Les données de l'arrêté font partie de la clé : après une actualisation de Fact_Revenue ou une
+  // republication billing, un nouveau traitement est créé au lieu de réutiliser l'ancien.
+  const sources = await predictionSourceStamp(db, closing);
   const idempotencyKey = sha256(
     canonicalJson({
       scopeId: config.scopeId,
       closingDate: closing,
+      sources,
       contractVersion: config.contractVersion,
       modelVersion: config.modelVersion,
       rulesVersion: config.rulesVersion,

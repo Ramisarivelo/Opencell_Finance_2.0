@@ -180,7 +180,7 @@ it.each([
   "page=0",
   "pageSize=10000",
   "scopeId=attacker",
-  "scenario=MC",
+  "scenario=XX",
   "page=1&page=2",
   `q=${"x".repeat(121)}`,
 ])("rejects unbounded or unknown filter %s", (query) =>
@@ -190,9 +190,10 @@ it.each([
   ["Base case", "BC"],
   ["Sales - Funnel", "SF"],
   ["Sales Funnels", "SF"],
-  ["Mid case", null],
-  ["Worst case", null],
-])("classifies %s without mapping MC/WC into SF", (label, code) =>
+  ["Mid case", "MC"],
+  ["Worst case", "WC"],
+  ["Autre scénario", null],
+])("classifies %s into its billing scenario, never MC/WC into SF", (label, code) =>
   expect(resultScenarioGroup(label)).toBe(code));
 
 it.each([

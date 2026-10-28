@@ -11,7 +11,7 @@ import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { PrivatePredictionArchives } from "./private-archives";
 import { type PersistencePrincipal, PredictionRepository, type PreparationInput } from "./repository";
-import { DEFAULT_LIMITS, type RawRow, rowsHash } from "./source-extraction";
+import { type RawRow, rowsHash } from "./source-rows";
 import { CLIENTS, raw } from "./source-test-fixtures";
 
 const client = new PGlite();
@@ -38,8 +38,6 @@ function input(): PreparationInput {
         }),
       ]),
       forecast: scope([raw(), raw({ Scenario: "Sales Funnels", "Base Amount Ex VAT": "200.00" })]),
-      queries: 6,
-      limits: DEFAULT_LIMITS,
     },
     context: {
       runId: randomUUID(),
@@ -55,7 +53,7 @@ function input(): PreparationInput {
       startedAt: "2026-09-30T11:55:00Z",
       finishedAt: "2026-09-30T12:00:00Z",
       refreshStamp: "SYNTHETIC-TEST",
-      consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY",
+      consistency: "DATABASE_SNAPSHOT",
     },
   };
 }

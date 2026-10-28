@@ -31,6 +31,15 @@ async function job() {
 beforeAll(async () => {
   const db = drizzle({ client, casing: "snake_case" });
   await migrate(db, { migrationsFolder: "drizzle" });
+  // Sources minimales en base : la mise en file lit leur identité (instantané et publication).
+  await client.exec(`
+    insert into fact_revenue_snapshot (fetched_by, dataset_id, row_count)
+      values ('test@synthetic.example', 'SYNTHETIC', 0);
+    insert into billing_revenue_run (id, created_by, closing_month, source_kind, source_ref, options, status)
+      values ('22222222-2222-4222-8222-222222222222', 'test@synthetic.example', '2026-09', 'import',
+        'synthetic.xlsx', '{}', 'active');
+    insert into billing_revenue_line (run_id, line_no, scenario)
+      values ('22222222-2222-4222-8222-222222222222', 1, 'BC');`);
   mocks.db.mockResolvedValue(db);
 }, 30_000);
 beforeEach(() => {

@@ -11,7 +11,7 @@ import { PredictionEngineError, PredictionSourceError } from "./errors";
 import { PredictionJobRepository } from "./job-repository";
 import { PrivatePredictionArchives } from "./private-archives";
 import { PredictionRepository } from "./repository";
-import { DEFAULT_LIMITS, type RawRow, rowsHash } from "./source-extraction";
+import { type RawRow, rowsHash } from "./source-rows";
 import { CLIENTS, raw } from "./source-test-fixtures";
 import { type WorkerDependencies, workOnce } from "./worker";
 
@@ -39,13 +39,11 @@ function sources() {
       }),
     ]),
     forecast: scope([raw(), raw({ Scenario: "Sales Funnels", "Base Amount Ex VAT": "200.00" })]),
-    queries: 6,
-    limits: DEFAULT_LIMITS,
     datasetId: "11111111-1111-4111-8111-111111111111",
     startedAt: "2026-09-30T11:55:00Z",
     finishedAt: "2026-09-30T12:00:00Z",
     refreshStamp: "SYNTHETIC-TEST",
-    consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY" as const,
+    consistency: "DATABASE_SNAPSHOT" as const,
   };
 }
 

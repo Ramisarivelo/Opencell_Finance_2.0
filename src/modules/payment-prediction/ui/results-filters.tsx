@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEFAULT_RESULT_FILTERS, type ResultFilters } from "../results-contracts";
+import { DEFAULT_RESULT_FILTERS, RESULT_SCENARIOS, type ResultFilters } from "../results-contracts";
 
 const field =
   "h-9 w-full min-w-0 rounded-md border border-input bg-secondary px-3 text-sm text-ink outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [color-scheme:light] dark:[color-scheme:dark]";
@@ -36,8 +36,11 @@ export function ResultsFilters({
             onChange={(event) => change({ scenario: event.target.value as ResultFilters["scenario"] })}
           >
             <option value="ALL">{t("allScenarios")}</option>
-            <option value="BC">BC</option>
-            <option value="SF">SF</option>
+            {RESULT_SCENARIOS.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
           </select>
         </div>
         <div className="min-w-0 space-y-2">
