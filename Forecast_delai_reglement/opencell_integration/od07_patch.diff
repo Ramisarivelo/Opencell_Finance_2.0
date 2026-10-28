@@ -1,0 +1,9 @@
+--- src/opencell_payment/config.py
++++ src/opencell_payment/config.py
+@@
+     "Project",
+     "Revenue category",
+-    "Revenue sub-category",
+     "Invoice date",
+     "Period start date",
+     "Period end date",

@@ -1,0 +1,132 @@
+{
+  "version": "notebooks-10-15-v1",
+  "code_sha256": "dee68f7dcbc52a35c84f067187027b66cd932825a8cd98d2cdebdf2d4221f792",
+  "inputs": {
+    "data/t5/t5_protocol.json": "11a581f3f795bfa364e58129adee74aedf1db0f936e262ab0412460108b73618",
+    "data/t9/t9_rsf_predictions_dev.csv": "5a5439c851d38d94968f4e770b93100f233ed5dc293f4701f307be7aba5d674a",
+    "data/t3/canonical_with_status.csv": "21c2451261225ec284c2cc6f0fe2a2131a7f155c5260e022012ef840d52b75ce",
+    "data/t1/Revenue_database.csv": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d"
+  },
+  "publication_authorized": false,
+  "config": {
+    "method": "B3_CLIENT_MEDIAN",
+    "scope": "selection_S1_S2_only",
+    "min_relative_gain": 0.02,
+    "bootstrap": "client et mois, deux analyses de sensibilité séparées",
+    "seed": 20261026,
+    "cutoff": "2026-09-30",
+    "test_used_for_selection": false,
+    "rounding": "arrondi au jour le plus proche, demi-jour vers le haut",
+    "median_thresholds": {
+      "client": 5,
+      "category": 10
+    },
+    "confidence": "NOT_CALIBRATED",
+    "ml_enabled": false
+  },
+  "model_version": "notebooks-10-15-v1-12d24c4aec0330ba",
+  "bundle_sha256": "bd817b35a33e5d8a0384bdb2868425fd32a7fb28791026641ef86b848084b671",
+  "n_training": 2329,
+  "n_events": 2217,
+  "n_censored": 112,
+  "n_quarantined": 86,
+  "test_evaluated": false,
+  "selection_evidence": [
+    {
+      "method": "B0_THEORETICAL",
+      "origin_violations": 0,
+      "n": 171,
+      "n_clients": 24,
+      "gain": -0.1314725697786333,
+      "ci_low": -0.395737897198219,
+      "ci_high": 0.061016709238796506,
+      "cluster": "client_id",
+      "n_clusters": 24,
+      "ci_month_low": -0.23861909792085165,
+      "ci_month_high": -0.03266409096270892,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    },
+    {
+      "method": "B1_GLOBAL_MEDIAN",
+      "origin_violations": 0,
+      "n": 615,
+      "n_clients": 34,
+      "gain": -0.20754351093227325,
+      "ci_low": -0.4319464844587278,
+      "ci_high": -0.0509935645603166,
+      "cluster": "client_id",
+      "n_clusters": 34,
+      "ci_month_low": -0.3034797552620043,
+      "ci_month_high": -0.12655803875709415,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    },
+    {
+      "method": "B2_CATEGORY_MEDIAN",
+      "origin_violations": 0,
+      "n": 615,
+      "n_clients": 34,
+      "gain": -0.20856159402724583,
+      "ci_low": -0.43441599873407755,
+      "ci_high": -0.05094507971183179,
+      "cluster": "client_id",
+      "n_clusters": 34,
+      "ci_month_low": -0.30296339436012,
+      "ci_month_high": -0.1336073198318841,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    },
+    {
+      "method": "KM_P50",
+      "origin_violations": 0,
+      "n": 615,
+      "n_clients": 34,
+      "gain": 0.0074174625490861495,
+      "ci_low": -0.011167822331925144,
+      "ci_high": 0.030885538863247918,
+      "cluster": "client_id",
+      "n_clusters": 34,
+      "ci_month_low": -0.015734285086506046,
+      "ci_month_high": 0.03613958445849801,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    },
+    {
+      "method": "COX_P50",
+      "origin_violations": 698,
+      "n": 615,
+      "n_clients": 34,
+      "gain": -0.27153730547340865,
+      "ci_low": -0.5078489499456534,
+      "ci_high": -0.13096941650759197,
+      "cluster": "client_id",
+      "n_clusters": 34,
+      "ci_month_low": -0.3933527810889814,
+      "ci_month_high": -0.15853452016416394,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    },
+    {
+      "method": "RSF_P50",
+      "origin_violations": 698,
+      "n": 615,
+      "n_clients": 34,
+      "gain": -0.013913802297958985,
+      "ci_low": -0.05533713640468952,
+      "ci_high": 0.027709724382484514,
+      "cluster": "client_id",
+      "n_clusters": 34,
+      "ci_month_low": -0.0575241887971389,
+      "ci_month_high": 0.03736596494754736,
+      "two_windows_positive_supported": false,
+      "replacement_evidence": false
+    }
+  ],
+  "limitations": [
+    "Test 2026 déjà consulté dans T4 : ne serait plus un test vierge.",
+    "Modèles Cox/RSF locaux non validés pour activation ; aucun gain stable ne doit être présumé.",
+    "Refit à la clôture après gel de règle, sans évaluation du test final.",
+    "Snapshots historiques reconstruits, absence de lettrage confirmé."
+  ]
+}

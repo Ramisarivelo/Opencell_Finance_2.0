@@ -1,0 +1,13 @@
+{
+  "task": "T12",
+  "status": "FROZEN_SHADOW_SELECTOR",
+  "selector": {
+    "version": "T12-baseline-shadow-v1",
+    "selected_method": "B3_CLIENT_MEDIAN",
+    "challenger_best_development": "RSF_P50",
+    "selection_scope": "development_only",
+    "test_used": false,
+    "publication_authorized": false,
+    "reason": "baseline retained until prospective evidence"
+  }
+}

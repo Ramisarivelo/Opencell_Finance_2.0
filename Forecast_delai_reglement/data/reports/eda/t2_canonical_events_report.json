@@ -1,0 +1,233 @@
+{
+  "run_id": "557b2ffcc43c",
+  "generated_at_utc": "2026-10-25T14:27:23+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "input": {
+    "input_mode": "t1_csv",
+    "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+    "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "n_rows": 227054,
+    "n_columns": 44
+  },
+  "input_unchanged": true,
+  "environment": {
+    "python": "3.12.7",
+    "pandas": "3.0.3",
+    "platform": "Windows-10-10.0.19045-SP0"
+  },
+  "grain_summary": [
+    {
+      "metric": "n_historical_rows",
+      "value": 144376.0
+    },
+    {
+      "metric": "n_canonical_invoices",
+      "value": 2415.0
+    },
+    {
+      "metric": "rows_per_invoice_min",
+      "value": 50.0
+    },
+    {
+      "metric": "rows_per_invoice_median",
+      "value": 52.0
+    },
+    {
+      "metric": "rows_per_invoice_max",
+      "value": 520.0
+    },
+    {
+      "metric": "n_invoices_with_multiple_scenarios",
+      "value": 2415.0
+    },
+    {
+      "metric": "n_invoices_with_multiple_periods",
+      "value": 2415.0
+    },
+    {
+      "metric": "canonical_quality_OK",
+      "value": 2384.0
+    },
+    {
+      "metric": "canonical_quality_REVIEW_IDENTITY_CONFLICT",
+      "value": 27.0
+    },
+    {
+      "metric": "canonical_quality_REVIEW_DATE_PAID_CONFLICT",
+      "value": 2.0
+    },
+    {
+      "metric": "canonical_quality_REVIEW_INVOICE_DATE_CONFLICT",
+      "value": 2.0
+    }
+  ],
+  "identity_summary": [
+    {
+      "metric": "n_forecast_rows",
+      "value": 37610.0
+    },
+    {
+      "metric": "n_rows_identity_ok",
+      "value": 37610.0
+    },
+    {
+      "metric": "n_rows_identity_incomplete",
+      "value": 0.0
+    },
+    {
+      "metric": "n_canonical_events",
+      "value": 478.0
+    },
+    {
+      "metric": "n_near_miss_collision_groups",
+      "value": 19.0
+    },
+    {
+      "metric": "n_events_multi_scenario",
+      "value": 447.0
+    },
+    {
+      "metric": "n_events_multi_scenario_invariant",
+      "value": 447.0
+    },
+    {
+      "metric": "rows_per_event_median",
+      "value": 52.0
+    }
+  ],
+  "n_canonical_invoices": 2415,
+  "n_forecast_events": 478,
+  "n_near_miss_collisions": 19,
+  "event_key_columns": [
+    "Billable customer",
+    "End customer",
+    "Short code",
+    "Long code",
+    "Project",
+    "Revenue category",
+    "Invoice date",
+    "Period start date",
+    "Period end date"
+  ],
+  "event_key_status": "AUDITED_NOT_CONFIRMED (OD-07)",
+  "modeling_performed": false,
+  "data_ready": false,
+  "open_questions": [
+    "OPEN_DECISION (OD-07): la clé candidate d'événement Forecast est-elle la clé canonique définitive ?",
+    "OPEN_DECISION (OD-01): pour Forecast, Invoice date est-elle bien la date prévue de facturation ?",
+    "OPEN_DECISION (OD-05): quel Deal status autorise la prédiction ?"
+  ],
+  "limitations": [
+    "La clé d'événement est une clé candidate auditée (Spécification §5.1), pas une clé validée par le métier.",
+    "Les quasi-collisions sont signalées, jamais fusionnées (BR-19).",
+    "Les conflits de Date paid/Invoice date en historique sont marqués REVIEW, pas corrigés.",
+    "Aucune prédiction ni modélisation n'est produite en T2."
+  ],
+  "commands": [
+    "python -m pip install -r requirements.txt",
+    "python scripts/build_canonical_events.py",
+    "python -m pytest -q"
+  ],
+  "journal": [
+    {
+      "step": "chargement_entree",
+      "seconds": 4.407,
+      "input_mode": "t1_csv",
+      "input_path": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+      "input_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+      "n_rows": 227054,
+      "n_columns": 44
+    },
+    {
+      "step": "normalisation_dates",
+      "seconds": 7.959,
+      "n_columns": 8
+    },
+    {
+      "step": "historique_canonique",
+      "seconds": 41.979,
+      "n_historical_rows": 144376,
+      "n_canonical_invoices": 2415
+    },
+    {
+      "step": "identite_forecast",
+      "seconds": 31.152,
+      "n_forecast_rows": 37610,
+      "n_events": 478,
+      "n_collisions": 19
+    },
+    {
+      "step": "integrite_entree",
+      "seconds": 0.0,
+      "unchanged": true
+    },
+    {
+      "step": "ecriture_csv",
+      "seconds": 2.222,
+      "n_files": 11
+    }
+  ],
+  "outputs": [
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_grain_summary.csv",
+      "rows": 11,
+      "bytes": 419
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_historical_multiplicity.csv",
+      "rows": 2415,
+      "bytes": 103248
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_canonical_invoices.csv",
+      "rows": 2415,
+      "bytes": 1193846
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_event_summary.csv",
+      "rows": 478,
+      "bytes": 53012
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_event_collisions.csv",
+      "rows": 19,
+      "bytes": 2804
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_event_scenario_invariance.csv",
+      "rows": 2868,
+      "bytes": 135054
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_event_row_mapping.csv",
+      "rows": 37610,
+      "bytes": 5820793
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_identity_summary.csv",
+      "rows": 8,
+      "bytes": 260
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t2\\canonical_invoices.csv",
+      "rows": 2415,
+      "bytes": 1193846
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t2\\forecast_events.csv",
+      "rows": 478,
+      "bytes": 53012
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\t2\\event_row_mapping.csv",
+      "rows": 37610,
+      "bytes": 5820793
+    },
+    {
+      "file": "C:\\Environnement_python_data_science\\Forecast_delai_reglement\\data\\reports\\eda\\t2_canonical_events_report.md",
+      "bytes": 28896
+    }
+  ],
+  "elapsed_seconds": 90.799
+}

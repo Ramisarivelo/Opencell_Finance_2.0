@@ -1,0 +1,20 @@
+{
+  "version": "notebooks-10-15-v1",
+  "code_sha256": "dee68f7dcbc52a35c84f067187027b66cd932825a8cd98d2cdebdf2d4221f792",
+  "inputs": {
+    "data/t1/Revenue_database.csv": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "data/outputs/notebooks_10_15/12/model_bundle.pkl": "bd817b35a33e5d8a0384bdb2868425fd32a7fb28791026641ef86b848084b671"
+  },
+  "publication_authorized": false,
+  "n_source": 227054,
+  "n_output": 227054,
+  "n_predicted_rows": 37610,
+  "n_predicted_events": 478,
+  "n_future_unpaid_rows": 37610,
+  "coverage_future_unpaid_rows": 1.0,
+  "source_preserved": true,
+  "cutoff": "2026-09",
+  "run_id": "99cc19559e0d73bbbc8c",
+  "note": "Sortie expérimentale. P10/P90 et confiance absents pour la médiane non calibrée.",
+  "n_source_columns": 44
+}

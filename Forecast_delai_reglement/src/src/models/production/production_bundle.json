@@ -1,0 +1,161 @@
+{
+  "bundle_version": "production-1.0.0",
+  "created_at": "2026-09-28T11:20:18+00:00",
+  "pipeline_version": "2.0.0",
+  "seed": 2026,
+  "generator": "analyses/tools/run_production_selection.py",
+  "dataset": {
+    "path": "data/processed/survival_dataset.parquet",
+    "sha256": "8f1c057ec70db75426460ff99ae9df57d4a4fbf87a79d36512544dccd1304bc4",
+    "rows_eligible": 2338,
+    "paid": 2241,
+    "cutoff": "2026-08-31"
+  },
+  "rule": {
+    "min_history_median": 3,
+    "segment_keys": [
+      "Revenue_Category",
+      "Payment_Terms"
+    ],
+    "min_segment_count": 5,
+    "global_key": "__GLOBAL__",
+    "methods": [
+      "mediane_client",
+      "moyenne_client_fallback",
+      "shrinkage_client_segment",
+      "mediane_segment",
+      "globale_fallback"
+    ],
+    "reliability_levels": [
+      "Tres_faible_0_paiement",
+      "Faible_1-2_paiements",
+      "Moyenne_3-9_paiements",
+      "Elevee_10+_paiements"
+    ],
+    "shrink_lambdas": [
+      1,
+      2,
+      3,
+      5,
+      8
+    ],
+    "published": {
+      "fallback": "global",
+      "shrink_lambda": 0.0,
+      "scope": "ladder",
+      "min_history": 3
+    },
+    "rules": [
+      {
+        "priorite": 1,
+        "condition": "Hist_Paid_Count >= 3",
+        "statistique": "mediane du client (Hist_Delay_Median)",
+        "prediction_method": "mediane_client",
+        "repli": "moyenne du client si médiane absente, puis la cible de repli"
+      },
+      {
+        "priorite": 2,
+        "condition": "1 <= Hist_Paid_Count < 3",
+        "statistique": "moyenne du client (Hist_Delay_Mean) ; médiane == moyenne pour n <= 2",
+        "prediction_method": "moyenne_client_fallback",
+        "repli": "cible de repli si moyenne absente",
+        "option": "publié sans lissage (shrink_lambda = 0) ; variante (n*client + lambda*cible)/(n + lambda) évaluée dans model_selection_report.json, prediction_method=shrinkage_client_segment"
+      },
+      {
+        "priorite": 3,
+        "condition": "Hist_Paid_Count == 0",
+        "statistique": "la médiane globale",
+        "prediction_method": "globale_fallback",
+        "repli": "mediane globale si la cible n'est pas disponible (globale_fallback)"
+      }
+    ]
+  },
+  "selected_model": {
+    "nom": "Baseline_Mediane_Client",
+    "scope": "ladder",
+    "shrink_lambda": 0.0,
+    "fallback": "global",
+    "type": "baseline"
+  },
+  "decision": {
+    "model": "C_all_l8_glob0",
+    "baseline": "BD",
+    "mae_model": 17.172857790845875,
+    "mae_baseline": 16.77777777777778,
+    "gain_pct": -2.3547815348429566,
+    "crit_a_gain": false,
+    "crit_b_folds": false,
+    "fold_win_rate": 0.0,
+    "n_folds": 2,
+    "n_folds_better": 0,
+    "crit_c_ci": false,
+    "diff_ci": {
+      "diff_mae": 0.39508001306809826,
+      "ci_lo": -0.01247980951346546,
+      "ci_hi": 1.096235020531781,
+      "significant": false,
+      "mode": "client"
+    },
+    "crit_d_wilcoxon": false,
+    "wilcoxon": {
+      "statistic": 72.0,
+      "p_value": 0.07683082485338033,
+      "n_clients": 28,
+      "direction_model_better": false
+    },
+    "decision": false,
+    "rule": "gain>=2% AND >=60% plis AND IC95 client exclut 0 AND Wilcoxon p<0.05"
+  },
+  "publication_gate": {
+    "allowed": false,
+    "reasons": [
+      "critère a non satisfait : gain MAE insuffisant (-2.35 %)",
+      "critère b non satisfait : taux de plis gagnants 0.0",
+      "critère c non satisfait : IC95 bootstrap client non excluante",
+      "critère d non satisfait : Wilcoxon apparié non significatif",
+      "régression de 21.98% sur regime_termes = custom_or_unparsed (seuil 1%)"
+    ],
+    "label": "candidat=all_l8_glob0",
+    "rule": "gain>=2% AND >=60% plis AND IC95 client exclut 0 AND Wilcoxon p<0.05",
+    "checked_at": "2026-09-28T11:20:18+00:00",
+    "gain_pct": -2.3547815348429566
+  },
+  "segment_reference": {
+    "__GLOBAL__": 60.0,
+    "Facilities recharge||__MISSING__": 36.0,
+    "License||30_days": 53.0,
+    "License||45_days": 53.0,
+    "License||60_days": 62.0,
+    "License||__MISSING__": 60.0,
+    "License||custom": 54.0,
+    "Other||30_days": 18.0,
+    "Services||30_days": 45.0,
+    "Services||60_days": 75.5,
+    "Services||__MISSING__": 61.0,
+    "Services||custom": 42.5,
+    "T&E recharge||__MISSING__": 49.0
+  },
+  "segment_reference_meta": {
+    "fit_cutoff": "2026-08-31",
+    "fit_rows": 2338,
+    "fit_paid": 2241,
+    "n_segments": 12,
+    "min_count": 5,
+    "keys": [
+      "Revenue_Category",
+      "Payment_Terms"
+    ],
+    "note": "médiane des délais payés par segment, apprise sur les factures closes à la date de clôture uniquement"
+  },
+  "code_sha256": {
+    "src/prediction/baseline.py": "0cf5e7cdfa883ac06037af71fc8aa699a3ebbd6095f8fb7443273aa9f78485d6",
+    "src/prediction/final_pipeline.py": "eb8d153966a4b0a30a7291534b82190eb670a97da0444c2cb3a6a30280aeff55",
+    "tools/run_production_selection.py": "4673bc5d6a9a1e77475aca9bae5c900e900c4c975db8c66e59d571b7d715b16c"
+  },
+  "reproduction": {
+    "commande": "python -X utf8 tools/run_production_selection.py",
+    "racine": "analyses/",
+    "rapport": "data/outputs/model_selection_report.json",
+    "documentation": "docs/DECISION_MODELE_PRODUCTION.md"
+  }
+}

@@ -4,12 +4,14 @@ import enBilling from "./messages/en/billing.json";
 import enCutoff from "./messages/en/cutoff.json";
 import enMrr from "./messages/en/mrr.json";
 import enOverdue from "./messages/en/overdue.json";
+import enPrediction from "./messages/en/prediction.json";
 import enShell from "./messages/en/shell.json";
 import frAccess from "./messages/fr/access.json";
 import frBilling from "./messages/fr/billing.json";
 import frCutoff from "./messages/fr/cutoff.json";
 import frMrr from "./messages/fr/mrr.json";
 import frOverdue from "./messages/fr/overdue.json";
+import frPrediction from "./messages/fr/prediction.json";
 import frShell from "./messages/fr/shell.json";
 
 /**
@@ -20,6 +22,7 @@ import frShell from "./messages/fr/shell.json";
 export const MESSAGES = {
   en: {
     shell: enShell,
+    prediction: enPrediction,
     access: enAccess,
     mrr: enMrr,
     billing: enBilling,
@@ -28,6 +31,7 @@ export const MESSAGES = {
   },
   fr: {
     shell: frShell,
+    prediction: frPrediction,
     access: frAccess,
     mrr: frMrr,
     billing: frBilling,

@@ -1,0 +1,15 @@
+# Dépendances exécutées et testées pour T1 (Python 3.12, Windows)
+pandas>=2.2
+numpy>=1.26
+openpyxl>=3.1
+pytest>=8
+
+# Dépendances de l'environnement complet du projet (étapes suivantes) :
+# pyarrow>=15          # copies Parquet (repli CSV actuel : téléchargement réseau échoué)
+# matplotlib>=3.8
+# seaborn>=0.13
+# scipy>=1.11
+# statsmodels>=0.14
+# scikit-learn>=1.4
+# lifelines>=0.27      # Kaplan-Meier / Cox (sous-tâches J et suivantes)
+# jupyterlab>=4.1

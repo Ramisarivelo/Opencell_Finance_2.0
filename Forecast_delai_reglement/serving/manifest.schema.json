@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["schemaVersion","contractVersion","purpose","modelVersion","rulesVersion","featureVersion","identityVersion","featureBuilderVersion","selectorVersion","calibrationVersion","trainedThrough","artifact","parityReference","codeSha256","environment","featurePolicy","featureColumns","allowedMedianFallbacks","approval"],
+  "properties": {
+    "schemaVersion": {"const":"opencell-native-serving/1"},
+    "contractVersion": {"const":"payment-prediction/1.0.0"},
+    "purpose": {"enum":["PRODUCTION","SYNTHETIC_TEST_ONLY"]},
+    "modelVersion": {"type":"string","minLength":1},
+    "rulesVersion": {"type":"string","minLength":1},
+    "featureVersion": {"type":"string","minLength":1},
+    "identityVersion": {"const":"evt-v1"},
+    "featureBuilderVersion": {"const":"asof-closing-native-v1"},
+    "selectorVersion": {"const":"frozen-client-routes-v1"},
+    "calibrationVersion": {"const":"none"},
+    "trainedThrough": {"type":"string","format":"date"},
+    "artifact": {"$ref":"#/$defs/file"},
+    "parityReference": {"$ref":"#/$defs/file"},
+    "codeSha256": {"type":"object","additionalProperties":{"type":"string","pattern":"^[a-f0-9]{64}$"}},
+    "environment": {"type":"object","additionalProperties":false,"required":["python","packages"],"properties":{"python":{"type":"string"},"packages":{"type":"object","additionalProperties":{"type":"string"}}}},
+    "featurePolicy": {"type":"object","additionalProperties":false,"required":["historyOrigin","recentWindowDays","lateThresholdDays"],"properties":{"historyOrigin":{"const":"closingDate"},"recentWindowDays":{"type":"integer","minimum":1},"lateThresholdDays":{"type":"integer","minimum":0}}},
+    "featureColumns": {"type":"array","uniqueItems":true,"items":{"type":"string"}},
+    "allowedMedianFallbacks": {"type":"array","uniqueItems":true,"items":{"enum":["CATEGORY","GLOBAL"]}},
+    "approval": {"type":"object","additionalProperties":false,"required":["status","approvedBy","approvedAt","evidenceRefs"],"properties":{"status":{"enum":["PENDING","APPROVED"]},"approvedBy":{"type":["string","null"]},"approvedAt":{"type":["string","null"],"format":"date-time"},"evidenceRefs":{"type":"array","items":{"type":"string","minLength":1}}}}
+  },
+  "$defs": {"file":{"type":"object","additionalProperties":false,"required":["path","sha256"],"properties":{"path":{"type":"string","minLength":1},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}}
+}

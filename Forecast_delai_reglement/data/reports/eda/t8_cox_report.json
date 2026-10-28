@@ -1,0 +1,293 @@
+{
+  "run_id": "6c265eda682a",
+  "generated_at": "2026-10-26T12:43:48.233873+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "cox_version": "T8-COX-PH-V1",
+  "modeling_performed": true,
+  "final_model_selected": false,
+  "test_final_evaluated": false,
+  "data_ready": false,
+  "counts": {
+    "dataset_rows": 7737,
+    "eligible_rows": 7411,
+    "train_rows": 3954,
+    "train_events": 3758,
+    "train_censored": 196,
+    "dev_eval_rows": 1128,
+    "dev_eval_observed": 957,
+    "test_rows_excluded": 2415,
+    "fit_partitions": 3,
+    "eval_partitions": 3,
+    "n_features": 39,
+    "n_cox_coefficients": 111,
+    "cox_p50_estimated": 1128,
+    "cox_p50_unavailable": 0,
+    "failed_checks": 0
+  },
+  "thresholds": {
+    "penalty": 1.0,
+    "max_iter": 100,
+    "tolerance": 1e-07,
+    "min_category_count": 30,
+    "min_train_events": 50,
+    "ph_alpha": 0.05,
+    "quantiles": [
+      0.1,
+      0.5,
+      0.9
+    ],
+    "confidence_level": 0.95
+  },
+  "numeric_features": [
+    "history_available",
+    "client_n_prior_invoices",
+    "client_n_prior_observed",
+    "client_n_prior_open",
+    "client_prior_observed_ratio",
+    "client_prior_median_delay",
+    "client_prior_mean_delay",
+    "client_prior_p90_delay",
+    "client_prior_std_delay",
+    "client_prior_share_late_30",
+    "client_prior_last_delay",
+    "client_prior_recent_median_delay",
+    "client_prior_delay_trend",
+    "client_prior_n_categories",
+    "client_tenure_days",
+    "category_n_prior_observed",
+    "category_prior_median_delay",
+    "invoice_month",
+    "invoice_quarter",
+    "invoice_weekday",
+    "invoice_day_of_month",
+    "invoice_month_index"
+  ],
+  "categorical_features": [
+    "revenue_category",
+    "project"
+  ],
+  "excluded_features": {
+    "client_id": "resume par l'historique client ; KM reste l'estimateur client",
+    "revenue_sub_category": "tres incomplet (~52% de valeurs nulles en T6)",
+    "code_prefix": "parfaitement colineaire avec revenue_category dans les trains T8",
+    "forbidden": [
+      "Amount Inc VAT",
+      "Base Amount Ex VAT",
+      "Date paid",
+      "Date payment expected",
+      "Payment status",
+      "Scenario",
+      "amounts",
+      "collections_vatar",
+      "date_paid",
+      "date_payment_expected",
+      "duration_days",
+      "event",
+      "payment_terms"
+    ]
+  },
+  "cox_p50_status_counts": {
+    "ESTIMATED": 1128
+  },
+  "score_summary": [
+    {
+      "mae_days": 19.867293625914314,
+      "medae_days": 11.0,
+      "rmse_days": 32.469179985069246,
+      "bias_days": -0.9373040752351097,
+      "share_within_7_days": 0.42424242424242425,
+      "share_within_15_days": 0.5569487983281086,
+      "share_within_30_days": 0.7408568443051202,
+      "mean_actual_days": 60.93730407523511,
+      "mean_predicted_days": 60.0,
+      "method": "B1_GLOBAL_MEDIAN",
+      "n_evaluated": 957.0,
+      "coverage_observed": 1.0
+    },
+    {
+      "mae_days": 17.126436781609197,
+      "medae_days": 9.0,
+      "rmse_days": 30.541858492357488,
+      "bias_days": -3.811912225705329,
+      "share_within_7_days": 0.4670846394984326,
+      "share_within_15_days": 0.632183908045977,
+      "share_within_30_days": 0.8275862068965517,
+      "mean_actual_days": 60.93730407523511,
+      "mean_predicted_days": 57.125391849529784,
+      "method": "B3_CLIENT_MEDIAN",
+      "n_evaluated": 957.0,
+      "coverage_observed": 1.0
+    },
+    {
+      "mae_days": 20.05015673981191,
+      "medae_days": 13.0,
+      "rmse_days": 33.900247053100266,
+      "bias_days": -4.244514106583072,
+      "share_within_7_days": 0.3761755485893417,
+      "share_within_15_days": 0.5412748171368861,
+      "share_within_30_days": 0.8014629049111808,
+      "mean_actual_days": 60.93730407523511,
+      "mean_predicted_days": 56.692789968652036,
+      "method": "COX_P50",
+      "n_evaluated": 957.0,
+      "coverage_observed": 1.0
+    },
+    {
+      "mae_days": 17.014629049111807,
+      "medae_days": 9.0,
+      "rmse_days": 30.43771583832377,
+      "bias_days": -3.806687565308255,
+      "share_within_7_days": 0.45977011494252873,
+      "share_within_15_days": 0.6363636363636364,
+      "share_within_30_days": 0.831765935214211,
+      "mean_actual_days": 60.93730407523511,
+      "mean_predicted_days": 57.13061650992685,
+      "method": "KM_P50",
+      "n_evaluated": 957.0,
+      "coverage_observed": 1.0
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "T8-01",
+      "status": "PASS",
+      "detail": "cibles eligibles invalides: 0"
+    },
+    {
+      "check_id": "T8-02",
+      "status": "PASS",
+      "detail": "lignes Forecast dans le Cox: 0"
+    },
+    {
+      "check_id": "T8-03",
+      "status": "PASS",
+      "detail": "ajustements convergés: 3/3"
+    },
+    {
+      "check_id": "T8-04",
+      "status": "PASS",
+      "detail": "censures du train conservees: 196 (ajustements: 196)"
+    },
+    {
+      "check_id": "T8-05",
+      "status": "PASS",
+      "detail": "blocs de prediction: ['calibration', 'selection']; blocs de score: ['calibration', 'selection']"
+    },
+    {
+      "check_id": "T8-06",
+      "status": "PASS",
+      "detail": "violations P10 <= P50 <= P90: 0"
+    },
+    {
+      "check_id": "T8-07",
+      "status": "PASS",
+      "detail": "valeurs P50 presentes sans statut estime: 0"
+    },
+    {
+      "check_id": "T8-08",
+      "status": "PASS",
+      "detail": "diagnostics PH: True; stabilite calculee: True"
+    },
+    {
+      "check_id": "T8-09",
+      "status": "PASS",
+      "detail": "features interdites dans la conception: []"
+    },
+    {
+      "check_id": "T8-10",
+      "status": "PASS",
+      "detail": "lignes test T6=2415, utilisees en prediction/score=0"
+    },
+    {
+      "check_id": "T8-11",
+      "status": "PASS",
+      "detail": "support minimum (50 evenements) respecte: True"
+    },
+    {
+      "check_id": "T8-12",
+      "status": "PASS",
+      "detail": "methodes Cox incoherentes: 0"
+    }
+  ],
+  "inputs": {
+    "t6_dataset_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t6\\t6_features_by_partition.csv",
+    "t6_dataset_sha256": "4d97a831d1456ff26744709936e3815feaa80cb6c3506a780e2cf38ad133d914"
+  },
+  "outputs": {
+    "coefficients": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_coefficients.csv",
+      "rows": 111,
+      "bytes": 33008
+    },
+    "fits": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_fits.csv",
+      "rows": 3,
+      "bytes": 2272
+    },
+    "diagnostics": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_diagnostics.csv",
+      "rows": 3,
+      "bytes": 2230
+    },
+    "ph_tests": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_ph_tests.csv",
+      "rows": 111,
+      "bytes": 13925
+    },
+    "baseline": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_baseline.csv",
+      "rows": 502,
+      "bytes": 45386
+    },
+    "quantiles": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_quantiles.csv",
+      "rows": 9,
+      "bytes": 1005
+    },
+    "predictions": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_predictions_dev.csv",
+      "rows": 1128,
+      "bytes": 901298
+    },
+    "scores": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_scores_dev.csv",
+      "rows": 12,
+      "bytes": 4156
+    },
+    "checks": {
+      "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t8\\t8_cox_checks.csv",
+      "rows": 12,
+      "bytes": 705
+    },
+    "figures": {
+      "baseline_survival": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t8_figures\\t8_cox_baseline_survival.png",
+        "bytes": 48703
+      },
+      "coefficients": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t8_figures\\t8_cox_coefficients.png",
+        "bytes": 66010
+      },
+      "scores": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t8_figures\\t8_cox_scores.png",
+        "bytes": 40457
+      },
+      "ph_pvalues": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t8_figures\\t8_cox_ph_pvalues.png",
+        "bytes": 33336
+      },
+      "p50_vs_actual": {
+        "file": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\reports\\eda\\t8_figures\\t8_cox_p50_vs_actual.png",
+        "bytes": 66798
+      }
+    }
+  },
+  "runtime_seconds": 4.0,
+  "environment": {
+    "python": "3.13.14",
+    "pandas": "2.3.3",
+    "numpy": "2.5.3",
+    "platform": "Windows-11-10.0.26200-SP0"
+  }
+}

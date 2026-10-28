@@ -1,0 +1,16 @@
+{
+  "task": "T16",
+  "status": "GOVERNANCE_READY_EXECUTION_PENDING",
+  "gate": {
+    "status": "BLOCKED",
+    "publication_authorized": false,
+    "mode": "OMBRE",
+    "reasons": [
+      "T11-T12 rétrospectifs uniquement",
+      "T15 sans clôture prospective observée",
+      "adaptateur ML Cox/RSF non validé",
+      "validation humaine et arrêté métier non signés"
+    ],
+    "generated_at_utc": "2026-10-27T06:52:04.554671+00:00"
+  }
+}

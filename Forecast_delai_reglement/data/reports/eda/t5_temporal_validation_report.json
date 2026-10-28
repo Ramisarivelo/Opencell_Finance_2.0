@@ -1,0 +1,381 @@
+{
+  "run_id": "fb8add5599f0",
+  "generated_at_utc": "2026-10-26T12:42:55.331774+00:00",
+  "script_version": "1.0.0",
+  "package_version": "0.1.0",
+  "modeling_performed": false,
+  "data_ready": false,
+  "environment": {
+    "python": "3.13.14",
+    "pandas": "2.3.3",
+    "platform": "Windows-11-10.0.26200-SP0"
+  },
+  "inputs": {
+    "canonical_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t3\\canonical_with_status.csv",
+    "canonical_sha256": "21c2451261225ec284c2cc6f0fe2a2131a7f155c5260e022012ef840d52b75ce",
+    "t1_csv": "C:\\Projet_Analyse_Survie\\Opencell_Finance_BIOS\\Forecast_delai_reglement\\data\\t1\\Revenue_database.csv",
+    "t1_sha256": "7baea79c27539d6babbc513e492756c608aede20914240be4dbde9155abe504d",
+    "source_workbook_sha256": "e577d3c5fc6c06249ab983fd68a09c51b138dd327f38a3e0b00f6b2147c28938"
+  },
+  "protocol": {
+    "protocol_id": "T5-TEMPORAL-V1",
+    "assignment_column": "canonical_Invoice date",
+    "label_policy": "recompute_targets_at_each_partition_cutoff",
+    "test_policy": "final_test_block_never_used_for_selection_or_calibration",
+    "reuse_policy": "no_invoice_reused_across_selection_calibration_test",
+    "blocks": {
+      "selection": {
+        "start": "2015-01-01",
+        "end": "2024-12-31",
+        "folds": [
+          {
+            "fold_id": "S1",
+            "train_end": "2022-12-31",
+            "validation_start": "2023-01-01",
+            "validation_end": "2023-12-31"
+          },
+          {
+            "fold_id": "S2",
+            "train_end": "2023-12-31",
+            "validation_start": "2024-01-01",
+            "validation_end": "2024-12-31"
+          }
+        ]
+      },
+      "calibration": {
+        "start": "2025-01-01",
+        "end": "2025-12-31",
+        "train_end": "2024-12-31"
+      },
+      "test": {
+        "start": "2026-01-01",
+        "end": "2026-09-30",
+        "train_end": "2025-12-31"
+      }
+    },
+    "min_support": {
+      "train_observed": 50,
+      "eval_observed": 20,
+      "eval_clients": 5
+    },
+    "protocol_fingerprint": "81e7a3b99dd927d5f206ca3882be17abc175db61f46ef6d9464f2d9808f6ab29",
+    "main_partition_fingerprint": "9484d62d9c3c7efab2e21b7e8941183c6bb9fe26ded1251f1bd6a466eb5dca41",
+    "assignment_fingerprint": "651ac92671c80234b64c52044e0520353e470e8a3a0e44d5fe01750021083a65",
+    "modeling_performed": false,
+    "data_ready": false
+  },
+  "counts": {
+    "canonical_invoices": 2415,
+    "assignment_rows": 7737,
+    "membership_rows": 2415,
+    "failed_checks": 0
+  },
+  "main_support": [
+    {
+      "block": "selection",
+      "fold_id": "",
+      "role": "",
+      "start_date": "2015-01-01T00:00:00",
+      "end_date": "2024-12-31T00:00:00",
+      "cutoff_date": "2024-12-31T00:00:00",
+      "n_invoices": 1757,
+      "n_candidate": 1616,
+      "n_censored": 58,
+      "n_review": 50,
+      "n_excluded_label": 33,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 1674,
+      "n_clients": 61,
+      "n_clients_observed": 61,
+      "observed_ratio": 0.965352449223417,
+      "median_duration_days": 60.0,
+      "max_duration_days": 884.0
+    },
+    {
+      "block": "calibration",
+      "fold_id": "",
+      "role": "",
+      "start_date": "2025-01-01T00:00:00",
+      "end_date": "2025-12-31T00:00:00",
+      "cutoff_date": "2025-12-31T00:00:00",
+      "n_invoices": 405,
+      "n_candidate": 342,
+      "n_censored": 60,
+      "n_review": 3,
+      "n_excluded_label": 0,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 402,
+      "n_clients": 27,
+      "n_clients_observed": 27,
+      "observed_ratio": 0.8507462686567164,
+      "median_duration_days": 60.0,
+      "max_duration_days": 195.0
+    },
+    {
+      "block": "test",
+      "fold_id": "",
+      "role": "",
+      "start_date": "2026-01-01T00:00:00",
+      "end_date": "2026-09-30T00:00:00",
+      "cutoff_date": "2026-09-30T00:00:00",
+      "n_invoices": 253,
+      "n_candidate": 144,
+      "n_censored": 109,
+      "n_review": 0,
+      "n_excluded_label": 0,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 253,
+      "n_clients": 26,
+      "n_clients_observed": 24,
+      "observed_ratio": 0.5691699604743083,
+      "median_duration_days": 57.0,
+      "max_duration_days": 126.0
+    }
+  ],
+  "fold_support": [
+    {
+      "block": "selection",
+      "fold_id": "S1",
+      "role": "train",
+      "start_date": "2015-01-01T00:00:00",
+      "end_date": "2022-12-31T00:00:00",
+      "cutoff_date": "2022-12-31T00:00:00",
+      "n_invoices": 994,
+      "n_candidate": 863,
+      "n_censored": 85,
+      "n_review": 15,
+      "n_excluded_label": 31,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 948,
+      "n_clients": 53,
+      "n_clients_observed": 52,
+      "observed_ratio": 0.9103375527426161,
+      "median_duration_days": 60.0,
+      "max_duration_days": 658.0
+    },
+    {
+      "block": "selection",
+      "fold_id": "S1",
+      "role": "validation",
+      "start_date": "2023-01-01T00:00:00",
+      "end_date": "2023-12-31T00:00:00",
+      "cutoff_date": "2023-12-31T00:00:00",
+      "n_invoices": 409,
+      "n_candidate": 331,
+      "n_censored": 53,
+      "n_review": 25,
+      "n_excluded_label": 0,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 384,
+      "n_clients": 28,
+      "n_clients_observed": 26,
+      "observed_ratio": 0.8619791666666666,
+      "median_duration_days": 60.0,
+      "max_duration_days": 216.0
+    },
+    {
+      "block": "selection",
+      "fold_id": "S2",
+      "role": "train",
+      "start_date": "2015-01-01T00:00:00",
+      "end_date": "2023-12-31T00:00:00",
+      "cutoff_date": "2023-12-31T00:00:00",
+      "n_invoices": 1403,
+      "n_candidate": 1279,
+      "n_censored": 53,
+      "n_review": 40,
+      "n_excluded_label": 31,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 1332,
+      "n_clients": 53,
+      "n_clients_observed": 53,
+      "observed_ratio": 0.9602102102102102,
+      "median_duration_days": 60.0,
+      "max_duration_days": 884.0
+    },
+    {
+      "block": "selection",
+      "fold_id": "S2",
+      "role": "validation",
+      "start_date": "2024-01-01T00:00:00",
+      "end_date": "2024-12-31T00:00:00",
+      "cutoff_date": "2024-12-31T00:00:00",
+      "n_invoices": 354,
+      "n_candidate": 284,
+      "n_censored": 58,
+      "n_review": 10,
+      "n_excluded_label": 2,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 342,
+      "n_clients": 32,
+      "n_clients_observed": 30,
+      "observed_ratio": 0.8304093567251462,
+      "median_duration_days": 61.0,
+      "max_duration_days": 361.0
+    },
+    {
+      "block": "calibration",
+      "fold_id": "CAL",
+      "role": "train",
+      "start_date": "2015-01-01T00:00:00",
+      "end_date": "2024-12-31T00:00:00",
+      "cutoff_date": "2024-12-31T00:00:00",
+      "n_invoices": 1757,
+      "n_candidate": 1616,
+      "n_censored": 58,
+      "n_review": 50,
+      "n_excluded_label": 33,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 1674,
+      "n_clients": 61,
+      "n_clients_observed": 61,
+      "observed_ratio": 0.965352449223417,
+      "median_duration_days": 60.0,
+      "max_duration_days": 884.0
+    },
+    {
+      "block": "calibration",
+      "fold_id": "CAL",
+      "role": "calibration",
+      "start_date": "2025-01-01T00:00:00",
+      "end_date": "2025-12-31T00:00:00",
+      "cutoff_date": "2025-12-31T00:00:00",
+      "n_invoices": 405,
+      "n_candidate": 342,
+      "n_censored": 60,
+      "n_review": 3,
+      "n_excluded_label": 0,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 402,
+      "n_clients": 27,
+      "n_clients_observed": 27,
+      "observed_ratio": 0.8507462686567164,
+      "median_duration_days": 60.0,
+      "max_duration_days": 195.0
+    },
+    {
+      "block": "test",
+      "fold_id": "TEST",
+      "role": "train",
+      "start_date": "2015-01-01T00:00:00",
+      "end_date": "2025-12-31T00:00:00",
+      "cutoff_date": "2025-12-31T00:00:00",
+      "n_invoices": 2162,
+      "n_candidate": 2015,
+      "n_censored": 61,
+      "n_review": 53,
+      "n_excluded_label": 33,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 2076,
+      "n_clients": 64,
+      "n_clients_observed": 64,
+      "observed_ratio": 0.970616570327553,
+      "median_duration_days": 60.0,
+      "max_duration_days": 884.0
+    },
+    {
+      "block": "test",
+      "fold_id": "TEST",
+      "role": "test",
+      "start_date": "2026-01-01T00:00:00",
+      "end_date": "2026-09-30T00:00:00",
+      "cutoff_date": "2026-09-30T00:00:00",
+      "n_invoices": 253,
+      "n_candidate": 144,
+      "n_censored": 109,
+      "n_review": 0,
+      "n_excluded_label": 0,
+      "n_out_of_scope": 0,
+      "n_model_eligible": 253,
+      "n_clients": 26,
+      "n_clients_observed": 24,
+      "observed_ratio": 0.5691699604743083,
+      "median_duration_days": 57.0,
+      "max_duration_days": 126.0
+    }
+  ],
+  "checks": [
+    {
+      "check_id": "T5-01",
+      "status": "PASS",
+      "detail": "blocs principaux disjoints (aucune facture répétée)",
+      "expected": 0,
+      "observed": 0
+    },
+    {
+      "check_id": "T5-02",
+      "status": "PASS",
+      "detail": "ordre strict sélection < calibration < test",
+      "expected": "selection_end < calibration_start et calibration_end < test_start",
+      "observed": "2024-12-31 < 2025-01-01; 2025-12-31 < 2026-01-01"
+    },
+    {
+      "check_id": "T5-03",
+      "status": "PASS",
+      "detail": "train et évaluation disjoints dans chaque pli/bloc",
+      "expected": 0,
+      "observed": 0
+    },
+    {
+      "check_id": "T5-04",
+      "status": "PASS",
+      "detail": "aucune facture d'évaluation datée au plus tard à la fin du train",
+      "expected": 0,
+      "observed": 0
+    },
+    {
+      "check_id": "T5-05",
+      "status": "PASS",
+      "detail": "aucun paiement postérieur à la clôture du train dans event=1",
+      "expected": 0,
+      "observed": 0
+    },
+    {
+      "check_id": "T5-06",
+      "status": "PASS",
+      "detail": "durée de suivi jamais supérieure à la fenêtre de la partition",
+      "expected": 0,
+      "observed": 0
+    },
+    {
+      "check_id": "T5-07",
+      "status": "PASS",
+      "detail": "entrée limitée aux sources historiques Legacy/Pennylane",
+      "expected": [
+        "Legacy",
+        "Pennylane"
+      ],
+      "observed": []
+    },
+    {
+      "check_id": "T5-08",
+      "status": "PASS",
+      "detail": "support minimal des paiements observés dans chaque train",
+      "expected": 50,
+      "observed": 863
+    },
+    {
+      "check_id": "T5-09",
+      "status": "PASS",
+      "detail": "support minimal des paiements/clients observés dans chaque évaluation",
+      "expected": ">= 20 paiements et >= 5 clients",
+      "observed": "min paiements=144, min clients=24"
+    },
+    {
+      "check_id": "T5-10",
+      "status": "PASS",
+      "detail": "les trois blocs principaux sont peuplés",
+      "expected": [
+        "calibration",
+        "selection",
+        "test"
+      ],
+      "observed": [
+        "calibration",
+        "selection",
+        "test"
+      ]
+    }
+  ],
+  "duration_seconds": 7.823
+}

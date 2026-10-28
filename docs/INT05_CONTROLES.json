@@ -1,0 +1,49 @@
+{
+  "task": "INT05",
+  "auditDate": "2026-10-26",
+  "status": "LOCAL_TECHNICAL_VALIDATION_PASSED",
+  "moduleActivated": false,
+  "publicationAuthorized": false,
+  "remoteMigrationApplied": false,
+  "realSourceExtractionExecuted": false,
+  "realPredictionsGenerated": false,
+  "checks": {
+    "focusedTypeScriptPassed": 244,
+    "focusedFilesPassed": 22,
+    "broadApplicationPassed": 747,
+    "broadFilesPassed": 75,
+    "broadFilesSkipped": 1,
+    "skippedReason": "MRR real workbook fixtures absent",
+    "pythonPassed": 295,
+    "strictTypesModulesRoutesWorker": "PASS",
+    "biomeFilesChecked": 38
+  },
+  "coverage": [
+    "202 queues without extraction or Python",
+    "GET polling does not calculate",
+    "viewer cannot launch or cancel",
+    "same-origin POST and strict limited JSON",
+    "server-scoped read/cancel and no-store responses",
+    "persistent queue reopened from disk",
+    "unique attempt leases and heartbeat",
+    "cancellation without partial results",
+    "bounded retries and durable exponential delay/Retry-After",
+    "mandatory approved-engine preflight before extraction",
+    "Node/Python stdin UTF-8/timeout/cancellation and isolated environment",
+    "existing canonical INT03 archive bound once without duplicate",
+    "exact scenario population and same predicted date",
+    "Date paid rejected in prediction output",
+    "SQL migration and immutable results"
+  ],
+  "realEngineStatus": "BLOCKED_BY_INT04_PENDING_APPROVED_MANIFEST_AND_REAL_PARITY",
+  "remainingBeforeRealExecution": [
+    "Approved INT04 artifact with updated code hashes and real parity reference",
+    "Shared PostgreSQL configured for BIOS and the separate worker; authorized migration deployment",
+    "Worker host with locked Python dependencies, private configuration, supervision and host-level SQL timeouts",
+    "Target PostgreSQL integration/concurrency and recovery smoke test",
+    "Explicit later activation; no change to existing model/business/prospective publication requirements"
+  ],
+  "evidenceScope": "Synthetic fixtures and isolated local PostgreSQL-compatible PGlite databases; no real client predictions or remote DB changes",
+  "verificationOrder": "Broad suite after canonical archive binding; final mandatory-preflight tightening then checked by focused suite and strict types",
+  "report": "docs/INT05_JOBS_API.md"
+}

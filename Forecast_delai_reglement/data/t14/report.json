@@ -1,0 +1,6 @@
+{
+  "task": "T14",
+  "status": "NOT_ESTIMABLE",
+  "reason": "Forecast dates are predictions; no observed cash and no approved amount rule",
+  "publication_authorized": false
+}

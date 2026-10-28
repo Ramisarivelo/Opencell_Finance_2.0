@@ -1,0 +1,113 @@
+{
+  "task": "INT02",
+  "status": "EXTRACTED_READ_ONLY",
+  "datasetId": "8fe0a415-8ab8-4ab8-b87c-edcad3c9c958",
+  "startedAt": "2026-10-26T08:51:04.982Z",
+  "finishedAt": "2026-10-26T08:56:01.836Z",
+  "queries": 172,
+  "history": {
+    "expected": 186152,
+    "received": 186152,
+    "sha256": "f43cc6179b71511cafdad2c8e6abffc429357ff5ddb29dc3549a7e8f03ddbc35",
+    "summary": {
+      "rawRows": 186152,
+      "granularity": "RAW_PERIOD_ROWS_NOT_CASH",
+      "missing": {
+        "Due date": 120430,
+        "Payment terms": 120430,
+        "Date paid": 17326
+      },
+      "invoiceDate": {
+        "min": "2015-01-01",
+        "max": "2027-01-31"
+      },
+      "datePaid": {
+        "min": "2001-09-28",
+        "max": "2026-09-18"
+      },
+      "groups": [
+        {
+          "source": "Legacy",
+          "scenario": "Board - Forecast",
+          "currency": "EUR",
+          "rows": 59464,
+          "rawAmountExVat": "810432710.27",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        },
+        {
+          "source": "Legacy",
+          "scenario": "Sales - Funnel",
+          "currency": "EUR",
+          "rows": 59464,
+          "rawAmountExVat": "810432710.27",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        },
+        {
+          "source": "Pennylane",
+          "scenario": "Board - Forecast",
+          "currency": "EUR",
+          "rows": 33612,
+          "rawAmountExVat": "432095992.52",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        },
+        {
+          "source": "Pennylane",
+          "scenario": "Sales - Funnel",
+          "currency": "EUR",
+          "rows": 33612,
+          "rawAmountExVat": "432095992.52",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        }
+      ]
+    }
+  },
+  "forecast": {
+    "expected": 40560,
+    "received": 40560,
+    "sha256": "cb386bff54b75b92d8b58acc3f9d7f836f6ad8c7896661f75a11d10245f0b2d1",
+    "summary": {
+      "rawRows": 40560,
+      "granularity": "RAW_PERIOD_ROWS_NOT_CASH",
+      "missing": {
+        "Date paid": 40560,
+        "Due date": 40560,
+        "Payment terms": 40560
+      },
+      "invoiceDate": {
+        "min": "2026-10-01",
+        "max": "2027-12-15"
+      },
+      "datePaid": {
+        "min": null,
+        "max": null
+      },
+      "groups": [
+        {
+          "source": "Forecast",
+          "scenario": "Board - Forecast",
+          "currency": "EUR",
+          "rows": 19461,
+          "rawAmountExVat": "273738559.82",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        },
+        {
+          "source": "Forecast",
+          "scenario": "Sales - Funnel",
+          "currency": "EUR",
+          "rows": 21099,
+          "rawAmountExVat": "283526194.82",
+          "invalidAmounts": 0,
+          "missingAmounts": 0
+        }
+      ]
+    }
+  },
+  "consistency": "COUNTS_AND_REFRESH_HISTORY_ONLY",
+  "publicationAuthorized": false,
+  "predictionsGenerated": false
+}

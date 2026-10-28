@@ -1,0 +1,8 @@
+{
+  "task": "T15",
+  "status": "REGISTER_TEMPLATE_ONLY",
+  "observed_payments": 0,
+  "monthly_closures_observed": 0,
+  "publication_authorized": false,
+  "next_step": "append one immutable register per real closure"
+}
