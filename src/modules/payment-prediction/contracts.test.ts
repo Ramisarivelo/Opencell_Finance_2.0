@@ -118,9 +118,9 @@ describe("T02 — règles métier de routage", () => {
     expect(predictionNormalizeSegment("  License   ")).toBe("license");
     expect(predictionSegmentKey(" License ", " 30  days ")).toBe("license|30 days");
   });
-  it("choisit les replis détaillé, catégorie puis global", () => {
+  it("choisit les replis catégorie puis global", () => {
     expect(predictionFallbackLevel({ detailedSegmentObservations: 5, categoryObservations: 5 })).toBe(
-      "CATEGORY_PAYMENT_TERMS",
+      "CATEGORY",
     );
     expect(predictionFallbackLevel({ detailedSegmentObservations: 4, categoryObservations: 5 })).toBe(
       "CATEGORY",

@@ -130,7 +130,7 @@ export const PREDICTION_RULES = {
   evolutionThresholdDays: 7,
   minDetailedSegmentObservations: 5,
   minCategoryObservations: 5,
-  fallbackOrder: ["CATEGORY_PAYMENT_TERMS", "CATEGORY", "GLOBAL"],
+  fallbackOrder: ["CATEGORY", "GLOBAL"],
   coxRequiresApproval: true,
 } as const;
 export type PredictionRoutingProfile = {
@@ -188,9 +188,7 @@ export function predictionSegmentKey(
 }
 export function predictionFallbackLevel(
   p: Pick<PredictionRoutingProfile, "detailedSegmentObservations" | "categoryObservations">,
-): "CATEGORY_PAYMENT_TERMS" | "CATEGORY" | "GLOBAL" {
-  if (p.detailedSegmentObservations >= PREDICTION_RULES.minDetailedSegmentObservations)
-    return "CATEGORY_PAYMENT_TERMS";
+): "CATEGORY" | "GLOBAL" {
   if (p.categoryObservations >= PREDICTION_RULES.minCategoryObservations) return "CATEGORY";
   return "GLOBAL";
 }

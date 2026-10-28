@@ -72,6 +72,8 @@ HISTORY_FEATURE_COLUMNS: tuple[str, ...] = (
     "client_n_prior_open",
     "client_prior_observed_ratio",
     "client_prior_median_delay",
+    "client_prior_p25_delay",
+    "client_prior_p75_delay",
     "client_prior_mean_delay",
     "client_prior_p90_delay",
     "client_prior_std_delay",
@@ -771,6 +773,8 @@ def build_history_features(
                     float(n_observed / n_prior) if n_prior else float("nan")
                 ),
                 "client_prior_median_delay": median,
+                "client_prior_p25_delay": float(delays.quantile(0.25)) if not delays.empty else float("nan"),
+                "client_prior_p75_delay": float(delays.quantile(0.75)) if not delays.empty else float("nan"),
                 "client_prior_mean_delay": mean,
                 "client_prior_p90_delay": p90,
                 "client_prior_std_delay": std,

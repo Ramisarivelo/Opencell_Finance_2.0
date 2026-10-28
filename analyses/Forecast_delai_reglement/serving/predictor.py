@@ -157,6 +157,15 @@ def _predict_verified(request: dict, engine: VerifiedEngine) -> dict:
         for _, row in features.iterrows()
     }
     rows = []
+    interval_by_event = {}
+    for _, feature_row in features.iterrows():
+        try:
+            q25 = float(feature_row.get('client_prior_p25_delay', float('nan')))
+            q75 = float(feature_row.get('client_prior_p75_delay', float('nan')))
+        except (TypeError, ValueError):
+            q25, q75 = float('nan'), float('nan')
+        if math.isfinite(q25) and math.isfinite(q75):
+            interval_by_event[str(feature_row['event_id'])] = (q25, q75)
     for event in sorted(request['forecastEvents'], key=lambda r: (r['eventId'], r['scenario'])):
         estimate = estimates[event['eventId']]
         rows.append({
