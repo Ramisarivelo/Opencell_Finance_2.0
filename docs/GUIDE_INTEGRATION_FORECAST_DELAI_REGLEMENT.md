@@ -1,7 +1,7 @@
 # Guide d’intégration — Prévision du règlement client dans BIOS
 
 Application : `C:\Projet_Analyse_Survie\Opencell_Finance_BIOS`  
-Moteur : `Forecast_delai_reglement/` dans cette application  
+Moteur : `analyses/Forecast_delai_reglement/` dans cette application  
 Inventaire réalisé le 26/10/2026. Livrable documentaire uniquement.
 
 ## 1. Objectif et hypothèse
@@ -107,7 +107,7 @@ src/app/api/prediction/runs/[runId]/route.ts
 src/app/api/prediction/runs/[runId]/results/route.ts
 src/app/api/prediction/runs/[runId]/review/route.ts
 src/app/api/prediction/runs/[runId]/export/route.ts
-Forecast_delai_reglement/
+analyses/Forecast_delai_reglement/
   src/opencell_payment/        # moteur existant conservé
   serving/                    # frontière de service à créer
     contracts.py
@@ -397,8 +397,8 @@ Surveiller durées, erreurs, couverture, abstentions, changements de schéma et 
 - src/lib/db/schema/shared.ts, src/lib/contracts/fact-revenue.ts.
 - src/lib/integrations/powerbi/fact-revenue.ts, fact-forecast.ts, fact-forecast-parse.ts.
 - src/app/api/powerbi/refresh/route.ts.
-- Forecast_delai_reglement/opencell_integration/app.py et prediction_adapter.py.
-- Forecast_delai_reglement/scripts/prepare_first_prospective_closure.py et validate_t15_prospective_closures.py.
+- analyses/Forecast_delai_reglement/opencell_integration/app.py et prediction_adapter.py.
+- analyses/Forecast_delai_reglement/scripts/prepare_first_prospective_closure.py et validate_t15_prospective_closures.py.
 
 **Conclusion :** frontend BIOS natif, orchestration serveur sécurisée et moteur Python séparé avec contrat versionné. Ce guide prépare les travaux ; il ne certifie ni performance nouvelle ni déploiement.
 
@@ -485,3 +485,4 @@ Le module Prediction est désormais visible dans le registre de navigation (`sta
 ## Décision d’intégration pilote — références INT04/INT05
 
 Les références textuelles d’approbation INT04 et INT05 ne sont pas des prérequis bloquants pour le pilote validé par l’encadreur. Le backend peut exécuter le bundle épinglé en mode PAYMENT_PREDICTION_PILOT_MODE=true; les contrôles d’intégrité (hash du manifeste, hash du bundle, parité et invariance des scénarios) restent actifs. La publication externe reste toujours interdite (publicationAuthorized=false). Les références peuvent être ajoutées ultérieurement à des fins de traçabilité.
+

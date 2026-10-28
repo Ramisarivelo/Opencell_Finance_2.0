@@ -6,10 +6,10 @@ Date : 26/10/2026. Statut : contrat implémenté et testé ; module non activé.
 
 - `src/modules/payment-prediction/contracts.ts` : schémas Zod stricts, types inférés et invariants relationnels.
 - `contracts/payment-prediction/request.schema.json` et `response.schema.json` : JSON Schema exportés depuis Zod, partagés avec Python.
-- `Forecast_delai_reglement/serving/contracts.py` : validation structurelle et relationnelle sans modèle ni accès aux sources.
+- `analyses/Forecast_delai_reglement/serving/contracts.py` : validation structurelle et relationnelle sans modèle ni accès aux sources.
 - `contracts/payment-prediction/cases.json` : corpus SYNTHÉTIQUE réservé aux tests.
 - Tests TypeScript/Python et script de régénération des schémas.
-- `Forecast_delai_reglement/requirements-serving.txt` : dépendance jsonschema, sans ajouter Pydantic ni service HTTP.
+- `analyses/Forecast_delai_reglement/requirements-serving.txt` : dépendance jsonschema, sans ajouter Pydantic ni service HTTP.
 
 Version du contrat : `payment-prediction/1.0.0`. Les schémas refusent les champs inconnus, les conversions implicites de booléens/nombres et les versions non supportées. Les objets d’entrée ne sont pas modifiés.
 
@@ -135,3 +135,4 @@ Pour la régression complète, utiliser si nécessaire un répertoire --basetemp
 Pour INT02 : compléter et contrôler les sources Forecast (identifiants, statut, devise, dates et attributs de clé), documenter les alias réellement observés et conserver les cas incomplets dans une revue d’import. Aucun alias paid=false ou client stable n’a été supposé dans INT01.
 
 Pour INT04 : obtenir le vrai manifeste approuvé, sa version de variables/règles, son artefact et une référence de parité numérique. Les bundles copiés et le sélecteur development_only ne permettent pas, seuls, de déclarer un moteur publiable. Cette condition n’empêche pas de valider les schémas INT01 ; elle interdit de prétendre que le modèle lui-même a été activé ou validé par ces tests.
+

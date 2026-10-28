@@ -40,7 +40,7 @@ export const SECTIONS: ModuleSection[] = [
     id: "collection",
     modules: [
       { key: "overdue", href: "/retards", icon: "clock-alert", status: "live" },
-      { key: "prediction", href: "/prediction", icon: "sparkles", status: "live" },
+      { key: "prediction", href: "/prediction", icon: "sparkles", status: "soon" },
     ],
   },
   {

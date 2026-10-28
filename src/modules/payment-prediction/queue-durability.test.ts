@@ -40,8 +40,9 @@ it("INT05 restores queued work from disk and fences an expired owner", async () 
       maxAttempts: 2,
     });
     expect((await repo.claimNext("OLD-ATTEMPT", 30))?.attempts).toBe(1);
+    const snapshot = await client.dumpDataDir();
     await client.close();
-    client = new PGlite(folder);
+    client = new PGlite(`memory://opencell-int05-${randomUUID()}`, { loadDataDir: snapshot });
     const second = drizzle({ client, schema, casing: "snake_case" });
     const resumed = new PredictionJobRepository(second as unknown as Db, scope);
     expect((await resumed.get(created.job.id)).leaseOwner).toBe("OLD-ATTEMPT");

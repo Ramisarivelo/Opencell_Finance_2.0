@@ -417,3 +417,114 @@ export function mapPredictionSources(
     },
   };
 }
+
+/** T03 : normalisation et grain facture pour la source PostgreSQL BIOS. */
+export type DatabaseHistoryInvoice = {
+  source: "Legacy" | "Pennylane";
+  invoiceId: string;
+  clientId: string;
+  invoiceDate: string;
+  datePaid: string | null;
+  paymentStatus: "Paid" | "Unpaid";
+  lineCount: number;
+};
+export type DatabaseForecastEvent = {
+  eventId: string;
+  scenario: string;
+  clientId: string;
+  invoiceId: string | null;
+  invoiceDate: string;
+  revenueCategory: string | null;
+  paymentTerms: string | null;
+};
+export const normalizePredictionClient = (value: string | null | undefined) =>
+  (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
+const databaseText = (value: unknown) => {
+  const text = String(value ?? "").trim();
+  return text || null;
+};
+const databaseDate = (value: unknown) => databaseText(value)?.slice(0, 10) ?? null;
+const databaseIdentity = (row: RawRow) =>
+  [
+    row["End customer"],
+    row["Short code"],
+    row["Long code"],
+    row.Project,
+    row["Period start date"],
+    row["Period end date"],
+    row["Invoice date"],
+    row["Due date"],
+    row["Payment terms"],
+  ]
+    .map((value) => databaseText(value)?.toLocaleLowerCase("fr-FR") ?? "__MISSING__")
+    .join("|");
+export function dedupeDatabaseHistory(rows: RawRow[]): { rows: DatabaseHistoryInvoice[]; collapsed: number } {
+  const invoices = new Map<string, DatabaseHistoryInvoice>();
+  for (const row of rows) {
+    const source = databaseText(row.Source);
+    if (source !== "Legacy" && source !== "Pennylane") continue;
+    const invoiceId = databaseText(row["Invoice ID"]);
+    const invoiceDate = databaseDate(row["Invoice date"]);
+    const clientId = normalizePredictionClient(
+      databaseText(row["End customer"]) ?? databaseText(row["Billable customer"]),
+    );
+    if (!invoiceId || !invoiceDate || !clientId) continue;
+    const key = `${source}|${invoiceId}`;
+    const current = invoices.get(key);
+    if (current) {
+      current.lineCount += 1;
+      continue;
+    }
+    const datePaid = databaseDate(row["Date paid"]);
+    invoices.set(key, {
+      source,
+      invoiceId,
+      clientId,
+      invoiceDate,
+      datePaid,
+      paymentStatus:
+        datePaid || databaseText(row["Payment status"])?.toLowerCase() === "paid" ? "Paid" : "Unpaid",
+      lineCount: 1,
+    });
+  }
+  return { rows: [...invoices.values()], collapsed: rows.length - invoices.size };
+}
+export function dedupeDatabaseForecast(rows: RawRow[]): { rows: DatabaseForecastEvent[]; collapsed: number } {
+  const events = new Map<string, DatabaseForecastEvent>();
+  for (const row of rows) {
+    const source = databaseText(row.Source)?.toLowerCase();
+    const scenario = databaseText(row.Scenario);
+    const invoiceDate = databaseDate(row["Invoice date"]);
+    const clientId = normalizePredictionClient(
+      databaseText(row["End customer"]) ?? databaseText(row["Billable customer"]),
+    );
+    if (source !== "forecast" || !scenario || !invoiceDate || !clientId) continue;
+    const eventId = `evt-v2:${databaseIdentity(row)}`;
+    const pair = `${eventId}|${scenario.toLocaleLowerCase("fr-FR")}`;
+    if (events.has(pair)) continue;
+    events.set(pair, {
+      eventId,
+      scenario,
+      clientId,
+      invoiceId: databaseText(row["Invoice ID"]),
+      invoiceDate,
+      revenueCategory: databaseText(row["Revenue category"]),
+      paymentTerms: databaseText(row["Payment terms"]),
+    });
+  }
+  return { rows: [...events.values()], collapsed: rows.length - events.size };
+}
+export function databaseSourceCoverage(historyRows: RawRow[], forecastRows: RawRow[]) {
+  const history = dedupeDatabaseHistory(historyRows),
+    forecast = dedupeDatabaseForecast(forecastRows);
+  return {
+    historyRowsRead: historyRows.length,
+    historyInvoices: history.rows.length,
+    forecastRowsRead: forecastRows.length,
+    forecastEvents: forecast.rows.length,
+    historySources: [...new Set(history.rows.map((row) => row.source))].sort(),
+    scenarios: [...new Set(forecast.rows.map((row) => row.scenario))].sort(),
+    duplicateHistoryRowsCollapsed: history.collapsed,
+    duplicateForecastRowsCollapsed: forecast.collapsed,
+  };
+}

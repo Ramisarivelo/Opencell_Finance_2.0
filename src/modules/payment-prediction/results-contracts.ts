@@ -96,6 +96,24 @@ export const ResultsPageSchema = z
       review: z.number().int().nonnegative(),
       unavailable: z.number().int().nonnegative(),
       outOfScope: z.number().int().nonnegative(),
+      clientsCovered: z.number().int().nonnegative().optional().default(0),
+      methodDistribution: z
+        .array(z.strictObject({ method: z.string().min(1), events: z.number().int().nonnegative() }))
+        .optional()
+        .default([]),
+      globalMedianDelayDays: z.number().finite().nonnegative().nullable().optional().default(null),
+      monthlyReceipts: z
+        .array(
+          z.strictObject({
+            month: z.string().regex(/^\d{4}-\d{2}$/),
+            scenario: z.string(),
+            currency: z.string().nullable(),
+            rows: z.number().int().nonnegative(),
+            amountExVat: money,
+          }),
+        )
+        .optional()
+        .default([]),
       amounts: z.array(
         z.strictObject({
           scenario: z.string(),

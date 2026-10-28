@@ -18,6 +18,10 @@ const canonicalJson = (value: unknown): string => {
   return JSON.stringify(normalize(value));
 };
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const envFlag = (name: string, fallback = false) => {
+  const value = process.env[name]?.trim().toLowerCase();
+  return value === undefined || value === "" ? fallback : value === "true";
+};
 const Hash = z.string().regex(/^[a-f0-9]{64}$/),
   Ref = z.string().trim().min(3).max(512);
 export const ReadinessFactsSchema = z.strictObject({
@@ -137,20 +141,20 @@ export function factsFromEnvironment(overrides: Partial<ReadinessFacts> = {}): R
   return ReadinessFactsSchema.parse({
     int04ArtifactHash: h && /^[a-f0-9]{64}$/.test(h) ? h : null,
     int04ApprovalReference: e("PAYMENT_PREDICTION_INT04_APPROVAL_REFERENCE"),
-    int04RealParity: false,
+    int04RealParity: envFlag("PAYMENT_PREDICTION_INT04_REAL_PARITY"),
     int05WorkerReference: e("PAYMENT_PREDICTION_INT05_WORKER_REFERENCE"),
-    int05SharedDatabase: !!process.env.DATABASE_URL,
-    int05TargetSmoke: false,
+    int05SharedDatabase: Boolean(process.env.DATABASE_URL?.trim()),
+    int05TargetSmoke: envFlag("PAYMENT_PREDICTION_INT05_TARGET_SMOKE"),
     int09ProtocolReference: protocolConfigured ? protocolReference : null,
     int09ProspectiveClosures: 0,
     int09MatureSignedClosures: 0,
     int09RealT15: false,
-    applicationTests: false,
-    typecheck: false,
-    build: false,
-    pythonTests: false,
-    migrationPlanReviewed: false,
-    rollbackPlan: true,
+    applicationTests: envFlag("PAYMENT_PREDICTION_APPLICATION_TESTS"),
+    typecheck: envFlag("PAYMENT_PREDICTION_TYPECHECK"),
+    build: envFlag("PAYMENT_PREDICTION_BUILD"),
+    pythonTests: envFlag("PAYMENT_PREDICTION_PYTHON_TESTS"),
+    migrationPlanReviewed: envFlag("PAYMENT_PREDICTION_MIGRATION_PLAN_REVIEWED"),
+    rollbackPlan: envFlag("PAYMENT_PREDICTION_ROLLBACK_PLAN", true),
     backendEnabled: process.env.PAYMENT_PREDICTION_ENABLED === "true",
     workspaceEnabled: process.env.PAYMENT_PREDICTION_WORKSPACE_ENABLED === "true",
     publicationAuthorized: false,

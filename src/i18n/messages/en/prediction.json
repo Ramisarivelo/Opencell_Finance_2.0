@@ -98,6 +98,11 @@
     "page": "Page {page} of {pages} · {rows, plural, one {# matching row} other {# matching rows}}",
     "run": "Selected run: {id}",
     "countsHint": "{rows, plural, one {# matching row} other {# matching rows}} out of {all} frozen rows. Counts represent distinct events across the selected scenarios.",
+    "kpis": {
+      "clientsCovered": "Covered clients",
+      "globalMedian": "Global median delay",
+      "methods": "Method distribution"
+    },
     "counts": {
       "events": "Matching events",
       "estimated": "Estimated",
@@ -140,6 +145,10 @@
     "notProvided": "Not supplied",
     "confidenceHint": "This indicator is not automatically the probability of paying on the exact displayed date. Missing values are not replaced with zero.",
     "versions": "Versions · model: {model} · rules: {rules} · features: {features}",
+    "monthlyTitle": "Expected monthly cash receipts",
+    "monthlyHint": "Ex-VAT amounts grouped by estimated payment month, scenario and currency. Missing amounts remain explicit.",
+    "month": "Month",
+    "rows": "Rows",
     "amountsTitle": "Amounts by scenario and currency",
     "amountsHint": "Matching result amounts, separated by source label and currency. No total combines scenarios or currencies. Missing amounts are excluded from sums.",
     "missingAmounts": "Unspecified amounts: {count}",
@@ -295,3 +304,5 @@
     }
   }
 }
+
+

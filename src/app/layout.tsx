@@ -7,18 +7,9 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
-// Charte BIOS Glass Corporate : Schibsted Grotesk (titres, texte), IBM Plex Mono (chiffres).
-const schibsted = Schibsted_Grotesk({
-  variable: "--font-schibsted",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const plexMono = IBM_Plex_Mono({
-  variable: "--font-plex-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
+// Charte BIOS Glass Corporate : polices locales avec fallback système, sans dépendance réseau au build.
+const schibsted = { variable: "font-schibsted" };
+const plexMono = { variable: "font-plex-mono" };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("shell");
