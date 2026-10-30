@@ -118,12 +118,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "CLIENT_MEDIAN",
-                  "COX",
-                  "RSF",
-                  "APPROVED_FALLBACK"
-                ]
+                "enum": ["CLIENT_MEDIAN", "COX", "RSF", "APPROVED_FALLBACK"]
               },
               {
                 "type": "null"
@@ -132,12 +127,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "ESTIMATED",
-              "REVIEW",
-              "UNAVAILABLE",
-              "OUT_OF_SCOPE"
-            ]
+            "enum": ["ESTIMATED", "REVIEW", "UNAVAILABLE", "OUT_OF_SCOPE"]
           },
           "reasonCodes": {
             "type": "array",
@@ -180,11 +170,7 @@
                     "type": "boolean"
                   }
                 },
-                "required": [
-                  "kind",
-                  "value",
-                  "calibrated"
-                ],
+                "required": ["kind", "value", "calibrated"],
                 "additionalProperties": false
               },
               {
@@ -213,11 +199,7 @@
                     "exclusiveMaximum": 1
                   }
                 },
-                "required": [
-                  "lower",
-                  "upper",
-                  "level"
-                ],
+                "required": ["lower", "upper", "level"],
                 "additionalProperties": false
               },
               {

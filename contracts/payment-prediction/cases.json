@@ -4041,9 +4041,7 @@
             "predictedDelayDays": null,
             "method": null,
             "status": "REVIEW",
-            "reasonCodes": [
-              "MISSING_EVIDENCE"
-            ],
+            "reasonCodes": ["MISSING_EVIDENCE"],
             "historyInvoiceCount": 1,
             "confidence": null,
             "interval": null,
@@ -4061,9 +4059,7 @@
             "predictedDelayDays": null,
             "method": null,
             "status": "REVIEW",
-            "reasonCodes": [
-              "MISSING_EVIDENCE"
-            ],
+            "reasonCodes": ["MISSING_EVIDENCE"],
             "historyInvoiceCount": 1,
             "confidence": null,
             "interval": null,
@@ -4115,9 +4111,7 @@
             "predictedDelayDays": null,
             "method": null,
             "status": "REVIEW",
-            "reasonCodes": [
-              "MISSING_EVIDENCE"
-            ],
+            "reasonCodes": ["MISSING_EVIDENCE"],
             "historyInvoiceCount": 1,
             "confidence": null,
             "interval": null,
