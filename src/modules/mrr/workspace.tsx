@@ -83,6 +83,7 @@ import {
 } from "./server/actions";
 import type { VersionListItem } from "./server/repository";
 import { AddYearDialog } from "./ui/add-year-dialog";
+import { ClientsView } from "./ui/clients-view";
 import { ClosingDialog } from "./ui/closing-dialog";
 import { CreateDialog } from "./ui/create-dialog";
 import { Dashboard } from "./ui/dashboard";
@@ -644,7 +645,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
 
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
             <TabsList variant="line" className="h-9 border-b">
-              {["dashboard", "lines", "ps", "history"].map((key) => (
+              {["dashboard", "lines", "clients", "ps", "history"].map((key) => (
                 <TabsTrigger key={key} value={key} className="flex-none px-3">
                   {t(`workspace.tabs.${key}`)}
                 </TabsTrigger>
@@ -677,6 +678,7 @@ export function MrrWorkspace({ initialVersionId }: { initialVersionId?: string |
               onSave={saveEdit}
             />
           )}
+          {tab === "clients" && <ClientsView lines={lines} computed={computed} year={selectedYear} />}
           {tab === "ps" && (
             <PsView
               data={data}

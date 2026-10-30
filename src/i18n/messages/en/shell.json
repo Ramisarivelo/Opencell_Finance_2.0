@@ -19,7 +19,7 @@
     },
     "modules": {
       "mrr": {
-        "title": "Create / manage my MRR",
+        "title": "Revenue forecast",
         "summary": "Manage MRR by scenario: KPIs, monthly bridge and movements."
       },
       "billing": {

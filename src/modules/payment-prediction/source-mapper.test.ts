@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_LIMITS, type RawRow, rowsHash } from "./source-extraction";
 import { mapPredictionSources } from "./source-mapper";
+import { type RawRow, rowsHash } from "./source-rows";
 import { CLIENTS, CLOSING, raw } from "./source-test-fixtures";
 
 const context = {
@@ -28,11 +28,7 @@ function map(h: RawRow[] = [], f: RawRow[] = [], clients = CLIENTS) {
     partitions: 1,
     sha256: rowsHash(rows),
   });
-  return mapPredictionSources(
-    { history: scope(h), forecast: scope(f), queries: 0, limits: DEFAULT_LIMITS },
-    context,
-    clients,
-  );
+  return mapPredictionSources({ history: scope(h), forecast: scope(f) }, context, clients);
 }
 describe("INT02 mapping (synthetic fixtures)", () => {
   it("conserves common identity across scenarios despite amount/key changes", () => {

@@ -26,14 +26,65 @@ const config: PredictionCreationConfig = {
 const editor = { email: "editor@synthetic.example", role: "editor" as const };
 const viewer = { email: "viewer@synthetic.example", role: "viewer" as const };
 
+async function seedSources(target: Db) {
+  await target
+    .insert(schema.factRevenueSnapshot)
+    .values({ fetchedBy: "test@synthetic.example", datasetId: "SYNTHETIC", rowCount: 0 });
+  const runId = randomUUID();
+  await target.insert(schema.billingRevenueRun).values({
+    id: runId,
+    createdBy: "test@synthetic.example",
+    closingMonth: "2026-06",
+    sourceKind: "import",
+    sourceRef: "synthetic.xlsx",
+    options: {} as never,
+    status: "active",
+  });
+  await target.insert(schema.billingRevenueLine).values({ runId, lineNo: 1, scenario: "BC" });
+}
+
 beforeAll(async () => {
   await client.exec("CREATE ROLE powerbi_reader");
   const typed = drizzle({ client, schema, casing: "snake_case" });
   await migrate(typed, { migrationsFolder: "drizzle" });
   db = typed as unknown as Db;
+  await seedSources(db);
 }, 30_000);
 afterAll(async () => {
   await client.close();
+});
+
+describe("Sources lues en base", () => {
+  it("refuse de mettre en file sans Fact_Revenue ni facturation publiée", async () => {
+    const empty = new PGlite();
+    try {
+      await empty.exec("CREATE ROLE powerbi_reader");
+      const typed = drizzle({ client: empty, schema, casing: "snake_case" });
+      await migrate(typed, { migrationsFolder: "drizzle" });
+      const bare = typed as unknown as Db;
+      await expect(queuePredictionRun(bare, config, editor, "2026-09-30")).rejects.toMatchObject({
+        code: "FACT_REVENUE_MISSING",
+      });
+      await bare
+        .insert(schema.factRevenueSnapshot)
+        .values({ fetchedBy: "test@synthetic.example", datasetId: "SYNTHETIC", rowCount: 0 });
+      await expect(queuePredictionRun(bare, config, editor, "2026-09-30")).rejects.toMatchObject({
+        code: "FORECAST_NOT_PUBLISHED",
+      });
+    } finally {
+      await empty.close();
+    }
+  }, 30_000);
+
+  it("crée un nouveau traitement après une actualisation de Fact_Revenue", async () => {
+    const before = await queuePredictionRun(db, config, editor, "2026-06-30");
+    await db
+      .insert(schema.factRevenueSnapshot)
+      .values({ fetchedBy: "test@synthetic.example", datasetId: "SYNTHETIC", rowCount: 0 });
+    const after = await queuePredictionRun(db, config, editor, "2026-06-30");
+    expect(after.reused).toBe(false);
+    expect(after.runId).not.toBe(before.runId);
+  });
 });
 
 describe("INT05 API service contract", () => {

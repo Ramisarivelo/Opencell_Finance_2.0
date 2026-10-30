@@ -1,6 +1,6 @@
 /**
  * DÉVELOPPEMENT UNIQUEMENT : charge un Fact_Revenue SYNTHÉTIQUE (aucune donnée réelle) dans la base
- * locale PGlite (`.pglite/`) pour tester le module « Créer / gérer mon MRR » sans Power BI.
+ * locale PGlite (`.pglite/`) pour tester le module « Prévision de revenus » sans Power BI.
  *
  *   pnpm exec tsx --conditions react-server scripts/dev-seed-fact-revenue.ts
  *

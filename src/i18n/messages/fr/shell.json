@@ -19,7 +19,7 @@
     },
     "modules": {
       "mrr": {
-        "title": "Créer / gérer mon MRR",
+        "title": "Prévision de revenus",
         "summary": "Pilotez le MRR par scénario : KPI, pont mensuel et mouvements."
       },
       "billing": {

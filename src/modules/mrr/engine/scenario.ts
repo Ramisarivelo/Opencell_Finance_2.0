@@ -1,5 +1,6 @@
 import { type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
+import { norm } from "@/lib/core/text";
 import type { MrrInputRow } from "./calculate";
 import { buildCodeSeries, type CodeSeries, type DaxClass, isMovementClass } from "./codes";
 import type { Horizon, MrrLine, PsRow } from "./model";
@@ -521,4 +522,83 @@ export function carryOverLines(computation: ScenarioComputation, lines: MrrLine[
 export function lineValue(line: MrrLine, month: IsoMonth): Dec {
   const raw = line.values[month];
   return raw ? new D(raw) : ZERO;
+}
+
+/** Pont annuel d'un client : mêmes colonnes que le pont mensuel, cumulées sur l'exercice. */
+export type ClientBridge = {
+  /** Clé de regroupement (nom normalisé : casse, accents et ponctuation ignorés). */
+  key: string;
+  client: string;
+  opening: Dec;
+  newMrr: Dec;
+  reactivation: Dec;
+  upsell: Dec;
+  downsell: Dec;
+  churn: Dec;
+  closing: Dec;
+  lines: number;
+};
+
+/**
+ * Pont de l'exercice par client, à partir des parts de chaque ligne (`lineRows`) : ouverture au
+ * premier mois, mouvements cumulés, clôture au dernier mois. La somme des clients égale le pont
+ * annuel (`yearKpis`). Trié par MRR de clôture décroissant ; les clients sans MRR ni mouvement
+ * sur l'exercice sont omis.
+ */
+export function clientBridges(
+  computation: ScenarioComputation,
+  lines: MrrLine[],
+  year: number,
+): ClientBridge[] {
+  const months = computation.months.filter((m) => m.startsWith(`${year}-`));
+  const first = months[0];
+  const last = months[months.length - 1];
+  if (!first || !last) return [];
+  const byClient = new Map<string, ClientBridge>();
+  for (const line of lines) {
+    const rows = computation.lineRows.get(line.id);
+    if (!rows) continue;
+    const key = norm(line.client) || line.client.trim();
+    let entry = byClient.get(key);
+    if (!entry) {
+      entry = {
+        key,
+        client: line.client.trim(),
+        opening: ZERO,
+        newMrr: ZERO,
+        reactivation: ZERO,
+        upsell: ZERO,
+        downsell: ZERO,
+        churn: ZERO,
+        closing: ZERO,
+        lines: 0,
+      };
+      byClient.set(key, entry);
+    }
+    entry.lines += 1;
+    for (const row of rows) {
+      if (row.period < first || row.period > last) continue;
+      if (row.period === first) entry.opening = entry.opening.plus(row.previousMrr);
+      if (row.period === last) entry.closing = entry.closing.plus(row.mrr);
+      entry.newMrr = entry.newMrr.plus(row.newMrr);
+      entry.reactivation = entry.reactivation.plus(row.reactivation);
+      entry.upsell = entry.upsell.plus(row.upsell);
+      entry.downsell = entry.downsell.plus(row.downsell);
+      entry.churn = entry.churn.plus(row.churn);
+    }
+  }
+  return [...byClient.values()]
+    .filter(
+      (c) =>
+        !c.opening
+          .abs()
+          .plus(c.closing.abs())
+          .plus(c.newMrr.abs())
+          .plus(c.reactivation.abs())
+          .plus(c.upsell.abs())
+          .plus(c.downsell.abs())
+          .plus(c.churn.abs())
+          .eq(0),
+    )
+    .sort((a, b) => b.closing.comparedTo(a.closing) || a.client.localeCompare(b.client));
 }

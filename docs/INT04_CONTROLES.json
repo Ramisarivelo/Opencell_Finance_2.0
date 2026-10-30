@@ -14,12 +14,8 @@
   },
   "technicalParity": {
     "population": "SYNTHETIC_TEST_ONLY",
-    "methods": [
-      "CLIENT_MEDIAN",
-      "COX",
-      "RSF"
-    ],
-    "delayAbsoluteToleranceDays": 1e-09,
+    "methods": ["CLIENT_MEDIAN", "COX", "RSF"],
+    "delayAbsoluteToleranceDays": 1e-9,
     "calendarDates": "EXACT"
   },
   "realArtifactParity": "NOT_EXECUTED_NO_APPROVED_MANIFEST",
@@ -46,4 +42,3 @@
   ],
   "warning": "Pandas 2.3.3 / NumPy 2.5.3 emit timedelta deprecation warnings in native research code; current tests pass. Revalidate any dependency upgrade."
 }
-

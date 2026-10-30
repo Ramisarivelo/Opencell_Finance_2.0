@@ -572,6 +572,7 @@
     },
     "bridge": {
       "title": "Pont du MRR {year}",
+      "total": "Total {year}",
       "hint": "Cliquez sur un mouvement d'un mois de prévision pour l'ajouter, le modifier ou le supprimer.",
       "yearAria": "Exercice du pont",
       "actualLocked": "Réel verrouillé",
@@ -727,7 +728,7 @@
     "deleteDraftText": "Le brouillon de la clôture {month} sera supprimé avec ses modifications. Cette action est définitive ; le mois est de nouveau libre pour un nouveau MRR."
   },
   "workspace": {
-    "title": "Créer / gérer mon MRR",
+    "title": "Prévision de revenus",
     "descriptionVersion": "Pilotez vos prévisions : du mouvement mensuel au revenu annuel.",
     "descriptionList": "Vos versions du MRR : reprenez un brouillon, faites évoluer une version validée ou démarrez un nouveau mois de clôture.",
     "operationFailed": "Opération impossible.",
@@ -763,6 +764,7 @@
     "tabs": {
       "dashboard": "Tableau de bord",
       "lines": "Lignes MRR",
+      "clients": "Clients",
       "ps": "Professional Services",
       "history": "Historique et contrôles"
     },
@@ -949,6 +951,19 @@
       "Semi-annual": "Semestrielle",
       "Annual": "Annuelle"
     }
+  },
+  "clients": {
+    "title": "MRR par client {year}",
+    "hint": "Pont de l'exercice pour chaque client : ouverture, mouvements cumulés et clôture. Le total reprend le pont mensuel.",
+    "searchLabel": "Rechercher un client",
+    "searchPlaceholder": "Nom du client…",
+    "client": "Client",
+    "lines": "Lignes",
+    "opening": "Ouverture {year}",
+    "closing": "Clôture {year}",
+    "total": "Total ({count, plural, one {# client} other {# clients}})",
+    "empty": "Aucun client dans ce scénario.",
+    "emptySearch": "Aucun client ne correspond à la recherche."
   },
   "lines": {
     "title": "Lignes MRR {year}",

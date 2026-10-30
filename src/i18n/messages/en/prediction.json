@@ -7,10 +7,10 @@
   "pendingTitle": "Launch unavailable: validations pending",
   "pendingBody": "The approved engine and the worker on its target host still require validation. You can prepare a closing month or inspect an existing run.",
   "sourceTitle": "Data source",
-  "sourceName": "Power BI · Fact_Revenue",
-  "sourceBadge": "Deferred refresh",
-  "sourceBody": "Actual historical invoices provide the reference. Prediction covers future unpaid Forecast events only; their scenarios share the same expected date.",
-  "snapshotNote": "An authorized launch will extract and freeze the data. This screen does not certify real-time synchronization.",
+  "sourceName": "Application database · Invoices (Fact_Revenue) and billing forecast",
+  "sourceBadge": "Data frozen at launch",
+  "sourceBody": "Actual history comes from the latest Fact_Revenue snapshot (Data page). Planned invoices come from the billing base published for the closing month, or the latest month published before it, across all scenarios. A planned invoice gets the same expected date in every scenario.",
+  "snapshotNote": "At launch, this data is read and frozen for the run. After refreshing invoices or publishing again, rerun the month to take it into account.",
   "closingTitle": "Prepare a closing",
   "month": "Closing month",
   "monthHint": "Choose a month; its final calendar day will be used. Overdue invoices remain in their dedicated module.",
@@ -68,7 +68,9 @@
     "approval": "The approved engine is unavailable or its checks failed. Ask for the manifest and parity reference to be verified.",
     "configuration": "The service configuration must be checked by the administrator.",
     "terminal": "The run has already ended. Refresh its status before any other action.",
-    "source": "Extraction or source checks failed. Ask for Power BI sources and permissions to be verified.",
+    "factRevenueMissing": "No Fact_Revenue invoices in the database. Refresh invoices from the Data page, then rerun.",
+    "forecastNotPublished": "No billing base published for this month or before. Publish it from the Billing page, then rerun.",
+    "source": "Reading the data failed or it changed while being read. Rerun the month.",
     "unknown": "The operation failed. Refresh the status; if the problem persists, share the technical code with your administrator.",
     "retry": "The service requested a delay. The authorized retry is scheduled; check the status and next attempt.",
     "resultsNotReady": "The run must be completed before its results can be viewed.",
@@ -214,7 +216,7 @@
   },
   "monitoring": {
     "title": "Prospective monitoring and T15 reconciliation",
-    "boundary": "Compare frozen estimates with actual payments in a later archived Power BI extraction. Replays do not validate T15. This page certifies neither engine reliability nor publication.",
+    "boundary": "Compare frozen estimates with actual payments from a later run (refreshed Fact_Revenue). Replays do not validate T15. This page certifies neither engine reliability nor publication.",
     "loading": "Reading or checking reconciliation…",
     "missing": "Not available",
     "yes": "Ready for governance review",
@@ -304,5 +306,3 @@
     }
   }
 }
-
-

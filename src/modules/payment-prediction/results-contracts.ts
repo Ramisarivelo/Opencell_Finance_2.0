@@ -1,6 +1,6 @@
 /** INT07 browser-safe read models. They contain no paid-date label or source archive. */
 import { z } from "zod";
-import { aliasTable, SCENARIO_ALIASES, scenarioFor } from "@/modules/billing/engine/scenarios";
+import { aliasTable, ORDER, SCENARIO_ALIASES, scenarioFor } from "@/modules/billing/engine/scenarios";
 import { ResponseShape } from "./contracts";
 
 const aliases = aliasTable([
@@ -11,12 +11,15 @@ const aliases = aliasTable([
   ["Sales Funnels", "SF"],
   ["SalesFunnels", "SF"],
 ]);
-export function resultScenarioGroup(value: string): "BC" | "SF" | null {
+/** Scénarios de la base de facturation (BC, SF, MC, WC), désormais source du prévisionnel. */
+export const RESULT_SCENARIOS = ORDER;
+export type ResultScenario = (typeof ORDER)[number];
+export function resultScenarioGroup(value: string): ResultScenario | null {
   const code = scenarioFor(value, aliases);
-  return code === "BC" || code === "SF" ? code : null;
+  return (ORDER as readonly string[]).includes(code ?? "") ? (code as ResultScenario) : null;
 }
 export const ResultFiltersSchema = z.strictObject({
-  scenario: z.enum(["ALL", "BC", "SF"]).default("ALL"),
+  scenario: z.enum(["ALL", ...ORDER]).default("ALL"),
   q: z
     .string()
     .trim()
@@ -69,7 +72,7 @@ export const ResultViewRowSchema = ResponseShape.shape.rows.element
       .regex(/^[A-Z]{3}$/)
       .nullable(),
     baseAmountExVat: money,
-    scenarioGroup: z.enum(["BC", "SF"]).nullable(),
+    scenarioGroup: z.enum(ORDER).nullable(),
   });
 export type ResultViewRow = z.infer<typeof ResultViewRowSchema>;
 export const ResultsPageSchema = z

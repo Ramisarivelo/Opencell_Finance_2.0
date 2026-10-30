@@ -1,40 +1,165 @@
 import "server-only";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/lib/db";
-import { databaseSourceCoverage, dedupeDatabaseForecast, dedupeDatabaseHistory } from "./source-mapper";
+import { and, asc, desc, eq, inArray, lte, max } from "drizzle-orm";
+import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
+import { type IsoDate, monthOf } from "@/lib/core/dates";
+import type { Db } from "@/lib/db";
+import { billingRevenueActive, factRevenueSnapshot } from "@/lib/db/schema";
+import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
+import { PredictionSourceError } from "./errors";
+import { type ExtractedSources, type RawRow, sourceScope } from "./source-rows";
 
-/** Canonical PR25 PostgreSQL reader, aliased to the prediction source contract. */
-export async function readPredictionDatabaseSource(closingDate: string) {
-  const db = await getDb();
-  const historyResult = await db.execute(sql`
-    select l.source, l.invoice_id as "Invoice ID", l.end_customer as "End customer",
-           l.billable_customer as "Billable customer", l.invoice_date as "Invoice date",
-           l.date_paid as "Date paid", l.payment_status as "Payment status",
-           l.invoice_line_id as "Invoice Line ID", l.long_code as "Long code",
-           l.revenue_category as "Revenue category", l.payment_terms as "Payment terms"
-    from fact_revenue_line l
-    join fact_revenue_snapshot s on s.id = l.snapshot_id
-    where l.source in ('Legacy', 'Pennylane')
-      and l.invoice_date is not null and l.invoice_date <= ${closingDate}::date
-  `);
-  const forecastResult = await db.execute(sql`
-    select invoice_id as "Invoice ID", end_customer as "End customer",
-           billable_customer as "Billable customer", short_code as "Short code",
-           long_code as "Long code", project as "Project", scenario as "Scenario",
-           invoice_date as "Invoice date", period_start_date as "Period start date",
-           period_end_date as "Period end date", due_date as "Due date",
-           payment_terms as "Payment terms", revenue_category as "Revenue category",
-           revenue_sub_category as "Revenue sub-category", source as "Source",
-           payment_status as "Payment status", trans_type as "TransType"
-    from billing_revenue_active
-    where source = 'Forecast' and invoice_date is not null
-      and invoice_date > ${closingDate}::date
-      and lower(coalesce(payment_status, 'unpaid')) in ('unpaid', 'false', '0')
-  `);
-  const historyRows = ((historyResult as { rows?: unknown[] }).rows ?? []) as Record<string, unknown>[];
-  const forecastRows = ((forecastResult as { rows?: unknown[] }).rows ?? []) as Record<string, unknown>[];
-  const history = dedupeDatabaseHistory(historyRows);
-  const forecast = dedupeDatabaseForecast(forecastRows);
-  return { closingDate, historicalInvoices: history.rows, forecastEvents: forecast.rows,
-    coverage: databaseSourceCoverage(historyRows, forecastRows), publicationAuthorized: false as const };
+/**
+ * Sources lues dans la base de l'application, jamais dans Power BI ni dans un fichier :
+ * - historique : dernier instantané Fact_Revenue (lignes Pennylane et Legacy, une par ligne de facture) ;
+ * - prévisionnel : publication billing active du mois de clôture (ou du dernier mois publié avant),
+ *   tous scénarios confondus.
+ */
+export type DatabaseSources = ExtractedSources & {
+  datasetId: string;
+  startedAt: string;
+  finishedAt: string;
+  refreshStamp: string;
+  consistency: "DATABASE_SNAPSHOT";
+};
+
+/** Identité des données utilisées pour un arrêté : change dès qu'on actualise Fact_Revenue ou republie billing. */
+export type SourceStamp = {
+  factRevenueSnapshotId: string;
+  forecastMonth: string;
+  forecastRunIds: string[];
+};
+
+const REAL_SOURCES = new Set(["pennylane", "legacy"]);
+
+function missing(code: string, text: string, solution: string): never {
+  throw new PredictionSourceError(code, text, solution);
+}
+
+export async function predictionSourceStamp(db: Db, closingDate: IsoDate): Promise<SourceStamp> {
+  const [snapshot] = await db
+    .select({ id: factRevenueSnapshot.id })
+    .from(factRevenueSnapshot)
+    .orderBy(desc(factRevenueSnapshot.fetchedAt))
+    .limit(1);
+  if (!snapshot)
+    missing(
+      "FACT_REVENUE_MISSING",
+      "Aucun instantané Fact_Revenue en base.",
+      "Actualiser les factures depuis la page Données.",
+    );
+  const [{ month }] = await db
+    .select({ month: max(billingRevenueActive.closingMonth) })
+    .from(billingRevenueActive)
+    .where(lte(billingRevenueActive.closingMonth, monthOf(closingDate)));
+  if (!month)
+    missing(
+      "FORECAST_NOT_PUBLISHED",
+      "Aucune facturation prévisionnelle publiée à cet arrêté.",
+      "Publier la base de facturation du mois depuis la page Facturation.",
+    );
+  const runs = await db
+    .selectDistinct({ id: billingRevenueActive.runId })
+    .from(billingRevenueActive)
+    .where(eq(billingRevenueActive.closingMonth, month));
+  return {
+    factRevenueSnapshotId: snapshot.id,
+    forecastMonth: month,
+    forecastRunIds: runs.map((r) => r.id).sort(),
+  };
+}
+
+export function factRevenueRow(line: FactRevenueLine): RawRow {
+  return {
+    "Invoice ID": line.invoiceId || null,
+    "Invoice Line ID": line.invoiceLineId || null,
+    Key: null,
+    "End customer": line.endCustomer,
+    "Billable customer": line.billableCustomer,
+    "Invoice date": line.invoiceDate,
+    "Date paid": line.datePaid,
+    "Due date": line.dueDate,
+    "Payment status": line.paymentStatus,
+    "Payment terms": line.paymentTerms,
+    "Period start date": line.periodStartDate,
+    "Period end date": line.periodEndDate,
+    Project: line.project,
+    "Long code": line.longCode,
+    "Short code": line.shortCode,
+    "Revenue category": line.revenueCategory,
+    "Revenue sub-category": line.revenueSubCategory,
+    Scenario: line.scenario,
+    Source: line.source,
+    TransType: line.transType ?? null,
+    Period: line.period,
+    Currency: line.currency,
+    "Base Amount Ex VAT": line.baseAmountExVat,
+    "Date payment expected": null,
+  };
+}
+
+type ForecastLine = typeof billingRevenueActive.$inferSelect;
+
+export function billingForecastRow(line: ForecastLine): RawRow {
+  return {
+    "Invoice ID": line.invoiceId,
+    "Invoice Line ID": line.invoiceLineId,
+    Key: null,
+    "End customer": line.endCustomer,
+    "Billable customer": line.billableCustomer,
+    "Invoice date": line.invoiceDate,
+    "Date paid": line.datePaid,
+    "Due date": line.dueDate,
+    "Payment status": line.paymentStatus,
+    "Payment terms": line.paymentTerms,
+    "Period start date": line.periodStartDate,
+    "Period end date": line.periodEndDate,
+    Project: line.project,
+    "Long code": line.longCode,
+    "Short code": line.shortCode,
+    "Revenue category": line.revenueCategory,
+    "Revenue sub-category": line.revenueSubCategory,
+    Scenario: line.scenario,
+    Source: line.source,
+    TransType: line.transType,
+    // La base de facturation n'a pas de colonne Period.
+    Period: null,
+    Currency: line.currency,
+    "Base Amount Ex VAT": line.baseAmountExVat,
+    "Date payment expected": line.datePaymentExpected,
+  };
+}
+
+export async function loadDatabaseSources(db: Db, closingDate: IsoDate): Promise<DatabaseSources> {
+  const startedAt = new Date().toISOString();
+  const stamp = await predictionSourceStamp(db, closingDate);
+  const facts = await loadFactRevenue(db);
+  // Une actualisation concurrente changerait l'historique lu : on préfère échouer et relancer.
+  if (facts.snapshot?.id !== stamp.factRevenueSnapshotId)
+    missing(
+      "SOURCE_CHANGED",
+      "Fact_Revenue a été actualisé pendant la lecture.",
+      "Relancer le traitement de l'arrêté.",
+    );
+  const history = facts.lines
+    .filter((line) => REAL_SOURCES.has((line.source ?? "").trim().toLowerCase()))
+    .map(factRevenueRow);
+  const forecastLines = await db
+    .select()
+    .from(billingRevenueActive)
+    .where(
+      and(
+        eq(billingRevenueActive.closingMonth, stamp.forecastMonth),
+        inArray(billingRevenueActive.runId, stamp.forecastRunIds),
+      ),
+    )
+    .orderBy(asc(billingRevenueActive.scenario), asc(billingRevenueActive.lineNo));
+  return {
+    history: sourceScope(history),
+    forecast: sourceScope(forecastLines.map(billingForecastRow)),
+    datasetId: stamp.factRevenueSnapshotId,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    refreshStamp: JSON.stringify(stamp),
+    consistency: "DATABASE_SNAPSHOT",
+  };
 }

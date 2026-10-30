@@ -15,8 +15,8 @@ import {
 } from "@/lib/db/schema";
 import { PredictionRequestSchema } from "./contracts";
 import { canonicalJson, type PrivatePredictionArchives, sha256 } from "./private-archives";
-import type { ExtractedSources } from "./source-extraction";
 import { type ClientDirectory, type MappingContext, mapPredictionSources } from "./source-mapper";
+import type { ExtractedSources } from "./source-rows";
 export type PersistencePrincipal = { email: string; role: Role | null };
 /** Supplied by server wiring (getCurrentUser), never by a request body. */
 export type SessionReader = () => Promise<PersistencePrincipal | null>;
@@ -25,7 +25,7 @@ const ProvenanceSchema = z.strictObject({
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime(),
   refreshStamp: z.string(),
-  consistency: z.literal("COUNTS_AND_REFRESH_HISTORY_ONLY"),
+  consistency: z.literal("DATABASE_SNAPSHOT"),
 });
 export type PreparationInput = {
   sources: ExtractedSources;
@@ -159,8 +159,6 @@ export class PredictionRepository {
         clients: input.clients,
         provenance,
         identityVersion: "evt-v1",
-        limits: input.sources.limits,
-        queries: input.sources.queries,
       },
     };
     // Encryption/validation errors happen before opening a DB transaction.

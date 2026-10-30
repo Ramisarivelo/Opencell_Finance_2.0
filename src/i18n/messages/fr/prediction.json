@@ -7,10 +7,10 @@
   "pendingTitle": "Lancement indisponible : validations en attente",
   "pendingBody": "Le moteur approuvé et le fonctionnement du worker sur son hébergement doivent encore être validés. Vous pouvez préparer la clôture ou consulter un traitement existant.",
   "sourceTitle": "Source des données",
-  "sourceName": "Power BI · Fact_Revenue",
-  "sourceBadge": "Actualisation différée",
-  "sourceBody": "L’historique réel sert de référence. Seuls les événements Forecast futurs impayés sont destinés à la prédiction ; la même date attendue est partagée entre leurs scénarios.",
-  "snapshotNote": "Au lancement autorisé, les données seront extraites et figées. Cet écran ne certifie pas une synchronisation en temps réel.",
+  "sourceName": "Base de l’application · Factures (Fact_Revenue) et facturation prévisionnelle",
+  "sourceBadge": "Données figées au lancement",
+  "sourceBody": "L’historique réel vient du dernier instantané Fact_Revenue (page Données). Les factures prévues viennent de la base de facturation publiée pour le mois de clôture, ou du dernier mois publié avant, tous scénarios confondus. Une même facture prévue reçoit la même date attendue dans chaque scénario.",
+  "snapshotNote": "Au lancement, ces données sont lues et figées pour le traitement. Après une actualisation des factures ou une nouvelle publication, relancez le mois pour en tenir compte.",
   "closingTitle": "Préparer une clôture",
   "month": "Mois de clôture",
   "monthHint": "Choisissez le mois ; sa dernière date calendaire sera utilisée. Les factures en retard restent gérées dans leur module.",
@@ -68,7 +68,9 @@
     "approval": "Le moteur approuvé n’est pas disponible ou sa vérification a échoué. Faites vérifier le manifeste et sa référence de parité.",
     "configuration": "La configuration du service doit être vérifiée par l’administrateur.",
     "terminal": "Le traitement est déjà terminé. Actualisez son état avant toute autre action.",
-    "source": "L’extraction ou ses contrôles ont échoué. Faites vérifier les sources et les autorisations Power BI.",
+    "factRevenueMissing": "Aucune facture Fact_Revenue en base. Actualisez les factures depuis la page Données, puis relancez.",
+    "forecastNotPublished": "Aucune base de facturation publiée pour ce mois ou avant. Publiez-la depuis la page Facturation, puis relancez.",
+    "source": "La lecture des données a échoué ou elles ont changé pendant la lecture. Relancez le traitement du mois.",
     "unknown": "L’opération n’a pas abouti. Actualisez l’état ; si le problème persiste, transmettez le code technique à l’administrateur.",
     "retry": "Le service demande une attente. La reprise autorisée est planifiée ; consultez l’état et la prochaine tentative.",
     "resultsNotReady": "Le traitement doit être terminé avant de consulter ses résultats.",
@@ -214,7 +216,7 @@
   },
   "monitoring": {
     "title": "Suivi prospectif et rapprochement T15",
-    "boundary": "Comparer les estimations gelées aux paiements réels d’une extraction Power BI ultérieure. Les replays ne valident pas T15. Cette page ne certifie ni la fiabilité du moteur ni une publication.",
+    "boundary": "Comparer les estimations gelées aux paiements réels d’un traitement ultérieur (Fact_Revenue actualisé). Les replays ne valident pas T15. Cette page ne certifie ni la fiabilité du moteur ni une publication.",
     "loading": "Lecture ou contrôle du rapprochement…",
     "missing": "Non disponible",
     "yes": "Prêtes pour revue de gouvernance",
@@ -304,5 +306,3 @@
     }
   }
 }
-
-

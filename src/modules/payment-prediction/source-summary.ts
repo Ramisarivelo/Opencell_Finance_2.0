@@ -1,7 +1,7 @@
 import { z } from "zod";
 /** Raw, period-level controls: these totals are NOT invoice/cash totals. */
 import { toDecimal, ZERO } from "@/lib/core/money";
-import type { RawRow } from "./source-extraction";
+import type { RawRow } from "./source-rows";
 export function summarizeSource(rows: RawRow[]) {
   const groups = new Map<
     string,
