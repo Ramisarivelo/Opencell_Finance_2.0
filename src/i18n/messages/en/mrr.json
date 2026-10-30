@@ -572,6 +572,7 @@
     },
     "bridge": {
       "title": "MRR bridge {year}",
+      "total": "Total {year}",
       "hint": "Click a movement in a forecast month to add, edit or delete it.",
       "yearAria": "Bridge fiscal year",
       "actualLocked": "Actual (locked)",
@@ -727,7 +728,7 @@
     "deleteDraftText": "The draft for the {month} closing will be deleted along with its changes. This cannot be undone; the month becomes available again for a new MRR."
   },
   "workspace": {
-    "title": "Create / manage my MRR",
+    "title": "Revenue forecast",
     "descriptionVersion": "Steer your forecasts: from the monthly movement to annual revenue.",
     "descriptionList": "Your MRR versions: resume a draft, evolve a validated version or start a new closing month.",
     "operationFailed": "Operation failed.",
@@ -763,6 +764,7 @@
     "tabs": {
       "dashboard": "Dashboard",
       "lines": "MRR lines",
+      "clients": "Clients",
       "ps": "Professional Services",
       "history": "History and checks"
     },
@@ -949,6 +951,19 @@
       "Semi-annual": "Semi-annual",
       "Annual": "Annual"
     }
+  },
+  "clients": {
+    "title": "MRR by client {year}",
+    "hint": "Fiscal-year bridge for each client: opening, cumulative movements and closing. The total matches the monthly bridge.",
+    "searchLabel": "Search a client",
+    "searchPlaceholder": "Client name…",
+    "client": "Client",
+    "lines": "Lines",
+    "opening": "Opening {year}",
+    "closing": "Closing {year}",
+    "total": "Total ({count, plural, one {# client} other {# clients}})",
+    "empty": "No client in this scenario.",
+    "emptySearch": "No client matches the search."
   },
   "lines": {
     "title": "MRR lines {year}",

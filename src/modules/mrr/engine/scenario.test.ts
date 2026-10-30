@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
+import { type Dec, ZERO } from "@/lib/core/money";
 import { moduleConsolidation } from "./consolidation";
 import { checkVersion } from "./controls";
 import { type EditContext, planEdit, previewImpact } from "./edit";
 import type { MrrLine, PsRow, VersionData } from "./model";
 import { listNegatives, type NegativeAck } from "./negatives";
 import { MovementOperationError } from "./operations";
-import { breakdownSeries, carryOverLines, computeScenario, fiscalYears, yearKpis } from "./scenario";
+import {
+  breakdownSeries,
+  carryOverLines,
+  clientBridges,
+  computeScenario,
+  fiscalYears,
+  yearKpis,
+} from "./scenario";
 
 const horizon = { start: "2025-12", end: "2026-06" };
 const closingMonth = "2026-02";
@@ -101,6 +109,41 @@ describe("pont d'un scénario du module", () => {
     expect(kpis.revenue.licensing.actual.toNumber()).toBe(190 + 220);
     expect(kpis.revenue.ps.actual.toNumber()).toBe(500);
     expect(kpis.revenue.ps.forecast.toNumber()).toBe(250);
+  });
+
+  it("ventile le pont annuel par client, somme = pont de l'exercice", () => {
+    const kpis = yearKpis(computation, ps, 2026);
+    const clients = clientBridges(computation, lines, 2026);
+    const sum = (pick: (c: (typeof clients)[number]) => Dec) =>
+      clients.reduce((acc, c) => acc.plus(pick(c)), ZERO);
+    expect(sum((c) => c.opening).eq(kpis.startMrr)).toBe(true);
+    expect(sum((c) => c.closing).eq(kpis.endMrr)).toBe(true);
+    expect(sum((c) => c.newMrr).eq(kpis.newMrr.total)).toBe(true);
+    expect(sum((c) => c.upsell).eq(kpis.upsell.total)).toBe(true);
+    expect(sum((c) => c.churn).eq(kpis.churn.total)).toBe(true);
+    // Trié par MRR de clôture décroissant ; chaque client reste équilibré.
+    expect(clients.map((c) => c.client)).toEqual(["Client a", "Client b", "Client c", "Client d"]);
+    for (const c of clients) {
+      const bridge = c.opening
+        .plus(c.newMrr)
+        .plus(c.reactivation)
+        .plus(c.upsell)
+        .plus(c.downsell)
+        .plus(c.churn);
+      expect(bridge.eq(c.closing)).toBe(true);
+    }
+  });
+
+  it("regroupe les lignes d'un même client (casse et accents ignorés)", () => {
+    const twin = [
+      line("a", flat("100.00"), { client: "Société Générale" }),
+      line("b", flat("50.00"), { client: "SOCIETE  generale " }),
+    ];
+    const comp = computeScenario(twin, horizon, closingMonth);
+    const clients = clientBridges(comp, twin, 2026);
+    expect(clients).toHaveLength(1);
+    expect(clients[0].lines).toBe(2);
+    expect(clients[0].closing.toNumber()).toBe(150);
   });
 
   it("décompose le MRR en report + mouvements cumulés", () => {
