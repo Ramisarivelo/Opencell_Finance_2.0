@@ -92,6 +92,22 @@ export function syntheticResults(input: ResultFilters = DEFAULT_RESULT_FILTERS):
       review: count("REVIEW"),
       unavailable: count("UNAVAILABLE"),
       outOfScope: count("OUT_OF_SCOPE"),
+      clientsCovered: new Set(all.filter((r) => r.status === "ESTIMATED").map((r) => r.clientId)).size,
+      methodDistribution: [
+        ...new Set(
+          all
+            .filter((r) => r.status === "ESTIMATED")
+            .map((r) => r.method)
+            .filter((m) => m !== null),
+        ),
+      ].map((method) => ({
+        method: String(method),
+        events: new Set(
+          all.filter((r) => r.status === "ESTIMATED" && r.method === method).map((r) => r.eventId),
+        ).size,
+      })),
+      globalMedianDelayDays: null,
+      monthlyReceipts: [],
       amounts: [...grouped.values()].map((rows) => ({
         scenario: rows[0].scenario,
         currency: rows[0].currency,

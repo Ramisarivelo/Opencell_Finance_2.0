@@ -12,7 +12,7 @@ Les indicateurs `publicationAuthorized` et `reliabilityValidated` restent toujou
 
 ## 2. Sources et constats réels consultés
 
-Références lues : guide d'intégration, `Forecast_delai_reglement/docs/T15_PROTOCOL_CLOTURES_PROSPECTIVES.md`, `docs/prospective_monitoring.md`, scripts de préparation/validation et plans/rapports T15 copiés.
+Références lues : guide d'intégration, `analyses/Forecast_delai_reglement/docs/T15_PROTOCOL_CLOTURES_PROSPECTIVES.md`, `docs/prospective_monitoring.md`, scripts de préparation/validation et plans/rapports T15 copiés.
 
 Le rapport copié `data/t15/prospective_protocol_report.json` mentionne zéro registre trouvé et un statut BLOCKED. Le plan du 31/10/2026 indique BLOCKED_BEFORE_CUTOFF, préparé le 26/10/2026. Les replays juillet/août/septembre décrits dans les documents ne sont pas des preuves prospectives.
 
@@ -213,3 +213,4 @@ INT10, activation et publication restent hors périmètre. INT09 est une implém
 - Recette navigateur isolée : états sans preuve, détails, identifiant invalide, viewer et thème sombre ; affichage distinct de l'estimation et de l'observation sur une fixture identifiée SYNTHETIC. Polices locales de remplacement ; ce banc ne remplace pas l'authentification/recette Next.js déployée.
 
 Ces résultats ne valident aucune clôture réelle, aucune performance statistique nouvelle ni la publication du modèle.
+

@@ -111,6 +111,46 @@ export async function readPredictionResults(
         .innerJoin(e, eventJoin)
         .innerJoin(s, scenarioJoin)
         .where(where);
+      const [kpis] = await tx
+        .select({
+          clientsCovered: sql<number>`count(distinct ${e.clientId}) filter (where ${r.status}='ESTIMATED')::int`,
+          globalMedianDelayDays: sql<
+            number | null
+          >`percentile_cont(0.5) within group (order by ${r.predictedDelayDays}) filter (where ${r.status}='ESTIMATED' and ${r.predictedDelayDays} is not null)`,
+        })
+        .from(r)
+        .innerJoin(e, eventJoin)
+        .innerJoin(s, scenarioJoin)
+        .where(where);
+      const methodDistribution = await tx
+        .select({
+          method: r.method,
+          events: sql<number>`count(distinct ${r.eventId})::int`,
+        })
+        .from(r)
+        .innerJoin(e, eventJoin)
+        .innerJoin(s, scenarioJoin)
+        .where(and(where, eq(r.status, "ESTIMATED")))
+        .groupBy(r.method)
+        .orderBy(asc(r.method));
+      const monthlyReceipts = await tx
+        .select({
+          month: sql<string>`to_char(${r.predictedDatePaymentExpected}, 'YYYY-MM')`,
+          scenario: s.scenario,
+          currency: s.currency,
+          rows: sql<number>`count(*)::int`,
+          amountExVat: sql<string | null>`sum(${s.baseAmountExVat})::text`,
+        })
+        .from(r)
+        .innerJoin(e, eventJoin)
+        .innerJoin(s, scenarioJoin)
+        .where(and(where, eq(r.status, "ESTIMATED"), sql`${r.predictedDatePaymentExpected} is not null`))
+        .groupBy(sql`to_char(${r.predictedDatePaymentExpected}, 'YYYY-MM')`, s.scenario, s.currency)
+        .orderBy(
+          asc(sql`to_char(${r.predictedDatePaymentExpected}, 'YYYY-MM')`),
+          asc(s.scenario),
+          asc(s.currency),
+        );
       const amounts = await tx
         .select({
           scenario: s.scenario,
@@ -192,6 +232,10 @@ export async function readPredictionResults(
             review: counts.review,
             unavailable: counts.unavailable,
             outOfScope: counts.outOfScope,
+            clientsCovered: kpis?.clientsCovered ?? 0,
+            methodDistribution,
+            globalMedianDelayDays: kpis?.globalMedianDelayDays ?? null,
+            monthlyReceipts,
             amounts,
           },
           scenarios: scenarioValues,

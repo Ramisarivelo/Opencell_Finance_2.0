@@ -21,13 +21,13 @@
   "realArtifactParity": "NOT_EXECUTED_NO_APPROVED_MANIFEST",
   "existingArtifactsMetadataOnly": [
     {
-      "path": "Forecast_delai_reglement/data/models/production/production_bundle.json",
+      "path": "analyses/Forecast_delai_reglement/data/models/production/production_bundle.json",
       "sha256": "ff5460ae6ed1c5334a4b326c67e17dd31c56976bb961195a15177b7c5836a26f",
       "publicationGateAllowed": false,
       "compatibleWithServingFormat": false
     },
     {
-      "path": "Forecast_delai_reglement/data/t12/selector.json",
+      "path": "analyses/Forecast_delai_reglement/data/t12/selector.json",
       "sha256": "65eb618b1e55eb30596516af0181c7c742999cd49a1cc400678b8a1a322a2bde",
       "publicationAuthorized": false,
       "selectionScope": "development_only",

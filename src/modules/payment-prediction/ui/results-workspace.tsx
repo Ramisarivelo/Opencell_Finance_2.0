@@ -102,6 +102,35 @@ export function ResultsWorkspace({
               </div>
             ))}
           </dl>
+          <div className="grid gap-3 @min-[800px]:grid-cols-3">
+            <div className="rounded-lg border border-border bg-secondary p-3">
+              <dt className="text-xs text-muted-foreground">{t("kpis.clientsCovered")}</dt>
+              <dd className="figure mt-1 text-xl font-semibold text-ink">
+                {f.number(data.summary.clientsCovered, 0)}
+              </dd>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary p-3">
+              <dt className="text-xs text-muted-foreground">{t("kpis.globalMedian")}</dt>
+              <dd className="figure mt-1 text-xl font-semibold text-ink">
+                {data.summary.globalMedianDelayDays === null
+                  ? t("notProvided")
+                  : t("days", { value: f.number(data.summary.globalMedianDelayDays, 1) })}
+              </dd>
+            </div>
+            <div className="rounded-lg border border-border bg-secondary p-3">
+              <dt className="text-xs text-muted-foreground">{t("kpis.methods")}</dt>
+              <dd className="mt-1 text-sm text-ink">
+                {data.summary.methodDistribution.length
+                  ? data.summary.methodDistribution
+                      .map(
+                        (item) =>
+                          `${t(`methods.${item.method}`, { defaultValue: item.method })}: ${f.number(item.events, 0)}`,
+                      )
+                      .join(" · ")
+                  : t("notProvided")}
+              </dd>
+            </div>
+          </div>
           <p className="text-xs text-muted-foreground">
             {t("countsHint", { rows: data.pagination.totalRows, all: data.summary.totalRows })}
           </p>
@@ -159,6 +188,40 @@ export function ResultsWorkspace({
               ))}
             </dl>
           </details>
+          <details className="rounded-lg border border-border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">{t("monthlyTitle")}</summary>
+            <p className="my-3 text-xs text-muted-foreground">{t("monthlyHint")}</p>
+            {data.summary.monthlyReceipts.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="p-2">{t("month")}</th>
+                      <th className="p-2">{t("scenario")}</th>
+                      <th className="p-2">{t("currency")}</th>
+                      <th className="p-2 text-right">{t("rows")}</th>
+                      <th className="p-2 text-right">{t("amount")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.summary.monthlyReceipts.map((group) => (
+                      <tr key={JSON.stringify(group)} className="border-b border-border/60">
+                        <td className="p-2 figure">{group.month}</td>
+                        <td className="p-2">{group.scenario}</td>
+                        <td className="p-2">{group.currency ?? t("unknownCurrency")}</td>
+                        <td className="p-2 text-right figure">{f.number(group.rows, 0)}</td>
+                        <td className="p-2 text-right figure">
+                          {group.amountExVat === null ? "—" : f.number(group.amountExVat, 2)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t("notProvided")}</p>
+            )}
+          </details>{" "}
           <ReviewExportPanel
             key={data.jobId}
             jobId={data.jobId}

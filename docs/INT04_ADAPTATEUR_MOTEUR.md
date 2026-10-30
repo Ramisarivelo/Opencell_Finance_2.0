@@ -17,15 +17,15 @@ Le diagnostic est disponible dans [INT04_CONTROLES.json](INT04_CONTROLES.json).
 
 Les métadonnées ont été lues, sans désérialiser les anciens modèles :
 
-- `Forecast_delai_reglement/data/models/production/production_bundle.json` possède encore `publication_gate.allowed=false` et décrit une sélection issue d'un autre pipeline.
-- `Forecast_delai_reglement/data/t12/selector.json` sélectionne une baseline en développement, avec `publication_authorized=false`.
+- `analyses/Forecast_delai_reglement/data/models/production/production_bundle.json` possède encore `publication_gate.allowed=false` et décrit une sélection issue d'un autre pipeline.
+- `analyses/Forecast_delai_reglement/data/t12/selector.json` sélectionne une baseline en développement, avec `publication_authorized=false`.
 - Le moteur simplifié de recherche qui retourne un délai constant par méthode ne constitue pas un adaptateur individuel Cox/RSF approuvé.
 
 Le nom « production » d'un dossier n'est pas une approbation. Aucun de ces fichiers n'a été modifié ou utilisé comme substitut silencieux. Votre décision de poursuivre l'implémentation en attendant l'encadreur est respectée ; elle n'est pas convertie en validation statistique.
 
 ## 3. Architecture livrée
 
-Dans `Forecast_delai_reglement/serving/` :
+Dans `analyses/Forecast_delai_reglement/serving/` :
 
 | Fichier | Responsabilité |
 |---|---|
@@ -128,3 +128,4 @@ Le point d'entrée futur est `python -m serving.cli` dans ce même répertoire, 
 5. Réaliser ensuite INT05 pour l'orchestration ; conserver les autres validations métier/prospectives requises avant activation et publication.
 
 **Décision INT04 : code et recette technique disponibles ; recette sur artefact réel approuvé en attente.** Cette livraison permet de poursuivre l'intégration technique sans présumer de la décision de l'encadreur.
+

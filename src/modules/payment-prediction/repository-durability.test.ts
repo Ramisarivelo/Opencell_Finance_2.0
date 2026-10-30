@@ -61,9 +61,10 @@ it("INT03 restores the same archived run after closing and reopening a disk data
     const first = new PredictionRepository(firstDb as unknown as Db, "SYNTHETIC-DISK", session, keys());
     const prepared = await first.prepare(emptyInput());
     const original = await first.loadRequest(prepared.runId);
+    const snapshot = await client.dumpDataDir();
     await client.close();
     client = null;
-    client = new PGlite(folder);
+    client = new PGlite(`memory://opencell-int03-${randomUUID()}`, { loadDataDir: snapshot });
     const secondDb = drizzle({ client, schema, casing: "snake_case" });
     const second = new PredictionRepository(secondDb as unknown as Db, "SYNTHETIC-DISK", session, keys());
     expect(await second.loadRequest(prepared.runId)).toEqual(original);

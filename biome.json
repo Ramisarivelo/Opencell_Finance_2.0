@@ -15,6 +15,7 @@
       "!build",
       "!legacy",
       "!analyses",
+      "!analyses/Forecast_delai_reglement/**/*.json",
       "!Forecast_delai_reglement",
       "!.vscode",
       "!drizzle",

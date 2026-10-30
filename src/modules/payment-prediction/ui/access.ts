@@ -5,7 +5,7 @@ import type { WorkspaceAccess } from "./model";
 /** Independent presentation flag. It never enables APIs, a worker or the menu. */
 export function predictionWorkspaceEnabled(): boolean {
   try {
-    return booleanEnv("PAYMENT_PREDICTION_WORKSPACE_ENABLED", true);
+    return booleanEnv("PAYMENT_PREDICTION_WORKSPACE_ENABLED", false);
   } catch {
     return false;
   }

@@ -35,7 +35,7 @@ it("renders the workspace only behind its separate presentation flag, with launc
   expect(result.props.access).toMatchObject({ canRead: true, canCancel: true, canLaunch: false });
   expect(result.props.access.blockers).toContain("MODEL_APPROVAL_PENDING");
   expect(result.props.initialRunId).toBeDefined();
-  expect(MODULES.find((module) => module.key === "prediction")?.status).toBe("live");
+  expect(MODULES.find((module) => module.key === "prediction")?.status).toBe("soon");
 });
 it("never infers model approval from a backend toggle or missing identity", () => {
   vi.stubEnv("PAYMENT_PREDICTION_ENABLED", "true");

@@ -18,6 +18,10 @@ const canonicalJson = (value: unknown): string => {
   return JSON.stringify(normalize(value));
 };
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const envFlag = (name: string, fallback = false) => {
+  const value = process.env[name]?.trim().toLowerCase();
+  return value === undefined || value === "" ? fallback : value === "true";
+};
 const Hash = z.string().regex(/^[a-f0-9]{64}$/),
   Ref = z.string().trim().min(3).max(512);
 export const ReadinessFactsSchema = z.strictObject({
@@ -139,7 +143,7 @@ export function factsFromEnvironment(overrides: Partial<ReadinessFacts> = {}): R
     int04ApprovalReference: e("PAYMENT_PREDICTION_INT04_APPROVAL_REFERENCE"),
     int04RealParity: false,
     int05WorkerReference: e("PAYMENT_PREDICTION_INT05_WORKER_REFERENCE"),
-    int05SharedDatabase: !!process.env.DATABASE_URL,
+    int05SharedDatabase: Boolean(process.env.DATABASE_URL?.trim()),
     int05TargetSmoke: false,
     int09ProtocolReference: protocolConfigured ? protocolReference : null,
     int09ProspectiveClosures: 0,

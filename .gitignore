@@ -65,3 +65,10 @@ next-env.d.ts
 .claude/
 diagnostic-fact-revenue.json
 .pytest_tmp_serving/
+.vscode/
+lancer_opencell_finance.cmd
+
+.python-deps/
+.pip-tmp/
+.pytest-run-serving/
+.pytest-run-20261028/

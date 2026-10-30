@@ -6,6 +6,8 @@ import { queuePredictionRun } from "@/modules/payment-prediction/service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+/** T08 : la route ne doit jamais dépasser la limite Vercel de 300 secondes. */
+export const maxDuration = 300;
 
 const body = z.strictObject({ closingDate: z.string() });
 

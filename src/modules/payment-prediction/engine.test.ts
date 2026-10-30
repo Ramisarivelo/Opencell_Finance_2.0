@@ -88,7 +88,11 @@ suite("aborts a running process cooperatively", async () => {
   }
 });
 suite("the real INT04 CLI blocks before reading input without an approved manifest", async () => {
-  const actual = { ...config, timeoutMs: 15_000, cwd: resolve(process.cwd(), "Forecast_delai_reglement") };
+  const actual = {
+    ...config,
+    timeoutMs: 15_000,
+    cwd: resolve(process.cwd(), "analyses", "Forecast_delai_reglement"),
+  };
   await expect(verifyApprovedEngine(actual)).rejects.toMatchObject({ code: "APPROVAL_MANIFEST_MISSING" });
 });
 it("refuses engine execution inside Vercel", () => {

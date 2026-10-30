@@ -146,3 +146,87 @@ describe("INT02 mapping (synthetic fixtures)", () => {
     expect(rowsHash([raw(), raw({ Key: "K2" })])).toBe(rowsHash([raw({ Key: "K2" }), raw()]));
   });
 });
+
+describe("T03 — grain facture et source PostgreSQL", () => {
+  it("normalise les clients sans annuaire", async () => {
+    const { normalizePredictionClient } = await import("./source-mapper");
+    expect(normalizePredictionClient("  Acme   SAS ")).toBe("acme sas");
+  });
+  it("compte une facture historique une seule fois malgré plusieurs lignes", async () => {
+    const { dedupeDatabaseHistory } = await import("./source-mapper");
+    const rows = [
+      {
+        Source: "Legacy",
+        "Invoice ID": "I1",
+        "End customer": "Acme",
+        "Invoice date": "2026-01-01",
+        "Date paid": "2026-01-31",
+        "Payment status": "Paid",
+      },
+      {
+        Source: "Legacy",
+        "Invoice ID": "I1",
+        "End customer": "Acme",
+        "Invoice date": "2026-01-01",
+        "Date paid": "2026-01-31",
+        "Payment status": "Paid",
+      },
+      {
+        Source: "Pennylane",
+        "Invoice ID": "P1",
+        "End customer": "Beta",
+        "Invoice date": "2026-01-02",
+        "Date paid": null,
+        "Payment status": "Unpaid",
+      },
+    ];
+    const out = dedupeDatabaseHistory(rows);
+    expect(out.rows).toHaveLength(2);
+    expect(out.collapsed).toBe(1);
+    expect(out.rows.find((row) => row.invoiceId === "I1")?.lineCount).toBe(2);
+  });
+  it("partage l'événement entre scénarios et sépare les paires", async () => {
+    const { dedupeDatabaseForecast } = await import("./source-mapper");
+    const base = {
+      Source: "Forecast",
+      "End customer": "Acme",
+      "Invoice date": "2026-11-01",
+      "Short code": "SUACM",
+      "Long code": "SUACM-FR-B2C",
+      Project: "B2C",
+      "Period start date": "2026-11-01",
+      "Period end date": "2026-11-30",
+      "Payment terms": "30 days",
+    };
+    const out = dedupeDatabaseForecast([
+      { ...base, Scenario: "BC" },
+      { ...base, Scenario: "SF" },
+      { ...base, Scenario: "BC" },
+    ]);
+    expect(out.rows).toHaveLength(2);
+    expect(out.rows[0].eventId).toBe(out.rows[1].eventId);
+    expect(out.collapsed).toBe(1);
+  });
+  it("contrôle les sources historiques, scénarios et doublons", async () => {
+    const { databaseSourceCoverage } = await import("./source-mapper");
+    const out = databaseSourceCoverage(
+      [
+        {
+          Source: "Legacy",
+          "Invoice ID": "I1",
+          "End customer": "A",
+          "Invoice date": "2026-01-01",
+          "Payment status": "Paid",
+          "Date paid": "2026-01-10",
+        },
+      ],
+      [{ Source: "Forecast", Scenario: "BC", "End customer": "A", "Invoice date": "2026-11-01" }],
+    );
+    expect(out).toMatchObject({
+      historyInvoices: 1,
+      forecastEvents: 1,
+      historySources: ["Legacy"],
+      scenarios: ["BC"],
+    });
+  });
+});

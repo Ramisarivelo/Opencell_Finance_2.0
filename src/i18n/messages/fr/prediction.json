@@ -100,6 +100,11 @@
     "page": "Page {page} sur {pages} · {rows, plural, one {# ligne filtrée} other {# lignes filtrées}}",
     "run": "Traitement consulté : {id}",
     "countsHint": "{rows, plural, one {# ligne filtrée} other {# lignes filtrées}} sur {all} lignes gelées. Les compteurs portent sur les événements distincts, tous les scénarios retenus confondus.",
+    "kpis": {
+      "clientsCovered": "Clients couverts",
+      "globalMedian": "Délai médian global",
+      "methods": "Répartition par méthode"
+    },
     "counts": {
       "events": "Événements filtrés",
       "estimated": "Estimés",
@@ -142,6 +147,10 @@
     "notProvided": "Non fourni",
     "confidenceHint": "Cet indicateur ne représente pas automatiquement la probabilité de payer exactement à la date affichée. Son absence n’est pas remplacée par zéro.",
     "versions": "Versions · modèle : {model} · règles : {rules} · variables : {features}",
+    "monthlyTitle": "Encaissements mensuels prévus",
+    "monthlyHint": "Sommes des montants HT par mois de date de paiement estimée, scénario et devise. Les montants absents restent signalés.",
+    "month": "Mois",
+    "rows": "Lignes",
     "amountsTitle": "Montants par scénario et devise",
     "amountsHint": "Montants des résultats filtrés, séparés par libellé source et devise. Aucun total ne mélange les scénarios ou les devises. Les montants absents sont exclus de la somme.",
     "missingAmounts": "Montants non renseignés : {count}",

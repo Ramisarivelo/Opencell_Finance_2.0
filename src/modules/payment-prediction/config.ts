@@ -121,3 +121,111 @@ export function clientDirectoryFromEnvironment(): Readonly<Record<string, string
     throw new PredictionJobError("PREDICTION_CLIENT_DIRECTORY_INVALID", "Référentiel client invalide.", 503);
   return directory.data;
 }
+
+/** T02 : contrat métier versionné du routage médiane/Cox/replis. */
+export const PREDICTION_RULES_VERSION = "prediction-rules/2026-10-28.1" as const;
+export const PREDICTION_RULES = {
+  minClientPaymentsForMedian: 5,
+  minPaymentsPerEvolutionWindow: 3,
+  evolutionThresholdDays: 7,
+  minDetailedSegmentObservations: 5,
+  minCategoryObservations: 5,
+  fallbackOrder: ["CATEGORY", "GLOBAL"],
+  coxRequiresApproval: true,
+} as const;
+export type PredictionRoutingProfile = {
+  paymentCount: number;
+  trendDays: number | null;
+  recentWindowPayments: number;
+  historicalWindowPayments: number;
+  coxApproved: boolean;
+  detailedSegmentObservations: number;
+  categoryObservations: number;
+};
+export function predictionIsEvolving(
+  p: Pick<PredictionRoutingProfile, "trendDays" | "recentWindowPayments" | "historicalWindowPayments">,
+): boolean {
+  return (
+    p.trendDays !== null &&
+    Number.isFinite(p.trendDays) &&
+    Math.abs(p.trendDays) >= PREDICTION_RULES.evolutionThresholdDays &&
+    p.recentWindowPayments >= PREDICTION_RULES.minPaymentsPerEvolutionWindow &&
+    p.historicalWindowPayments >= PREDICTION_RULES.minPaymentsPerEvolutionWindow
+  );
+}
+export function predictionRoute(p: PredictionRoutingProfile): {
+  method: "CLIENT_MEDIAN" | "COX" | "APPROVED_FALLBACK";
+  reason:
+    | "CLIENT_HISTORY_SUFFICIENT"
+    | "EVOLUTION_WITH_APPROVED_COX"
+    | "LOW_HISTORY_STABLE"
+    | "COX_NOT_APPROVED";
+  evolving: boolean;
+} {
+  if (p.paymentCount >= PREDICTION_RULES.minClientPaymentsForMedian)
+    return {
+      method: "CLIENT_MEDIAN",
+      reason: "CLIENT_HISTORY_SUFFICIENT",
+      evolving: predictionIsEvolving(p),
+    };
+  const evolving = predictionIsEvolving(p);
+  if (evolving && p.coxApproved && PREDICTION_RULES.coxRequiresApproval)
+    return { method: "COX", reason: "EVOLUTION_WITH_APPROVED_COX", evolving };
+  return {
+    method: "APPROVED_FALLBACK",
+    reason: evolving ? "COX_NOT_APPROVED" : "LOW_HISTORY_STABLE",
+    evolving,
+  };
+}
+export function predictionNormalizeSegment(value: string | null | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR") || "__MISSING__";
+}
+export function predictionSegmentKey(
+  category: string | null | undefined,
+  terms: string | null | undefined,
+): string {
+  return `${predictionNormalizeSegment(category)}|${predictionNormalizeSegment(terms)}`;
+}
+export function predictionFallbackLevel(
+  p: Pick<PredictionRoutingProfile, "detailedSegmentObservations" | "categoryObservations">,
+): "CATEGORY" | "GLOBAL" {
+  if (p.categoryObservations >= PREDICTION_RULES.minCategoryObservations) return "CATEGORY";
+  return "GLOBAL";
+}
+
+/** T05 : lecture mathématique de l’artefact Cox, utilisée pour la parité. */
+export type CoxServingPoint = { timeDays: number; survival: number };
+export function coxSurvivalAt(baseSurvival: number, linearPredictor: number): number {
+  if (
+    !Number.isFinite(baseSurvival) ||
+    !Number.isFinite(linearPredictor) ||
+    baseSurvival < 0 ||
+    baseSurvival > 1
+  )
+    throw new Error("COX_PARITY_INPUT_INVALID");
+  return baseSurvival ** Math.exp(Math.max(-50, Math.min(50, linearPredictor)));
+}
+export function coxMedianFromCurve(
+  curve: readonly CoxServingPoint[],
+  linearPredictor: number,
+): number | null {
+  if (!Number.isFinite(linearPredictor)) throw new Error("COX_PARITY_INPUT_INVALID");
+  const point = curve.find((value) => coxSurvivalAt(value.survival, linearPredictor) <= 0.5);
+  return point?.timeDays ?? null;
+}
+
+/** T07 : contrat de fourchette P25–P75, sans extrapolation. */
+export const PREDICTION_INTERVAL = { lowerQuantile: 0.25, upperQuantile: 0.75, level: 0.5 } as const;
+export function predictionIntervalIsValid(
+  interval: { lower: string; upper: string; level: number } | null,
+  predictedDate: string | null,
+): boolean {
+  if (interval === null) return true;
+  return (
+    interval.level === PREDICTION_INTERVAL.level &&
+    interval.lower <= interval.upper &&
+    predictedDate !== null &&
+    interval.lower <= predictedDate &&
+    predictedDate <= interval.upper
+  );
+}
