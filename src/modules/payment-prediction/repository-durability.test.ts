@@ -14,7 +14,7 @@ import { PREDICTION_ARCHIVE_GUARDS_SQL } from "@/lib/db/prediction-guards";
 import * as schema from "@/lib/db/schema";
 import { PrivatePredictionArchives } from "./private-archives";
 import { PredictionRepository, type PreparationInput } from "./repository";
-import { DEFAULT_LIMITS, rowsHash } from "./source-extraction";
+import { rowsHash } from "./source-rows";
 
 const keys = () =>
   new PrivatePredictionArchives("SYNTHETIC-TEST", {
@@ -24,7 +24,7 @@ const session = async () => ({ email: "test@synthetic.example", role: "editor" a
 function emptyInput(): PreparationInput {
   const part = { rows: [], expectedRows: 0, receivedRows: 0, partitions: 0, sha256: rowsHash([]) };
   return {
-    sources: { history: part, forecast: part, queries: 6, limits: DEFAULT_LIMITS },
+    sources: { history: part, forecast: part },
     clients: {},
     context: {
       runId: randomUUID(),
@@ -39,7 +39,7 @@ function emptyInput(): PreparationInput {
       startedAt: "2026-09-30T11:00:00Z",
       finishedAt: "2026-09-30T12:00:00Z",
       refreshStamp: "SYNTHETIC",
-      consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY",
+      consistency: "DATABASE_SNAPSHOT",
     },
   };
 }

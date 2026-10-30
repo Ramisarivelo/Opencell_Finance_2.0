@@ -1,5 +1,5 @@
 /** Synthetic test data only; never a source of business predictions. */
-import type { RawRow } from "./source-extraction";
+import type { RawRow } from "./source-rows";
 export const CLOSING = "2026-09-30";
 export const CLIENTS = { "SYNTHETIC CLIENT": "SYNTHETIC-C1" };
 export function raw(overrides: RawRow = {}): RawRow {

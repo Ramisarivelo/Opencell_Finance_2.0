@@ -5,30 +5,23 @@ import type { Db } from "@/lib/db";
 import { predictionRun } from "@/lib/db/schema";
 import type { WorkerConfig } from "./config";
 import { type PredictionRequest, type PredictionResponse, validateExchange } from "./contracts";
+import type { DatabaseSources } from "./database-source";
 import type { EngineRunner } from "./engine";
 import { PredictionEngineError, PredictionJobError, PredictionSourceError } from "./errors";
 import { type PredictionJobRecord, PredictionJobRepository, type ResultRow } from "./job-repository";
 import type { PrivatePredictionArchives } from "./private-archives";
 import { loadArchivedRequest, PredictionRepository } from "./repository";
-import type { ExtractedSources } from "./source-extraction";
 import type { ClientDirectory } from "./source-mapper";
-import { parseUploadedSources, uploadSnapshotId } from "./upload-source";
-import { uploadedInput } from "./upload-store";
 
-export type FetchedSources = ExtractedSources & {
-  datasetId: string;
-  startedAt: string;
-  finishedAt: string;
-  refreshStamp: string;
-  consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY";
-};
+export type FetchedSources = DatabaseSources;
 
 export type WorkerDependencies = {
   db: Db;
   config: WorkerConfig;
   archives: PrivatePredictionArchives;
   clients: ClientDirectory;
-  fetchSources: (signal?: AbortSignal) => Promise<FetchedSources>;
+  /** Lit les sources de l'arrêté dans la base de l'application (voir `loadDatabaseSources`). */
+  fetchSources: (closingDate: string, signal?: AbortSignal) => Promise<FetchedSources>;
   verifyEngine: (signal?: AbortSignal) => Promise<void>;
   engine: EngineRunner;
 };
@@ -145,27 +138,7 @@ async function preparedRequest(
       throw new PredictionJobError("PREDICTION_RUN_ARCHIVE_INVALID", "Archive de requête illisible.", 409);
     }
   } else {
-    const uploaded = await uploadedInput(deps.db, deps.config.scopeId, job.id, deps.archives);
-    let sources: FetchedSources;
-    if (uploaded) {
-      const chunks: Buffer[] = [];
-      for await (const chunk of uploaded.bytes) {
-        signal.throwIfAborted();
-        chunks.push(chunk);
-      }
-      const parsed = await parseUploadedSources(Buffer.concat(chunks), uploaded.filename);
-      const now = new Date().toISOString();
-      sources = {
-        ...parsed,
-        datasetId: randomUUID(),
-        startedAt: now,
-        finishedAt: now,
-        refreshStamp: uploadSnapshotId(parsed),
-        consistency: "COUNTS_AND_REFRESH_HISTORY_ONLY",
-      };
-    } else {
-      sources = await abortable(deps.fetchSources(signal), signal);
-    }
+    const sources = await abortable(deps.fetchSources(job.closingDate, signal), signal);
     signal.throwIfAborted();
     await jobs.checkpoint(job.id, deps.config.workerId, "VALIDATING", 2, deps.config.leaseSeconds);
     const repository = new PredictionRepository(

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { toDecimal, ZERO } from "@/lib/core/money";
 import { CONTRACT_VERSION, type PredictionRequest, PredictionRequestSchema } from "./contracts";
-import { type ExtractedSources, type RawRow, rowsHash, SOURCE_COLUMNS } from "./source-extraction";
+import { type ExtractedSources, type RawRow, rowsHash, SOURCE_COLUMNS } from "./source-rows";
 import { summarizeSource } from "./source-summary";
 
 export type ClientDirectory = Readonly<Record<string, string>>;
