@@ -64,3 +64,4 @@ next-env.d.ts
 # Outils locaux
 .claude/
 diagnostic-fact-revenue.json
+.pytest_tmp_serving/

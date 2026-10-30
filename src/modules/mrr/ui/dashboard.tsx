@@ -4,7 +4,15 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, LockKeyhole, Minus, Pencil 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { IsoMonth } from "@/lib/core/dates";
 import { type Dec, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
@@ -393,6 +401,18 @@ function BridgeTable({
               );
             })}
           </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell className="font-medium text-ink">{t("dashboard.bridge.total", { year })}</TableCell>
+              <TableCell className="figure text-right text-muted-foreground">{int(kpis.startMrr)}</TableCell>
+              {MOVEMENT_ROWS.map((row) => (
+                <TableCell key={row.type} className={cn("figure text-right", signClass(kpis[row.key].total))}>
+                  {kpis[row.key].total.toDecimalPlaces(0).eq(ZERO) ? "—" : int(kpis[row.key].total)}
+                </TableCell>
+              ))}
+              <TableCell className="figure text-right font-medium text-ink">{int(kpis.endMrr)}</TableCell>
+            </TableRow>
+          </TableFooter>
         </Table>
       </div>
     </section>

@@ -15,7 +15,7 @@ import {
 import { createdAt, money } from "./shared";
 
 /**
- * Module « Créer / gérer mon MRR ».
+ * Module « Prévision de revenus ».
  *
  * - `mrr` : famille de versions créée pour un mois de clôture (YYYY-MM). Plusieurs
  *   familles peuvent exister pour un même mois. Les mois ≤ clôture sont réels
