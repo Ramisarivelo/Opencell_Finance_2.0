@@ -107,7 +107,7 @@
     "loading": "Chargement des versions validées…",
     "mrr": {
       "title": "Depuis un MRR validé",
-      "hint": "Une version validée dans « Créer / gérer mon MRR ».",
+      "hint": "Une version validée dans « Prévision de revenus ».",
       "legend": "Versions validées",
       "empty": "Aucune version de MRR validée pour l’instant. Importez plutôt un classeur.",
       "noClosing": "Mois de clôture non défini",

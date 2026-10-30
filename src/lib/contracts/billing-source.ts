@@ -9,7 +9,7 @@ import type { IsoDate, IsoMonth } from "@/lib/core/dates";
  *
  * 1. l'import d'un fichier MRR .xlsx (v6 « MRR final » ou ancien v2),
  *    lu dans le navigateur (module Base de facturation) ;
- * 2. une version VALIDÉE du module « Créer / gérer mon MRR »
+ * 2. une version VALIDÉE du module « Prévision de revenus »
  *    (`src/modules/mrr`, fonction `loadBillingSourceFromMrrVersion`).
  *
  * Le moteur (`src/modules/billing`) ne dépend que de ce type.

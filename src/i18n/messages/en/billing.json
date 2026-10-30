@@ -107,7 +107,7 @@
     "loading": "Loading validated versions…",
     "mrr": {
       "title": "From a validated MRR",
-      "hint": "A version validated in “Create / manage my MRR”.",
+      "hint": "A version validated in “Revenue forecast”.",
       "legend": "Validated versions",
       "empty": "No validated MRR version yet. Import a workbook instead.",
       "noClosing": "Closing month not set",
