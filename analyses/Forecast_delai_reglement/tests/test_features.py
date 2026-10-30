@@ -178,6 +178,25 @@ def test_history_excludes_target_and_uses_only_prior_payments() -> None:
     assert pd.isna(cold_start["client_prior_median_delay"])
 
 
+def test_history_features_are_capped_at_model_fit_cutoff() -> None:
+    invoices = _invoice_history_base().copy()
+    invoices.loc[invoices["canonical_invoice_id"].eq("A0"), "date_paid"] = pd.Timestamp(
+        "2024-04-15"
+    )
+
+    history = build_history_features(
+        invoices,
+        as_of_date=pd.Timestamp("2024-02-29"),
+        target_invoice_ids={"A3"},
+    ).set_index("canonical_invoice_id")
+    target = history.loc["A3"]
+
+    assert target["feature_cutoff"] == pd.Timestamp("2024-02-29")
+    assert target["client_n_prior_invoices"] == 2
+    assert target["client_n_prior_observed"] == 1
+    assert target["client_n_prior_open"] == 1
+
+
 def test_payment_after_cutoff_remains_open() -> None:
     invoices = pd.DataFrame(
         [
@@ -204,6 +223,71 @@ def test_payment_after_cutoff_remains_open() -> None:
     assert target["client_n_prior_open"] == 1
     assert not target["history_available"]
     assert pd.isna(target["client_prior_last_delay"])
+
+
+def test_rebuild_evaluation_features_uses_model_cutoff_and_preserves_targets() -> None:
+    from opencell_payment.features import rebuild_history_features_as_of
+
+    history_source = _invoice_history_base().copy()
+    history_source.loc[
+        history_source["canonical_invoice_id"].eq("A0"), "date_paid"
+    ] = pd.Timestamp("2024-04-15")
+    targets = pd.DataFrame(
+        [
+            {
+                "canonical_invoice_id": "A3",
+                "client_id": "CL-A",
+                "revenue_category": "License",
+                "invoice_date": pd.Timestamp("2024-04-01"),
+                "duration_days": 9,
+                "event": 1,
+                "feature_cutoff": pd.Timestamp("2024-03-31"),
+                "client_prior_median_delay": 999.0,
+            }
+        ]
+    )
+
+    rebuilt = rebuild_history_features_as_of(
+        history_source,
+        targets,
+        as_of_date=pd.Timestamp("2024-02-29"),
+    )
+    target = rebuilt.iloc[0]
+
+    assert target["feature_cutoff"] == pd.Timestamp("2024-02-29")
+    assert target["client_n_prior_invoices"] == 2
+    assert target["client_n_prior_observed"] == 1
+    assert target["client_n_prior_open"] == 1
+    assert target["client_prior_median_delay"] == pytest.approx(30.0)
+    assert target["duration_days"] == 9
+    assert target["event"] == 1
+
+
+def test_rebuild_evaluation_features_rejects_conflicting_history_identity() -> None:
+    from opencell_payment.features import rebuild_history_features_as_of
+
+    history_source = pd.concat(
+        [
+            _invoice_history_base(),
+            _invoice_history_base().iloc[[0]].assign(date_paid=pd.Timestamp("2024-02-01")),
+        ],
+        ignore_index=True,
+    )
+    targets = pd.DataFrame(
+        [
+            {
+                "canonical_invoice_id": "A3",
+                "invoice_date": pd.Timestamp("2024-04-01"),
+            }
+        ]
+    )
+
+    with pytest.raises(ValueError, match="identite historique contradictoire"):
+        rebuild_history_features_as_of(
+            history_source,
+            targets,
+            as_of_date=pd.Timestamp("2024-02-29"),
+        )
 
 
 def test_future_payment_change_does_not_change_past_features() -> None:

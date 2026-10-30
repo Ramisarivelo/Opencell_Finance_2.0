@@ -18,10 +18,6 @@ const canonicalJson = (value: unknown): string => {
   return JSON.stringify(normalize(value));
 };
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-const envFlag = (name: string, fallback = false) => {
-  const value = process.env[name]?.trim().toLowerCase();
-  return value === undefined || value === "" ? fallback : value === "true";
-};
 const Hash = z.string().regex(/^[a-f0-9]{64}$/),
   Ref = z.string().trim().min(3).max(512);
 export const ReadinessFactsSchema = z.strictObject({

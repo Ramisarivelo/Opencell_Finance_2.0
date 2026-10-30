@@ -2,6 +2,12 @@ import type { FactRevenueLine, FactRevenueSnapshotInfo } from "@/lib/contracts/f
 import { addDays, diffDays, type IsoDate, monthOf, parts, todayParis } from "@/lib/core/dates";
 import { D, toDecimal } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
+import {
+  buildPaymentDelayReference,
+  PAYMENT_DELAY_RULES,
+  type PaymentDelayDistribution,
+} from "@/modules/payment-prediction/calculation";
+import type { DatabaseHistoryInvoice } from "@/modules/payment-prediction/source-mapper";
 import { MODE_FOR_MONTHS } from "../frequency";
 
 /**
@@ -54,8 +60,10 @@ export type InferenceDetail =
   | { kind: "last"; date: IsoDate };
 
 export type PaymentDelays = {
-  /** Délai moyen en jours par End customer normalisé (`norm`). */
+  /** Médiane par End customer normalisé, à partir de cinq factures payées. */
   lookup: Record<string, number>;
+  /** Médiane par catégorie, à partir de cinq factures payées. */
+  categoryLookup: Record<string, number>;
   globalDays: number | null;
   observations: number;
   customers: number;
@@ -88,7 +96,7 @@ export const EMPTY_REFERENCE: InvoiceReference = {
   byCustomerSub: {},
   byCustomerServices: {},
   customerHints: {},
-  delays: { lookup: {}, globalDays: null, observations: 0, customers: 0 },
+  delays: { lookup: {}, categoryLookup: {}, globalDays: null, observations: 0, customers: 0 },
 };
 
 export function codeSubKey(code: unknown, sub: unknown): string {
@@ -237,36 +245,44 @@ function groupBy(lines: FactRevenueLine[], keyOf: (line: FactRevenueLine) => str
   return groups;
 }
 
-/**
- * Délais moyens de paiement par client, même règle que l'ancienne requête DAX
- * `powerbi_payments.QUERY` : lignes avec date de facture et date de paiement, paiement
- * passé (≤ aujourd'hui) et strictement postérieur à la facture ; pondération par ligne ;
- * moyenne arrondie au jour, demi loin de zéro. Moyenne globale en repli.
- */
+/** Médianes par facture, calculées par le moteur partagé de prédiction. */
 export function computePaymentDelays(lines: FactRevenueLine[], today: IsoDate = todayParis()): PaymentDelays {
-  const totals = new Map<string, { count: number; total: number }>();
-  let count = 0;
-  let total = 0;
-  for (const line of lines) {
-    const { invoiceDate, datePaid } = line;
-    if (!invoiceDate || !datePaid || datePaid > today || datePaid <= invoiceDate) continue;
-    const days = diffDays(invoiceDate, datePaid);
-    const key = norm(line.endCustomer);
-    const entry = totals.get(key) ?? { count: 0, total: 0 };
-    entry.count += 1;
-    entry.total += days;
-    totals.set(key, entry);
-    count += 1;
-    total += days;
-  }
-  const mean = (sum: number, n: number) => new D(sum).div(n).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
-  const lookup: Record<string, number> = {};
-  for (const [key, entry] of totals) if (key) lookup[key] = mean(entry.total, entry.count);
+  const history: DatabaseHistoryInvoice[] = lines.flatMap((line) => {
+    const source = norm(line.source);
+    if (source !== "legacy" && source !== "pennylane") return [];
+    return [
+      {
+        source: source === "legacy" ? "Legacy" : "Pennylane",
+        invoiceId: line.invoiceId,
+        clientId: line.endCustomer ?? "",
+        invoiceDate: line.invoiceDate ?? "",
+        datePaid: line.datePaid,
+        paymentStatus: norm(line.paymentStatus) === "paid" ? "Paid" : "Unpaid",
+        revenueCategory: line.revenueCategory,
+        lineCount: 1,
+      },
+    ];
+  });
+  const reference = buildPaymentDelayReference({ closingDate: today, historicalInvoices: history });
+  const rounded = (distribution: PaymentDelayDistribution) =>
+    new D(distribution.delayDays).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
+  const lookup = Object.fromEntries(
+    Object.entries(reference.byClient)
+      .filter(([, distribution]) => distribution.paymentCount >= PAYMENT_DELAY_RULES.minClientPayments)
+      .map(([client, distribution]) => [client, rounded(distribution)]),
+  );
+  const categoryLookup = Object.fromEntries(
+    Object.entries(reference.byCategory)
+      .filter(([, distribution]) => distribution.paymentCount >= PAYMENT_DELAY_RULES.minCategoryPayments)
+      .map(([category, distribution]) => [category, rounded(distribution)]),
+  );
+  const global = reference.global;
   return {
     lookup,
-    globalDays: count ? mean(total, count) : null,
-    observations: count,
-    customers: Object.keys(lookup).length,
+    categoryLookup,
+    globalDays: global ? rounded(global) : null,
+    observations: global?.paymentCount ?? 0,
+    customers: Object.keys(reference.byClient).length,
   };
 }
 
@@ -281,11 +297,6 @@ export type ReferenceOptions = {
   excludeAccruals?: boolean;
   /** Ne retient que les factures datées au plus tard ce jour (ISO) ; défaut : aucune limite. */
   cutoff?: IsoDate | null;
-  /**
-   * Paiements pris en compte pour les délais : « pennylane » (défaut) écarte les lignes Legacy (ancien
-   * système : comportement de paiement ancien, délais plus longs) ; « all » garde tout.
-   */
-  delaySources?: "pennylane" | "all";
 };
 
 const isAccrual = (line: FactRevenueLine) => norm(line.transType).includes("accrual");
@@ -299,6 +310,7 @@ export function buildInvoiceReference(
 ): InvoiceReference {
   const excludeAccruals = options.excludeAccruals ?? true;
   const cutoff = options.cutoff ?? null;
+  const delayCutoff = cutoff && cutoff < today ? cutoff : today;
   const lines = allLines.filter(
     (line) =>
       !(excludeAccruals && isAccrual(line)) && !(cutoff && line.invoiceDate && line.invoiceDate > cutoff),
@@ -342,11 +354,6 @@ export function buildInvoiceReference(
     byCustomerSub,
     byCustomerServices,
     customerHints,
-    delays: computePaymentDelays(
-      (options.delaySources ?? "pennylane") === "all"
-        ? allLines
-        : allLines.filter((l) => norm(l.source) !== "legacy"),
-      today,
-    ),
+    delays: computePaymentDelays(lines, delayCutoff),
   };
 }

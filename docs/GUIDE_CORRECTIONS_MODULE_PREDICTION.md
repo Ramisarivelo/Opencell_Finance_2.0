@@ -1,6 +1,6 @@
 # Guide de correction — module de prédiction du délai de règlement
 
-**Version :** 1.0 — 28/10/2026  
+**Version :** 1.0 — 28/10/2026
 **Périmètre :** application Opencell Finance BIOS, source PostgreSQL de la PR 25, entraînement Python dans `analyses/`, calcul de production TypeScript.
 
 ## 1. Objectif
@@ -30,29 +30,29 @@ Le grain de calcul est **la facture ou l’événement métier**, jamais la lign
 
 - **Au moins 5 paiements historiques qualifiés :** médiane du client, même si une tendance est détectée.
 - **Moins de 5 paiements et comportement en évolution :** Cox, uniquement après validation de sa fuite temporelle, de sa parité et de sa performance sur ce périmètre.
-- **Moins de 5 paiements sans évolution :** règle validée : le client reste sur le repli segment, puis catégorie, puis global.
-- **Échec ou indisponibilité de Cox :** repli vers le segment, puis vers la médiane globale.
-- **Nouveau client sans historique :** repli vers le segment, puis global, avec fiabilité `faible` et raison lisible.
+- **Moins de 5 paiements sans évolution :** médiane de la catégorie de revenu si elle atteint le minimum d'observations, sinon médiane globale.
+- **Échec ou indisponibilité de Cox :** repli sur la médiane de la catégorie de revenu seule si elle atteint le minimum d'observations, sinon sur la médiane globale.
+- **Nouveau client sans historique :** repli sur la médiane de la catégorie seule, puis globale, avec fiabilité `faible` et raison lisible.
 
-Le seuil d’évolution doit être exprimé en jours. La règle actuelle « tendance différente de zéro » est trop sensible et ne doit pas être conservée. Le seuil retenu pour T02 est :
+La règle métier d’évolution confirmée est calculée à l’arrêté, sans information future :
 
-> évolution si la pente robuste du délai récent par rapport à l’historique dépasse **±7 jours** et si le client possède au moins trois paiements observés dans chacune des deux fenêtres.
+> calculer la différence entre la médiane des délais de paiement des factures émises dans les 365 jours précédant l’arrêté et la médiane de tous les délais connus à l’arrêté ; qualifier l’évolution si sa valeur absolue atteint **7 jours** et si au moins trois paiements sont observés dans la fenêtre récente.
 
-Ce seuil de 7 jours est la règle versionnée T02 et pourra être réévalué uniquement dans une nouvelle version métier.
+La fenêtre récente est incluse dans l’historique global ; ce n’est pas une comparaison entre deux fenêtres disjointes. Un client de moins de cinq paiements qui n’a pas trois paiements récents n’est pas admissible à Cox. Ces règles sont versionnées et ne doivent pas être assouplies pour créer artificiellement une cohorte.
 
-### 2.3 Définition du segment de repli
+### 2.3 Repli par catégorie
 
-Le premier segment de repli est :
+Pour la mise en service initiale, le repli utilise la catégorie de revenu seule :
 
-> **Revenue category × Payment terms**
+> **Revenue category**
 
-Ce niveau est préféré à la catégorie seule, car deux clients d’une même catégorie peuvent avoir des échéances contractuelles différentes. Les replis sont, dans l’ordre :
+Les conditions de paiement ne participent pas au regroupement. Les replis sont, dans l’ordre :
 
-1. médiane `Revenue category × Payment terms` si le segment atteint le minimum d’observations ;
-2. médiane `Revenue category` si le segment détaillé est insuffisant ;
-3. médiane globale historique si aucune catégorie fiable n’est disponible.
+1. médiane client si au moins 5 factures payées sont observées à la date d’arrêté ;
+2. médiane `Revenue category` si la catégorie atteint 5 factures payées ;
+3. médiane globale si la catégorie est absente ou sous le seuil.
 
-Le seuil minimal retenu est de 5 observations détaillées et 5 observations catégorie. Il est configuré et versionné dans le contrat T02.
+Le quantile est linéaire, équivalent à `numpy.quantile(..., method="linear")` : la position est `(n - 1) × p`, avec interpolation entre les observations voisines. P25, médiane et P75 utilisent la même population historique. Cox n’est pas utilisé dans la mise en service initiale ; son usage reste conditionné aux validations décrites en T04/T05.
 
 ### 2.4 Scénarios
 
@@ -131,7 +131,7 @@ Implémenter la lecture par `database-source.ts`, normaliser `endCustomer`, déd
 
 ### T04 — Reconstruction point-in-time et correction de Cox
 
-Recalculer chaque variable avec les données antérieures à l’arrêté uniquement. Réentraîner Cox avec Legacy inclus. Mesurer Cox seulement sur les clients de moins de cinq paiements en évolution, puis le comparer au repli `catégorie × conditions de paiement` sur le même périmètre.
+Recalculer chaque variable avec les données antérieures à l’arrêté uniquement. Réentraîner Cox avec Legacy inclus. Mesurer Cox seulement sur les clients de moins de cinq paiements en évolution selon §2.2, puis le comparer à la médiane de catégorie seule (ou au global si la catégorie a moins de cinq observations) sur exactement les mêmes paiements observés.
 
 **Validation :** zéro fuite temporelle, convergence, métriques MAE/MedAE/RMSE/biais et décision documentée si Cox n’apporte pas de gain.
 
@@ -143,9 +143,9 @@ Produire un JSON versionné contenant les coefficients, la survie de base, les v
 
 ### T06 — Sélecteur hybride et replis
 
-Implémenter le routage : médiane dès cinq paiements, Cox uniquement pour le périmètre autorisé, puis segment détaillé, catégorie et global en cas d’échec. Normaliser le client avec `norm(endCustomer)` et supprimer la dépendance à un annuaire JSON.
+Pour la mise en service initiale, router vers la médiane client dès cinq paiements ; sinon, utiliser la catégorie de revenu seule si elle a au moins cinq observations, puis la médiane globale. Normaliser le client avec `norm(endCustomer)` et ne pas dépendre d’un annuaire JSON. Les conditions de paiement et le segment détaillé ne modifient pas le repli. Cox n’est pas appelé tant que T05 n’a pas établi une cohorte évaluable, une comparaison contre le repli et la parité d’un artefact réel ; toute activation ultérieure exige une approbation séparée.
 
-**Validation :** tests des six règles : 5 paiements, 4 paiements en évolution, Cox indisponible, facture multi-lignes, nouveau client, scénario multiple.
+**Validation :** tests des seuils client/catégorie, du repli global, de l’absence de Cox, de la normalisation client, du dédoublonnage des factures et de l’égalité entre scénarios. Le routage de production et le helper de configuration appliquent les mêmes règles client → catégorie seule → global ; le helper ne peut plus sélectionner Cox. La partie Cox reste bloquée par T05.
 
 ### T07 — Fourchette P25–P75 et persistance
 
@@ -167,7 +167,7 @@ Créer le bouton « Calculer les délais », les KPI clients couverts, la répar
 
 ### T10 — Suivi mensuel, migration et nettoyage
 
-Remplacer `computePaymentDelays` dans la facturation et le cut-off après comparaison Finance. Chaque mois, comparer date prévue et date réelle par méthode, biais, écart moyen, couverture P25–P75 et dérive client. Après validation de T01–T09, supprimer le worker Python de production, `serving/`, T15, `readiness.ts`, les routes et variables `PAYMENT_PREDICTION_*` obsolètes ainsi que les tables `prediction_*` avec l’intégrateur.
+Le remplacement de `computePaymentDelays` dans la facturation et le cut-off est implémenté localement sous T06, avec le calcul partagé client → catégorie → global ; la validation Finance est confirmée par l'utilisateur, mais n'est pas archivée dans le dépôt. T10 porte désormais le suivi mensuel : comparer date prévue et date réelle par méthode, biais, écart moyen, couverture P25–P75 et dérive client. Après validation de T01–T09, supprimer le worker Python de production, `serving/`, T15, `readiness.ts`, les routes et variables `PAYMENT_PREDICTION_*` obsolètes ainsi que les tables `prediction_*` avec l’intégrateur. La projection des encaissements par mois/scénario reste un livrable distinct.
 
 **Validation :** CI verte, tests Vitest complets, documentation à jour et décision d’activation signée.
 
@@ -191,10 +191,9 @@ La publication ne doit être autorisée qu’après validation de T01 à T10. La
 ## 7. Points à valider avant le code
 
 1. Le seuil de 7 jours pourra être réévalué après observation réelle, sans modification implicite.
-2. Le cas sous cinq paiements sans évolution est fixé au repli segment.
+2. Pour la mise en service initiale, moins de cinq paiements entraîne le repli catégorie seule (5 observations minimum), puis global.
 3. Le minimum de 5 observations pour le segment détaillé et la catégorie est fixé dans T02.
 4. Le niveau P25–P75 est-il validé comme fourchette métier cible, avec une couverture proche de 50 % ?
 5. La suppression des tables et routes historiques est-elle planifiée avec l’intégrateur PostgreSQL ?
 
 T02 fige ces décisions ; T04 et T06 pourront les consommer sans redéfinir les seuils.
-

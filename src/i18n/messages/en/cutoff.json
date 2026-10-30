@@ -463,11 +463,11 @@
     "resetEdits": "Cancel changes",
     "noneFound": "No FAE accrual in the Pennylane ledger on {month}.",
     "noSnapshot": "No Fact_Revenue snapshot: payment delays and attributes unknown. Refresh Fact_Revenue from Data.",
-    "delays": "Payment delay: per-customer average over paid Pennylane invoices ({customers, plural, one {# customer} other {# customers}}), global average {global} d as fallback. Expected payment date = invoice date + delay.",
+    "delays": "Payment delay: per-customer median from five paid invoices, then category median (at least five observations), then global median over Pennylane and Legacy. Expected payment date = invoice date + delay.",
     "global": "global",
-    "globalHint": "No paid invoice for this customer: global average delay used.",
+    "globalHint": "Insufficient customer and category history: global median used.",
     "flags": {
-      "delayGlobal": "{count, plural, one {# line has no payment history} other {# lines have no payment history}}: global average delay ({global} d) used.",
+      "delayGlobal": "{count, plural, one {# line has insufficient history} other {# lines have insufficient history}}: global median ({global} d) used.",
       "delayMissing": "{count, plural, one {# line has no known payment delay} other {# lines have no known payment delay}}: enter the expected payment date.",
       "noFactMatch": "{count, plural, one {# line is} other {# lines are}} not in Fact_Revenue (billable customer, short code and categories empty).",
       "vatMissing": "{count, plural, one {# line has} other {# lines have}} no readable VAT rate: VAT set to 0."

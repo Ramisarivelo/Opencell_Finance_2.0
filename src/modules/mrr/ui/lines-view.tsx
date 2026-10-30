@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +15,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
+import { type Dec, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
+import { buildClientPivot } from "../engine/client-pivot";
 import { type EditRequest, planEdit, previewImpact } from "../engine/edit";
 import type { MrrLine, Scenario, VersionData } from "../engine/model";
 import type { ScenarioComputation } from "../engine/scenario";
@@ -53,10 +55,13 @@ export function LinesView({
   onSave: (request: EditRequest, targetIds?: string[]) => Promise<boolean>;
 }) {
   const t = useTranslations("mrr.lines");
-  const { f, int, shortMonth } = useAmounts();
+  const { f, int, signedEur, shortMonth } = useAmounts();
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<{ line: MrrLine; month: IsoMonth } | null>(null);
   const [attrs, setAttrs] = useState<MrrLine | null>(null);
+  const [expandedClients, setExpandedClients] = useState<Set<string>>(() => new Set());
+  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => new Set());
+  const [expandedProducts, setExpandedProducts] = useState<Set<string>>(() => new Set());
   const months = computed.months.filter((m) => m.startsWith(`${year}-`));
   const needle = query.trim().toLowerCase();
   const shown = needle
@@ -64,6 +69,17 @@ export function LinesView({
         `${l.client} ${l.projectCode} ${l.projectName ?? ""} ${l.product}`.toLowerCase().includes(needle),
       )
     : lines;
+  const pivot = buildClientPivot(shown, computed, year);
+  const toggle = (
+    setter: (value: Set<string> | ((previous: Set<string>) => Set<string>)) => void,
+    key: string,
+  ) =>
+    setter((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   return (
     <section className="glass p-4">
@@ -92,10 +108,12 @@ export function LinesView({
         </div>
       </div>
       <div className="max-h-[70vh] overflow-auto rounded-lg border">
-        <Table className="min-w-[960px]">
+        <Table className="min-w-[1120px]">
           <TableHeader className="sticky top-0 z-10 bg-popover">
             <TableRow>
               <TableHead className="sticky left-0 z-20 min-w-64 bg-popover">{t("colIdentity")}</TableHead>
+              <TableHead className="text-right">{t("upsellTotal", { year })}</TableHead>
+              <TableHead className="text-right">{t("downsellTotal", { year })}</TableHead>
               {months.map((m) => (
                 <TableHead key={m} className="text-right">
                   <span className="block">{shortMonth(m)}</span>
@@ -105,50 +123,78 @@ export function LinesView({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {shown.map((l) => (
-              <TableRow key={l.id}>
-                <TableCell className="sticky left-0 z-10 min-w-64 bg-popover/95">
-                  <div className="truncate font-medium text-ink">{l.client}</div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    <ProjectText code={l.projectCode} name={l.projectName} /> · {l.product} ·{" "}
-                    {t(`frequency.${l.frequency}`)}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!editable || busy}
-                    className="text-xs text-brand-text underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
-                    onClick={() => setAttrs(l)}
-                  >
-                    {t("editLine")}
-                  </button>
-                </TableCell>
-                {months.map((m) => {
-                  const value = l.values[m] ?? "0";
-                  const text = value === "0" ? "—" : int(value);
-                  return (
-                    <TableCell key={m} className="p-0 text-right">
-                      {m <= data.closingMonth || !editable ? (
-                        <span className="figure block px-2 py-2 text-muted-foreground">{text}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => setLevel({ line: l, month: m })}
-                          title={t("editMonth", { month: f.month(m) })}
-                          className="figure block w-full px-2 py-2 text-right transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none"
-                        >
-                          {text}
-                        </button>
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
+            {pivot.map((client) => (
+              <Fragment key={client.key}>
+                <PivotSummaryRow
+                  label={<span className="font-semibold text-ink">{client.client}</span>}
+                  values={client.values}
+                  upsell={client.upsell}
+                  downsell={client.downsell}
+                  months={months}
+                  int={int}
+                  signedEur={signedEur}
+                  depth={0}
+                  expanded={expandedClients.has(client.key)}
+                  onToggle={() => toggle(setExpandedClients, client.key)}
+                />
+                {expandedClients.has(client.key) &&
+                  client.projects.map((project) => (
+                    <Fragment key={project.key}>
+                      <PivotSummaryRow
+                        label={<ProjectText code={project.projectCode} name={project.projectName} />}
+                        values={project.values}
+                        upsell={project.upsell}
+                        downsell={project.downsell}
+                        months={months}
+                        int={int}
+                        signedEur={signedEur}
+                        depth={1}
+                        expanded={expandedProjects.has(project.key)}
+                        onToggle={() => toggle(setExpandedProjects, project.key)}
+                      />
+                      {expandedProjects.has(project.key) &&
+                        project.products.map((product) => (
+                          <Fragment key={product.key}>
+                            <PivotSummaryRow
+                              label={product.product}
+                              values={product.values}
+                              upsell={product.upsell}
+                              downsell={product.downsell}
+                              months={months}
+                              int={int}
+                              signedEur={signedEur}
+                              depth={2}
+                              expanded={expandedProducts.has(product.key)}
+                              onToggle={() => toggle(setExpandedProducts, product.key)}
+                            />
+                            {expandedProducts.has(product.key) &&
+                              product.lines.map((line) => (
+                                <LineDetailRow
+                                  key={line.id}
+                                  line={line}
+                                  months={months}
+                                  closingMonth={data.closingMonth}
+                                  editable={editable}
+                                  busy={busy}
+                                  onEditLine={() => setAttrs(line)}
+                                  onEditMonth={(month) => setLevel({ line, month })}
+                                  formatMonth={f.month}
+                                  formatInteger={int}
+                                  editLineLabel={t("editLine")}
+                                  editMonthLabel={(month) => t("editMonth", { month })}
+                                  frequencyLabel={(frequency) => t(`frequency.${frequency}`)}
+                                />
+                              ))}
+                          </Fragment>
+                        ))}
+                    </Fragment>
+                  ))}
+              </Fragment>
             ))}
-            {shown.length === 0 && (
+            {pivot.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={months.length + 1}
+                  colSpan={months.length + 3}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
                   {lines.length === 0 ? t("emptyScenario") : t("emptySearch")}
@@ -182,6 +228,132 @@ export function LinesView({
         />
       )}
     </section>
+  );
+}
+
+function PivotSummaryRow({
+  label,
+  values,
+  upsell,
+  downsell,
+  months,
+  int,
+  signedEur,
+  depth,
+  expanded,
+  onToggle,
+}: {
+  label: ReactNode;
+  values: Map<IsoMonth, Dec>;
+  upsell: Dec;
+  downsell: Dec;
+  months: IsoMonth[];
+  int: (value: string | number | { toString(): string } | null | undefined) => string;
+  signedEur: (value: string | number | { toString(): string } | null | undefined) => string;
+  depth: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <TableRow className={depth === 0 ? "bg-brand-tint/40" : "bg-muted/30"}>
+      <TableCell className="sticky left-0 z-10 min-w-64 bg-inherit">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          style={{ paddingLeft: `${depth * 1.25}rem` }}
+          className="flex min-h-9 w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {expanded ? (
+            <ChevronDown className="size-4 shrink-0" aria-hidden />
+          ) : (
+            <ChevronRight className="size-4 shrink-0" aria-hidden />
+          )}
+          <span className="truncate">{label}</span>
+        </button>
+      </TableCell>
+      <TableCell className={cn("figure text-right", signClass(upsell))}>{signedEur(upsell)}</TableCell>
+      <TableCell className={cn("figure text-right", signClass(downsell))}>{signedEur(downsell)}</TableCell>
+      {months.map((month) => {
+        const amount = values.get(month) ?? ZERO;
+        return (
+          <TableCell key={month} className="figure text-right text-muted-foreground">
+            {amount.isZero() ? "—" : int(amount)}
+          </TableCell>
+        );
+      })}
+    </TableRow>
+  );
+}
+
+function LineDetailRow({
+  line,
+  months,
+  closingMonth,
+  editable,
+  busy,
+  onEditLine,
+  onEditMonth,
+  formatMonth,
+  formatInteger,
+  editLineLabel,
+  editMonthLabel,
+  frequencyLabel,
+}: {
+  line: MrrLine;
+  months: IsoMonth[];
+  closingMonth: IsoMonth;
+  editable: boolean;
+  busy: boolean;
+  onEditLine: () => void;
+  onEditMonth: (month: IsoMonth) => void;
+  formatMonth: (month: IsoMonth) => string;
+  formatInteger: (value: string) => string;
+  editLineLabel: string;
+  editMonthLabel: (month: IsoMonth) => string;
+  frequencyLabel: (frequency: MrrLine["frequency"]) => string;
+}) {
+  return (
+    <TableRow>
+      <TableCell className="sticky left-0 z-10 min-w-64 bg-popover/95">
+        <div className="truncate font-medium text-ink">{line.product}</div>
+        <div className="truncate text-xs text-muted-foreground">
+          <ProjectText code={line.projectCode} name={line.projectName} /> · {line.client} ·{" "}
+          {frequencyLabel(line.frequency)}
+        </div>
+        <button
+          type="button"
+          disabled={!editable || busy}
+          className="text-xs text-brand-text underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
+          onClick={onEditLine}
+        >
+          {editLineLabel}
+        </button>
+      </TableCell>
+      <TableCell className="text-right text-muted-foreground">—</TableCell>
+      <TableCell className="text-right text-muted-foreground">—</TableCell>
+      {months.map((month) => {
+        const value = line.values[month] ?? "0";
+        const text = value === "0" ? "—" : formatInteger(value);
+        return (
+          <TableCell key={month} className="p-0 text-right">
+            {month <= closingMonth || !editable ? (
+              <span className="figure block px-2 py-2 text-muted-foreground">{text}</span>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEditMonth(month)}
+                title={editMonthLabel(formatMonth(month))}
+                className="figure block w-full px-2 py-2 text-right transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none"
+              >
+                {text}
+              </button>
+            )}
+          </TableCell>
+        );
+      })}
+    </TableRow>
   );
 }
 

@@ -125,6 +125,36 @@ def quantile_label(level: float) -> str:
     return f"P{int(round(float(level) * 100))}"
 
 
+def cox_survival_from_base(
+    base_survival: Iterable[float], linear_predictors: Iterable[float]
+) -> np.ndarray:
+    """Calcule S(t|x) = S0(t) ** exp(beta.x), comme le serving TypeScript."""
+    base = np.asarray(tuple(base_survival), dtype="float64")
+    eta = np.asarray(tuple(linear_predictors), dtype="float64")
+    if base.ndim != 1 or eta.ndim != 1:
+        raise ValueError("cox_survival_from_base: dimensions invalides")
+    if not np.isfinite(base).all() or not np.isfinite(eta).all() or ((base < 0) | (base > 1)).any():
+        raise ValueError("cox_survival_from_base: valeurs invalides")
+    risk = np.exp(np.clip(eta, -50.0, 50.0))
+    return np.power(base[np.newaxis, :], risk[:, np.newaxis])
+
+
+def cox_quantile_days(
+    time_days: Iterable[float], survival: Iterable[float], quantile: float
+) -> float | None:
+    """Premier jour du support où la courbe Cox atteint le quantile demandé."""
+    times = np.asarray(tuple(time_days), dtype="float64")
+    curve = np.asarray(tuple(survival), dtype="float64")
+    if not 0 < quantile < 1 or times.ndim != 1 or curve.ndim != 1 or len(times) != len(curve):
+        raise ValueError("cox_quantile_days: paramètres invalides")
+    if not np.isfinite(times).all() or not np.isfinite(curve).all():
+        raise ValueError("cox_quantile_days: courbe non finie")
+    reached = curve <= (1.0 - quantile) + 1e-12
+    if not reached.any():
+        return None
+    return float(times[int(np.argmax(reached))])
+
+
 def _normal_quantile(confidence_level: float) -> float:
     return NormalDist().inv_cdf(0.5 + confidence_level / 2.0)
 
@@ -1436,8 +1466,10 @@ class CoxPHFit:
             survival = np.empty((len(work), 0), dtype="float64")
         else:
             eta = self.predict_eta(work)
-            survival = np.exp(
-                -np.outer(np.exp(eta), self.baseline_cumulative_hazard)
+            baseline_survival = np.exp(-self.baseline_cumulative_hazard)
+            survival = cox_survival_from_base(
+                baseline_survival,
+                eta,
             )
         status_base = (
             QUANTILE_ESTIMATED
@@ -1456,10 +1488,14 @@ class CoxPHFit:
                 status = status_base
                 reason = status_base
             else:
-                reached = survival <= (1.0 - level) + 1e-12
-                has_value = reached.any(axis=1)
-                first_index = reached.argmax(axis=1)
-                values = np.where(has_value, self.baseline_times[first_index], np.nan)
+                quantile_values = [
+                    cox_quantile_days(self.baseline_times, row, level) for row in survival
+                ]
+                has_value = np.asarray([value is not None for value in quantile_values])
+                values = np.asarray(
+                    [np.nan if value is None else value for value in quantile_values],
+                    dtype="float64",
+                )
                 status = np.where(has_value, QUANTILE_ESTIMATED, QUANTILE_NOT_REACHED)
                 reason = np.where(has_value, QUANTILE_ESTIMATED, QUANTILE_NOT_REACHED)
             record[f"cox_{label}"] = values

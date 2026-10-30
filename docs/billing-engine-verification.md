@@ -96,12 +96,16 @@ Cause (a) = règle du moteur différente de l'attente ; (b) = données de réfé
 ## Options additives de l'API du moteur
 
 - `generateForecast(source, { …, paymentDelayMode?: "customer" | "global", scenarios?: string[] })` :
-  `paymentDelayMode` (défaut `customer` = comportement existant : moyenne du client, repli sur la moyenne
-  globale avec alerte). En `global`, la moyenne globale est utilisée pour tous (sans alerte), sauf délai saisi.
+  `paymentDelayMode` (défaut `customer` : médiane client à partir de cinq factures payées, sinon médiane
+  de catégorie à partir de cinq observations, puis médiane globale avec alerte). En `global`, la médiane
+  globale est utilisée pour tous (sans alerte), sauf délai saisi. Les historiques Pennylane et Legacy
+  sont dédupliqués par facture et bornés à la date d'arrêté ; les délais de catégories ne tiennent pas
+  compte des conditions de paiement.
   `scenarios` limite la génération aux scénarios demandés (insensible à la casse) ; `codes`, `forecasts` et
   `metadata.scenarios` ne contiennent alors que ceux-ci.
 - `buildInvoiceReference(lines, snapshot, today, options?)` avec `ReferenceOptions` :
-  `excludeAccruals` (vrai), `cutoff` (date ISO : ignore les factures postérieures), `delaySources`.
+  `excludeAccruals` (vrai) et `cutoff` (date ISO : ignore les factures postérieures). Le calcul de délais
+  partagé utilise les sources Pennylane et Legacy.
 - `isNegativeAllowedCustomer`, `NEGATIVE_MRR_CODE`, `midPeriodChange`, `MID_PERIOD_NOTE`.
   Aucun champ ni signature existant n'est retiré.
 

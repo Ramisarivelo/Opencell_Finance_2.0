@@ -334,7 +334,7 @@ export type FaeAccrualsProposal = {
   accruals: PowerBiAccrual[];
   issues: string[];
   requests: number;
-  /** Délais moyens de paiement connus (clients avec au moins un paiement) et moyenne globale. */
+  /** Nombre de clients avec au moins un paiement admissible et médiane globale arrondie au jour. */
   delays: { customers: number; globalDays: number | null };
   snapshot: Awaited<ReturnType<typeof loadFactRevenue>>["snapshot"];
 };

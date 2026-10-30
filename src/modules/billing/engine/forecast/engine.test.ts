@@ -187,7 +187,12 @@ describe("hausse de MRR en cours de période facturée d'avance", () => {
 });
 
 describe("décisions, montants et traçabilité", () => {
-  const known = referenceOf([{ datePaid: "2025-02-15" }]); // délai historique du client : 45 jours
+  const known = referenceOf(
+    Array.from({ length: 5 }, (_, index) => ({
+      invoiceId: `F${index + 1}`,
+      datePaid: "2025-02-15",
+    })),
+  ); // cinq paiements client, médiane : 45 jours
 
   it("arrondit au centime (demi loin de zéro) ; TVA, client facturé et délai viennent des factures", () => {
     const { rows, decisions } = run([mrrLine({ closing: flat("1000.004") })], { reference: known });
@@ -257,15 +262,21 @@ describe("décisions, montants et traçabilité", () => {
     expect(rows[0].alerts).toContain("aucune facture Fact_Revenue ni saisie");
   });
 
-  it("délai : moyenne globale avec alerte quand le client n'a aucun paiement, sinon vide", () => {
+  it("délai : médiane globale avec alerte quand l'historique est insuffisant, sinon vide", () => {
     const other = referenceOf([
       { endCustomer: "Autre", longCode: "SUAUT-FR-XXX", invoiceDate: "2025-01-01", datePaid: "2025-03-03" },
-      { endCustomer: "Client", longCode: "SUCLI-FR-XXX", datePaid: null, paymentStatus: "Unpaid" },
+      {
+        invoiceId: "F2",
+        endCustomer: "Client",
+        longCode: "SUCLI-FR-XXX",
+        datePaid: null,
+        paymentStatus: "Unpaid",
+      },
     ]);
     const row = run([mrrLine({ closing: flat(1000) })], { reference: other }).rows[0];
-    expect(row.datePaymentExpected).toBe("2026-11-01"); // 2026-09-01 + 61 j (moyenne globale)
+    expect(row.datePaymentExpected).toBe("2026-11-01"); // 2026-09-01 + 61 j (médiane globale)
     expect(row.status).toBe("INCOMPLETE");
-    expect(row.alerts).toContain("délai moyen global");
+    expect(row.alerts).toContain("médiane globale");
     const none = referenceOf([{ datePaid: null, paymentStatus: "Unpaid" }]);
     expect(
       run([mrrLine({ closing: flat(1000) })], { reference: none }).rows[0].datePaymentExpected,

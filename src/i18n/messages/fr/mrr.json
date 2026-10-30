@@ -972,6 +972,8 @@
     "searchPlaceholder": "Client, projet, produit…",
     "add": "Ajouter une ligne",
     "colIdentity": "Client / Projet / Produit",
+    "upsellTotal": "Upsell {year}",
+    "downsellTotal": "Downsell {year}",
     "editLine": "Modifier la ligne",
     "editMonth": "Modifier le MRR de {month}",
     "emptyScenario": "Aucune ligne dans ce scénario.",

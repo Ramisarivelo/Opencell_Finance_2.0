@@ -28,13 +28,15 @@ it.each([
   expect(html).toContain("aria-describedby=");
   expect(html).toContain('disabled=""');
   expect(html).toContain("lg:grid-cols-");
-  expect(html).toContain("sm:flex-row");
+  expect(html).toContain("flex-wrap");
   expect(html).toContain("glass");
   expect(html).toContain("Fact_Revenue");
-  expect(html).toContain("Date paid");
+  expect(html.toLowerCase()).toContain(
+    locale === "fr" ? "aucune estimation" : "no estimates will be created",
+  );
   expect(html).not.toContain("predictedDatePaymentExpected");
   expect(html).not.toContain('data-slot="progress"');
-  expect(html).toContain(locale === "fr" ? "validations en attente" : "validations pending");
+  expect(html).toContain(locale === "fr" ? "Non publié" : "Not published");
   expect(html).not.toMatch(/#[0-9a-fA-F]{6}/); // existing semantic tokens, no hardcoded theme palette
 });
 it.each([

@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { toDecimal, ZERO } from "@/lib/core/money";
+import { norm } from "@/lib/core/text";
 import { CONTRACT_VERSION, type PredictionRequest, PredictionRequestSchema } from "./contracts";
 import { type ExtractedSources, type RawRow, rowsHash, SOURCE_COLUMNS } from "./source-rows";
 import { summarizeSource } from "./source-summary";
@@ -426,6 +427,7 @@ export type DatabaseHistoryInvoice = {
   invoiceDate: string;
   datePaid: string | null;
   paymentStatus: "Paid" | "Unpaid";
+  revenueCategory: string | null;
   lineCount: number;
 };
 export type DatabaseForecastEvent = {
@@ -437,8 +439,7 @@ export type DatabaseForecastEvent = {
   revenueCategory: string | null;
   paymentTerms: string | null;
 };
-export const normalizePredictionClient = (value: string | null | undefined) =>
-  (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
+export const normalizePredictionClient = (value: string | null | undefined) => norm(value ?? "");
 const databaseText = (value: unknown) => {
   const text = String(value ?? "").trim();
   return text || null;
@@ -465,9 +466,7 @@ export function dedupeDatabaseHistory(rows: RawRow[]): { rows: DatabaseHistoryIn
     if (source !== "Legacy" && source !== "Pennylane") continue;
     const invoiceId = databaseText(row["Invoice ID"]);
     const invoiceDate = databaseDate(row["Invoice date"]);
-    const clientId = normalizePredictionClient(
-      databaseText(row["End customer"]) ?? databaseText(row["Billable customer"]),
-    );
+    const clientId = normalizePredictionClient(databaseText(row["End customer"]));
     if (!invoiceId || !invoiceDate || !clientId) continue;
     const key = `${source}|${invoiceId}`;
     const current = invoices.get(key);
@@ -482,8 +481,8 @@ export function dedupeDatabaseHistory(rows: RawRow[]): { rows: DatabaseHistoryIn
       clientId,
       invoiceDate,
       datePaid,
-      paymentStatus:
-        datePaid || databaseText(row["Payment status"])?.toLowerCase() === "paid" ? "Paid" : "Unpaid",
+      paymentStatus: databaseText(row["Payment status"])?.toLowerCase() === "paid" ? "Paid" : "Unpaid",
+      revenueCategory: databaseText(row["Revenue category"]),
       lineCount: 1,
     });
   }
@@ -493,12 +492,18 @@ export function dedupeDatabaseForecast(rows: RawRow[]): { rows: DatabaseForecast
   const events = new Map<string, DatabaseForecastEvent>();
   for (const row of rows) {
     const source = databaseText(row.Source)?.toLowerCase();
+    const paymentStatus = databaseText(row["Payment status"])?.toLowerCase();
     const scenario = databaseText(row.Scenario);
     const invoiceDate = databaseDate(row["Invoice date"]);
-    const clientId = normalizePredictionClient(
-      databaseText(row["End customer"]) ?? databaseText(row["Billable customer"]),
-    );
-    if (source !== "forecast" || !scenario || !invoiceDate || !clientId) continue;
+    const clientId = normalizePredictionClient(databaseText(row["End customer"]));
+    if (
+      source !== "forecast" ||
+      !["unpaid", "false", "0"].includes(paymentStatus ?? "") ||
+      !scenario ||
+      !invoiceDate ||
+      !clientId
+    )
+      continue;
     const eventId = `evt-v2:${databaseIdentity(row)}`;
     const pair = `${eventId}|${scenario.toLocaleLowerCase("fr-FR")}`;
     if (events.has(pair)) continue;

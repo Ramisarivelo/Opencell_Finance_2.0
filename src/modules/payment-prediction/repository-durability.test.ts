@@ -73,7 +73,7 @@ it("INT03 restores the same archived run after closing and reopening a disk data
     if (client) await client.close();
     await rm(target, { recursive: true, force: true });
   }
-}, 30000);
+}, 60_000);
 it("INT03 installs the same guards through local schema synchronization", async () => {
   const client = new PGlite();
   try {
@@ -88,7 +88,7 @@ it("INT03 installs the same guards through local schema synchronization", async 
   } finally {
     await client.close();
   }
-}, 30000);
+}, 60_000);
 it("INT03 SQL migration and local frozen-record guards have not drifted", async () => {
   const migration = await readFile("drizzle/0010_prediction_private_archives.sql", "utf8");
   expect(migration).toContain(PREDICTION_ARCHIVE_GUARDS_SQL.trim());

@@ -644,12 +644,17 @@ def build_history_features(
     date_paid_column: str = "date_paid",
     recent_window_days: int = T6_RECENT_WINDOW_DAYS,
     late_threshold_days: int = T6_LATE_THRESHOLD_DAYS,
+    as_of_date: str | pd.Timestamp | None = None,
+    target_invoice_ids: Iterable[str] | None = None,
 ) -> pd.DataFrame:
-    """Calcule les features d'historique à la veille de chaque facture.
+    """Calcule les features à la veille de chaque facture, plafonnées au besoin.
 
     La facture cible est exclue de son historique. Un paiement n'est observé
     que si sa date est connue et antérieure ou égale à la veille de la facture
     cible ; les autres factures antérieures restent ouvertes à cette origine.
+    ``as_of_date`` plafonne cette origine pour simuler un modèle entraîné à une
+    clôture antérieure. ``target_invoice_ids`` limite le calcul aux seules
+    factures demandées, sans retirer leurs factures d'historique candidates.
     """
     required = [
         invoice_id_column,
@@ -676,10 +681,24 @@ def build_history_features(
     if work["_id"].duplicated().any():
         raise ValueError("build_history_features: identifiants de facture dupliqués")
 
+    model_cutoff = pd.Timestamp(as_of_date).normalize() if as_of_date is not None else None
+    if model_cutoff is not None and pd.isna(model_cutoff):
+        raise ValueError("build_history_features: as_of_date invalide")
+    selected_targets = (
+        None if target_invoice_ids is None else frozenset(str(value) for value in target_invoice_ids)
+    )
+    if selected_targets is not None:
+        available_targets = set(work["_id"].astype(str))
+        missing_targets = sorted(selected_targets - available_targets)
+        if missing_targets:
+            raise ValueError(f"build_history_features: factures cibles absentes {missing_targets[:5]}")
+
     records: list[dict[str, object]] = []
     for _, record in work.iterrows():
         invoice_date = record["_invoice_date"]
         canonical_id = record["_id"]
+        if selected_targets is not None and str(canonical_id) not in selected_targets:
+            continue
         client = record["_client"]
         category = record["_category"]
 
@@ -695,6 +714,8 @@ def build_history_features(
             continue
 
         feature_cutoff = invoice_date - pd.Timedelta(days=1)
+        if model_cutoff is not None:
+            feature_cutoff = min(feature_cutoff, model_cutoff)
         prior = work.loc[
             work["_invoice_date"].le(feature_cutoff) & work["_id"].ne(canonical_id)
         ]
@@ -791,6 +812,72 @@ def build_history_features(
 
     columns = [CANONICAL_INVOICE_ID, "feature_cutoff", *HISTORY_FEATURE_COLUMNS]
     return pd.DataFrame(records, columns=columns).reset_index(drop=True)
+
+
+def rebuild_history_features_as_of(
+    history_source: pd.DataFrame,
+    target_rows: pd.DataFrame,
+    *,
+    as_of_date: str | pd.Timestamp,
+    recent_window_days: int = T6_RECENT_WINDOW_DAYS,
+    late_threshold_days: int = T6_LATE_THRESHOLD_DAYS,
+) -> pd.DataFrame:
+    """Reconstruit les features des seules cibles à une origine de modèle figée.
+
+    ``history_source`` doit contenir l'historique canonique, pas les features T6
+    pré-calculées. Les cibles et leurs variables réponse sont conservées telles
+    quelles ; seules les colonnes de features/history_cutoff sont remplacées.
+    """
+    required = {
+        CANONICAL_INVOICE_ID,
+        "client_id",
+        "revenue_category",
+        "invoice_date",
+        "date_paid",
+    }
+    missing = sorted(required - set(history_source.columns))
+    if missing:
+        raise ValueError(f"rebuild_history_features_as_of: colonnes absentes history_source: {missing}")
+    if CANONICAL_INVOICE_ID not in target_rows.columns:
+        raise ValueError("rebuild_history_features_as_of: identifiant cible absent")
+    if history_source[CANONICAL_INVOICE_ID].isna().any():
+        raise ValueError("rebuild_history_features_as_of: identifiant historique absent")
+    if target_rows[CANONICAL_INVOICE_ID].isna().any():
+        raise ValueError("rebuild_history_features_as_of: identifiant cible absent")
+    if target_rows[CANONICAL_INVOICE_ID].duplicated().any():
+        raise ValueError("rebuild_history_features_as_of: cibles dupliquées")
+
+    history = history_source.loc[:, list(required)].drop_duplicates()
+    if history[CANONICAL_INVOICE_ID].duplicated().any():
+        raise ValueError("rebuild_history_features_as_of: identite historique contradictoire")
+    cutoff = pd.Timestamp(as_of_date).normalize()
+    if pd.isna(cutoff):
+        raise ValueError("rebuild_history_features_as_of: cutoff invalide")
+
+    target_ids = frozenset(target_rows[CANONICAL_INVOICE_ID].astype(str))
+    features = build_history_features(
+        history,
+        recent_window_days=recent_window_days,
+        late_threshold_days=late_threshold_days,
+        as_of_date=cutoff,
+        target_invoice_ids=target_ids,
+    )
+    replaced_columns = ["feature_cutoff", *HISTORY_FEATURE_COLUMNS]
+    base = target_rows.drop(columns=replaced_columns, errors="ignore")
+    rebuilt = base.merge(
+        features,
+        on=CANONICAL_INVOICE_ID,
+        how="left",
+        validate="one_to_one",
+        indicator="_history_rebuild",
+    )
+    if rebuilt["_history_rebuild"].ne("both").any():
+        raise ValueError("rebuild_history_features_as_of: cible sans features")
+    rebuilt = rebuilt.drop(columns="_history_rebuild")
+    feature_cutoff = pd.to_datetime(rebuilt["feature_cutoff"], errors="coerce")
+    if feature_cutoff.isna().any() or feature_cutoff.gt(cutoff).any():
+        raise ValueError("rebuild_history_features_as_of: origine postérieure au cutoff modèle")
+    return rebuilt
 
 
 def attach_features(

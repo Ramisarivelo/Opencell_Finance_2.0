@@ -188,13 +188,13 @@
     "delay": {
       "title": "Payment delay",
       "customer": {
-        "title": "Average of each customer",
-        "hint": "Each customer’s own paid invoices, falling back to the overall average.",
+        "title": "Customer, category or global median",
+        "hint": "Customer median from five payments, then category median from five observations, then global.",
         "short": "Per customer"
       },
       "global": {
-        "title": "Overall average",
-        "hint": "One average delay for every customer.",
+        "title": "Global median",
+        "hint": "One median delay for every customer.",
         "short": "Overall"
       },
       "model": {
@@ -337,7 +337,8 @@
     "CUSTOMER_UNKNOWN": "{name}: no Fact_Revenue invoice or manual entry for this line (VAT, billable customer and payment delay unknown). To be completed in “Items to complete”.",
     "VAT_MISSING": "{label}: VAT rate missing from invoices and manual entries.",
     "BILLABLE_MISSING": "{label}: billable customer missing from invoices and manual entries.",
-    "DELAY_FROM_HISTORY": "{label}: no paid invoice for this customer, global average delay used ({days, plural, one {# day} other {# days}}).",
+    "DELAY_FROM_CATEGORY": "{label}: fewer than five customer payments; category median used ({days, plural, one {# day} other {# days}}).",
+    "DELAY_FROM_HISTORY": "{label}: fewer than five customer payments and insufficient category history; global median used ({days, plural, one {# day} other {# days}}).",
     "DELAY_MISSING": "{label}: payment delay unknown, expected payment date left empty.",
     "UNKNOWN_BILLING_MODE": "{label}: unknown billing frequency ({mode, select, none {(empty)} other {“{mode}”}}).",
     "NEGATIVE_MRR_FUTURE": "{label}: negative MRR ({amount} €) in {month}, a month after the closing. Fix the MRR (only NBN and NBI customers may have a negative future MRR).",

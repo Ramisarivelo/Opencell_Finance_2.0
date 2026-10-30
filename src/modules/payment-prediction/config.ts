@@ -122,72 +122,35 @@ export function clientDirectoryFromEnvironment(): Readonly<Record<string, string
   return directory.data;
 }
 
-/** T02 : contrat métier versionné du routage médiane/Cox/replis. */
-export const PREDICTION_RULES_VERSION = "prediction-rules/2026-10-28.1" as const;
+/** Contrat métier versionné du routage médiane client/catégorie/global. */
+export const PREDICTION_RULES_VERSION = "prediction-rules/2026-10-30.1" as const;
 export const PREDICTION_RULES = {
   minClientPaymentsForMedian: 5,
-  minPaymentsPerEvolutionWindow: 3,
-  evolutionThresholdDays: 7,
-  minDetailedSegmentObservations: 5,
   minCategoryObservations: 5,
   fallbackOrder: ["CATEGORY", "GLOBAL"],
-  coxRequiresApproval: true,
 } as const;
 export type PredictionRoutingProfile = {
   paymentCount: number;
-  trendDays: number | null;
-  recentWindowPayments: number;
-  historicalWindowPayments: number;
-  coxApproved: boolean;
-  detailedSegmentObservations: number;
   categoryObservations: number;
 };
-export function predictionIsEvolving(
-  p: Pick<PredictionRoutingProfile, "trendDays" | "recentWindowPayments" | "historicalWindowPayments">,
-): boolean {
-  return (
-    p.trendDays !== null &&
-    Number.isFinite(p.trendDays) &&
-    Math.abs(p.trendDays) >= PREDICTION_RULES.evolutionThresholdDays &&
-    p.recentWindowPayments >= PREDICTION_RULES.minPaymentsPerEvolutionWindow &&
-    p.historicalWindowPayments >= PREDICTION_RULES.minPaymentsPerEvolutionWindow
-  );
-}
 export function predictionRoute(p: PredictionRoutingProfile): {
-  method: "CLIENT_MEDIAN" | "COX" | "APPROVED_FALLBACK";
-  reason:
-    | "CLIENT_HISTORY_SUFFICIENT"
-    | "EVOLUTION_WITH_APPROVED_COX"
-    | "LOW_HISTORY_STABLE"
-    | "COX_NOT_APPROVED";
-  evolving: boolean;
+  method: "CLIENT_MEDIAN" | "CATEGORY_MEDIAN" | "GLOBAL_MEDIAN";
+  reason: "CLIENT_HISTORY_SUFFICIENT" | "INSUFFICIENT_CLIENT_HISTORY" | "INSUFFICIENT_CATEGORY_HISTORY";
 } {
   if (p.paymentCount >= PREDICTION_RULES.minClientPaymentsForMedian)
-    return {
-      method: "CLIENT_MEDIAN",
-      reason: "CLIENT_HISTORY_SUFFICIENT",
-      evolving: predictionIsEvolving(p),
-    };
-  const evolving = predictionIsEvolving(p);
-  if (evolving && p.coxApproved && PREDICTION_RULES.coxRequiresApproval)
-    return { method: "COX", reason: "EVOLUTION_WITH_APPROVED_COX", evolving };
+    return { method: "CLIENT_MEDIAN", reason: "CLIENT_HISTORY_SUFFICIENT" };
+  if (p.categoryObservations >= PREDICTION_RULES.minCategoryObservations)
+    return { method: "CATEGORY_MEDIAN", reason: "INSUFFICIENT_CLIENT_HISTORY" };
   return {
-    method: "APPROVED_FALLBACK",
-    reason: evolving ? "COX_NOT_APPROVED" : "LOW_HISTORY_STABLE",
-    evolving,
+    method: "GLOBAL_MEDIAN",
+    reason: "INSUFFICIENT_CATEGORY_HISTORY",
   };
 }
-export function predictionNormalizeSegment(value: string | null | undefined): string {
+export function predictionNormalizeCategory(value: string | null | undefined): string {
   return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr-FR") || "__MISSING__";
 }
-export function predictionSegmentKey(
-  category: string | null | undefined,
-  terms: string | null | undefined,
-): string {
-  return `${predictionNormalizeSegment(category)}|${predictionNormalizeSegment(terms)}`;
-}
 export function predictionFallbackLevel(
-  p: Pick<PredictionRoutingProfile, "detailedSegmentObservations" | "categoryObservations">,
+  p: Pick<PredictionRoutingProfile, "categoryObservations">,
 ): "CATEGORY" | "GLOBAL" {
   if (p.categoryObservations >= PREDICTION_RULES.minCategoryObservations) return "CATEGORY";
   return "GLOBAL";
