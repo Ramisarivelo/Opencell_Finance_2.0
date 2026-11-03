@@ -1246,13 +1246,16 @@ export function MovementSheet({
           <AlertDialogHeader>
             <AlertDialogTitle>{t("sheet.delete.title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm &&
-                t("sheet.delete.description", {
-                  type: confirm.type,
-                  amount: signedEur(confirm.amount),
-                  code: confirm.projectCode,
-                  month: f.month(confirm.month, true),
-                })}
+              {confirm && (
+                <>
+                  {t("sheet.delete.description", {
+                    type: confirm.type,
+                    amount: signedEur(confirm.amount),
+                    code: confirm.projectCode,
+                    month: f.month(confirm.month, true),
+                  })}
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteImpact && (

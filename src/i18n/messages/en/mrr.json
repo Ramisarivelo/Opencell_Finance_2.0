@@ -972,12 +972,17 @@
     "searchPlaceholder": "Client, project, product…",
     "add": "Add a line",
     "colIdentity": "Client / Project / Product",
-    "upsellTotal": "Upsell {year}",
-    "downsellTotal": "Downsell {year}",
     "editLine": "Edit the line",
     "editMonth": "Edit the MRR of {month}",
     "emptyScenario": "No line in this scenario.",
     "emptySearch": "No line matches the search.",
+    "group": {
+      "label": "Expand to level",
+      "clients": "Clients",
+      "projects": "Projects",
+      "products": "Products",
+      "count": "{count, plural, one {# line} other {# lines}}"
+    },
     "frequency": {
       "Monthly": "Monthly",
       "Quarterly": "Quarterly",

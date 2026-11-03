@@ -1,0 +1,79 @@
+name: Deploy Prod (Vercel)
+
+# Déploiement manuel en PRODUCTION Vercel, sur le modèle de 1Time : build dans GitHub Actions
+# (`vercel build`) puis envoi du résultat déjà construit (`vercel deploy --prebuilt`). Aucun accès
+# owner au projet Vercel n'est nécessaire : un jeton d'un membre de l'équipe suffit.
+#
+# Les variables d'environnement viennent du projet Vercel (`vercel pull`) ; seules les variables
+# « Sensitive », que `vercel pull` ne renvoie pas, sont fournies ici par les secrets GitHub.
+# Attention : le buildCommand de vercel.json lance scripts/migrate.mjs, donc ce workflow applique
+# aussi les migrations Drizzle sur la base Neon de production.
+#
+# Secrets à créer sur l'environnement GitHub `production` (Settings → Environments) :
+#   - VERCEL_TOKEN       jeton Vercel (Account Settings → Tokens), portée = équipe du projet
+#   - VERCEL_ORG_ID      `orgId` de .vercel/project.json après `vercel link`
+#   - VERCEL_PROJECT_ID  `projectId` du même fichier
+#   - DATABASE_URL       chaîne Neon de production (connexion directe, ?sslmode=require)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Je confirme le déploiement en PRODUCTION"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Exiger la confirmation
+        if: ${{ !inputs.confirm }}
+        run: |
+          echo "::error::Cochez « confirm » pour lancer un déploiement en production."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      # Sans .git, la CLI traite le dossier comme un simple envoi et n'applique pas les réglages
+      # Git du projet (utile si les déploiements Git sont désactivés).
+      - name: Ignorer les contrôles Git de Vercel
+        run: rm -rf .git
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Récupérer réglages et variables du projet (production)
+        run: pnpm dlx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Compléter les variables de build
+        run: |
+          {
+            printf '\nDATABASE_URL=%s\n' "$DATABASE_URL"
+            printf 'DATABASE_URL_UNPOOLED=%s\n' "$DATABASE_URL"
+          } >> .vercel/.env.production.local
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Build (production)
+        run: pnpm dlx vercel@latest build --prod --token="$VERCEL_TOKEN"
+
+      - name: Déployer en production
+        run: pnpm dlx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
