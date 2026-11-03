@@ -1,60 +1,65 @@
 "use server";
 
-import { desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { norm } from "@/lib/core/text";
 import { getDb } from "@/lib/db";
-import { billingCompletion, mrrLine, mrrPsRow, mrrVersion } from "@/lib/db/schema";
+import { factRevenueSnapshot, mrrLine, mrrPsRow } from "@/lib/db/schema";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireEditor, requireUser } from "@/lib/server/session";
-import { buildVatReferential } from "@/modules/cutoff/core/vat";
-import { customerGaps } from "./core/completeness";
 import { findDuplicateGroups } from "./core/duplicates";
-import {
-  type CompletionSeedRow,
-  type MrrSeedLine,
-  type SeedBatch,
-  seedFromCompletions,
-  seedFromFacts,
-  seedFromMrr,
-} from "./core/seed";
+import { referentialToRows } from "./core/excel";
+import { buildReferentialSeed } from "./core/model";
+import type { ReferentialSeed } from "./core/seed";
 import {
   type ActionResult,
-  type BillingLine,
+  ALIAS_SOURCES,
+  BILLABLE_STATUSES,
+  type BillableDetail,
+  type BuildPreview,
   type ClientsState,
-  CUSTOMER_STATUSES,
-  type Customer,
-  type CustomerSummary,
+  END_STATUSES,
+  type EndCustomerDetail,
   FREQUENCIES,
   type InvoiceVatHint,
   LINE_KINDS,
   LINE_STATUSES,
-  type SeedPreview,
-  type SeedSource,
+  type LineFilter,
+  type LineRow,
+  type LinesPage,
+  type Role,
   VAT_REGIMES,
 } from "./core/types";
+import { buildBillableSummaries, buildEndSummaries, buildLineRows, filterLineRows } from "./core/views";
 import {
   addAlias,
   applySeed,
   ClientError,
-  createCustomer,
-  deleteCustomer,
+  createBillable,
+  createEndCustomer,
+  createLine,
+  deleteBillable,
+  deleteEndCustomer,
   deleteLine,
-  loadCustomer,
-  loadCustomers,
+  loadEndNameIndex,
   loadHistory,
-  loadNameIndex,
-  mergeCustomers,
+  loadLineRows,
+  loadRows,
+  mergeBillables,
+  mergeEndCustomers,
+  patchLines,
   removeAlias,
-  saveLine,
-  updateCustomer,
+  updateBillable,
+  updateEndCustomer,
+  updateLineIdentity,
 } from "./server/repository";
+import { readBuildInputs } from "./server/sources";
 
 /**
  * Actions serveur du module « Clients ». Lecture : tout utilisateur ; écriture : éditeur ou administrateur.
- * Elles renvoient un `ActionResult` (jamais d'exception) : en production, Next masque le message d'une
- * erreur levée dans une action, alors que l'utilisateur doit lire la cause (nom déjà pris, TVA illisible…).
+ * Elles renvoient un `ActionResult` (jamais d'exception) : en production, Next masque le message d'une erreur
+ * levée dans une action, alors que l'utilisateur doit lire la cause (nom déjà pris, TVA illisible…).
  */
 
 async function guard<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
@@ -64,40 +69,34 @@ async function guard<T>(work: () => Promise<T>): Promise<ActionResult<T>> {
   } catch (error) {
     if (error instanceof ClientError) return { ok: false, error: t(`errors.${error.code}`, error.params) };
     if (error instanceof z.ZodError) return { ok: false, error: t("errors.INVALID") };
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    // Conflits sous concurrence : une contrainte d'unicité qui saute après les vérifications (deux saisies
+    // simultanées) ou une référence supprimée entre-temps. Le message SQL brut (requête, paramètres) n'est jamais rendu.
+    const code = postgresCode(error);
+    if (code === "23505") return { ok: false, error: t("errors.STALE") };
+    if (code === "23503") return { ok: false, error: t("errors.NOT_FOUND") };
+    console.error("[clients] action en erreur", error);
+    return { ok: false, error: t("errors.UNKNOWN") };
   }
+}
+
+/** Code SQLSTATE d'une erreur Postgres, éventuellement enveloppée par Drizzle (`cause`). */
+function postgresCode(error: unknown): string | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------------------ lecture
 
-function summarize(customer: Customer): CustomerSummary {
-  const active = customer.lines.filter((l) => l.status === "active");
-  const dates = active
-    .map((l) => l.firstBillingDate)
-    .filter((d): d is string => d !== null)
-    .sort();
-  return {
-    id: customer.id,
-    name: customer.name,
-    status: customer.status,
-    vatRate: customer.vatRate,
-    vatRegime: customer.vatRegime,
-    paymentDelayDays: customer.paymentDelayDays,
-    billableCustomerName: customer.billableCustomerName,
-    aliasNames: customer.aliases.map((a) => a.alias),
-    projectCodes: [...new Set(customer.lines.map((l) => l.projectCode).filter(Boolean))],
-    mrrLines: active.filter((l) => l.kind === "mrr").length,
-    psLines: active.filter((l) => l.kind === "ps").length,
-    nextFirstBilling: dates.length > 0 ? dates[dates.length - 1] : null,
-    gaps: customerGaps(customer),
-    updatedAt: customer.updatedAt,
-    updatedBy: customer.updatedBy,
-  };
-}
+type Db = Awaited<ReturnType<typeof getDb>>;
 
-/** Clients des versions MRR (licences et services) qu'aucune fiche ne reconnaît (nom ni alias). */
-async function unmatchedMrrClients(db: Awaited<ReturnType<typeof getDb>>): Promise<string[]> {
-  const index = await loadNameIndex(db);
+/** Clients des versions MRR (licences et services) qu'aucun client final ne reconnaît (nom ni alias). */
+async function unmatchedMrrClients(db: Db): Promise<string[]> {
+  const index = await loadEndNameIndex(db);
   const [lines, services] = await Promise.all([
     db.selectDistinct({ client: mrrLine.client }).from(mrrLine),
     db.selectDistinct({ client: mrrPsRow.client }).from(mrrPsRow),
@@ -112,11 +111,24 @@ async function unmatchedMrrClients(db: Awaited<ReturnType<typeof getDb>>): Promi
 
 async function buildState(): Promise<ClientsState> {
   const db = await getDb();
-  const customers = await loadCustomers(db);
+  const rows = await loadRows(db);
+  const lineRows = buildLineRows(rows);
+  const [snapshot] = await db
+    .select({ fetchedAt: factRevenueSnapshot.fetchedAt, rowCount: factRevenueSnapshot.rowCount })
+    .from(factRevenueSnapshot)
+    .orderBy(desc(factRevenueSnapshot.fetchedAt))
+    .limit(1);
   return {
-    customers: customers.map(summarize),
-    duplicates: findDuplicateGroups(customers).map((group) => group.map((c) => c.id)),
+    endCustomers: buildEndSummaries(rows, lineRows),
+    billables: buildBillableSummaries(rows, lineRows),
+    duplicates: {
+      end: findDuplicateGroups(rows.ends).map((g) => g.map((c) => c.id)),
+      billable: findDuplicateGroups(rows.billables).map((g) => g.map((c) => c.id)),
+    },
     unmatchedMrrClients: await unmatchedMrrClients(db),
+    lineCount: lineRows.length,
+    gapLines: lineRows.filter((l) => l.gaps.length > 0).length,
+    snapshot: snapshot ? { fetchedAt: snapshot.fetchedAt.toISOString(), rowCount: snapshot.rowCount } : null,
   };
 }
 
@@ -125,20 +137,69 @@ export async function clientsState(): Promise<ClientsState> {
   return buildState();
 }
 
-export async function customerDetail(id: string): Promise<Customer | null> {
+/** Page de lignes de facturation (avec valeurs effectives et manques), filtrée côté serveur. */
+export async function listLines(filter: LineFilter): Promise<LinesPage> {
   await requireUser();
-  return loadCustomer(await getDb(), z.uuid().parse(id));
+  const parsed = z
+    .object({
+      search: z.string().max(200).optional(),
+      kind: z.enum(LINE_KINDS).optional(),
+      status: z.enum(LINE_STATUSES).optional(),
+      gap: z.enum(["any", "billable", "vat", "frequency", "firstBilling"]).optional(),
+      endCustomerId: z.uuid().optional(),
+      billableCustomerId: z.uuid().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(500).optional(),
+    })
+    .parse(filter);
+  return filterLineRows(buildLineRows(await loadRows(await getDb())), parsed);
 }
 
-/** Toutes les fiches complètes (export Excel). */
-export async function exportCustomers(): Promise<Customer[]> {
+export async function endCustomerDetail(id: string): Promise<EndCustomerDetail | null> {
   await requireUser();
-  return loadCustomers(await getDb());
+  const rows = await loadRows(await getDb());
+  const end = rows.ends.find((e) => e.id === z.uuid().parse(id));
+  if (!end) return null;
+  const summary = buildEndSummaries(rows, buildLineRows(rows)).find((s) => s.id === end.id);
+  if (!summary) return null;
+  return { ...summary, notes: end.notes, aliases: end.aliases, createdAt: end.createdAt };
+}
+
+export async function billableDetail(id: string): Promise<BillableDetail | null> {
+  await requireUser();
+  const rows = await loadRows(await getDb());
+  const bill = rows.billables.find((b) => b.id === z.uuid().parse(id));
+  if (!bill) return null;
+  const lineRows = buildLineRows(rows);
+  const summary = buildBillableSummaries(rows, lineRows).find((s) => s.id === bill.id);
+  if (!summary) return null;
+  const endIds = new Set<string>();
+  for (const e of rows.ends) if (e.billableId === bill.id) endIds.add(e.id);
+  for (const l of lineRows) if (l.effectiveBillableId === bill.id) endIds.add(l.endCustomerId);
+  return {
+    ...summary,
+    city: bill.city,
+    currency: bill.currency,
+    notes: bill.notes,
+    aliases: bill.aliases,
+    endCustomers: rows.ends
+      .filter((e) => endIds.has(e.id))
+      .map((e) => ({ id: e.id, name: e.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    createdAt: bill.createdAt,
+  };
+}
+
+/** Classeur d'export : une ligne par ligne de facturation, relisible par l'import. */
+export async function exportRows(): Promise<(string | number | null)[][]> {
+  await requireUser();
+  const rows = await loadRows(await getDb());
+  return referentialToRows(rows, buildLineRows(rows));
 }
 
 /**
- * Dernier taux de TVA facturé par client (Fact_Revenue), rapproché des noms et alias de chaque fiche :
- * sert à signaler un écart entre le référentiel et la dernière facture. Lecture seule.
+ * Dernière TVA facturée par client facturé (Fact_Revenue), rapprochée du nom, de la dénomination légale et des
+ * alias de chaque fiche : sert à signaler un écart avec la TVA de la fiche. Lecture seule.
  */
 export async function invoiceVatHints(): Promise<{
   hints: Record<string, InvoiceVatHint>;
@@ -148,13 +209,21 @@ export async function invoiceVatHints(): Promise<{
   const db = await getDb();
   const facts = await loadFactRevenue(db);
   if (!facts.snapshot) return { hints: {}, fetchedAt: null };
-  const referential = buildVatReferential(facts.lines);
+  const latest = new Map<string, InvoiceVatHint & { date: string }>();
+  for (const line of facts.lines) {
+    const key = norm(line.billableCustomer);
+    if (key === "" || line.vatRate === null) continue;
+    const date = line.invoiceDate ?? "";
+    const current = latest.get(key);
+    if (!current || date > current.date)
+      latest.set(key, { rate: line.vatRate, invoiceDate: line.invoiceDate, invoiceId: line.invoiceId, date });
+  }
   const hints: Record<string, InvoiceVatHint> = {};
-  for (const customer of await loadCustomers(db)) {
-    for (const name of [customer.name, ...customer.aliases.map((a) => a.alias)]) {
-      const entry = referential[norm(name)];
-      if (entry) {
-        hints[customer.id] = { rate: entry.rate, invoiceDate: entry.invoiceDate, invoiceId: entry.invoiceId };
+  for (const b of (await loadRows(db)).billables) {
+    for (const name of [b.name, b.legalName, ...b.aliases.map((a) => a.alias)]) {
+      const hit = name ? latest.get(norm(name)) : undefined;
+      if (hit) {
+        hints[b.id] = { rate: hit.rate, invoiceDate: hit.invoiceDate, invoiceId: hit.invoiceId };
         break;
       }
     }
@@ -170,65 +239,61 @@ export async function clientsHistory() {
     at: row.at.toISOString(),
     actor: row.actor,
     action: row.action,
+    entity: row.entity,
     entityId: row.entityId,
     before: row.before ?? null,
     after: row.after ?? null,
   }));
 }
 
-// ------------------------------------------------------------------------------ écriture
+// ------------------------------------------------------------------------------ écriture : clients
 
 const text = (max: number) => z.string().trim().max(max);
-const customerSchema = z.object({
+const endSchema = z.object({
   name: text(300).min(1),
-  status: z.enum(CUSTOMER_STATUSES),
-  billableCustomerId: z.uuid().nullable(),
-  country: text(60).nullable(),
+  status: z.enum(END_STATUSES),
   shortCode: text(40).nullable(),
   groupName: text(300).nullable(),
+  country: text(60).nullable(),
+  billableCustomerId: z.uuid().nullable(),
+  notes: text(2000).nullable(),
+});
+const billableSchema = z.object({
+  name: text(300).min(1),
+  legalName: text(300).nullable(),
+  status: z.enum(BILLABLE_STATUSES),
+  pennylaneCustomerId: text(100).nullable(),
+  country: text(60).nullable(),
+  city: text(120).nullable(),
   currency: text(3).min(3),
   vatRate: text(20).nullable(),
   vatRegime: z.enum(VAT_REGIMES).nullable(),
   paymentDelayDays: z.number().int().min(0).max(730).nullable(),
-  pennylaneCustomerId: text(100).nullable(),
   notes: text(2000).nullable(),
 });
-const lineSchema = z.object({
-  kind: z.enum(LINE_KINDS),
-  projectCode: text(300),
-  projectName: text(300).nullable(),
-  product: text(300),
-  frequency: z.enum(FREQUENCIES).nullable(),
-  vatRate: text(20).nullable(),
-  firstBillingDate: z.iso.date().nullable(),
-  paymentDelayDays: z.number().int().min(0).max(730).nullable(),
-  revenueCategory: text(100).nullable(),
-  dealStatus: text(100).nullable(),
-  status: z.enum(LINE_STATUSES),
-  notes: text(2000).nullable(),
-});
+const roleSchema = z.enum(["end", "billable"]);
 
 export type CustomerSaved = { state: ClientsState; id: string };
 
-export async function createCustomerAction(input: z.input<typeof customerSchema>) {
+export async function createEndCustomerAction(input: z.input<typeof endSchema>) {
   const user = await requireEditor();
   return guard(async (): Promise<CustomerSaved> => {
-    const id = await createCustomer(await getDb(), customerSchema.parse(input), user.email);
+    const id = await createEndCustomer(await getDb(), endSchema.parse(input), user.email);
     return { state: await buildState(), id };
   });
 }
 
-export async function updateCustomerAction(
+export async function updateEndCustomerAction(
   id: string,
-  input: z.input<typeof customerSchema>,
+  input: z.input<typeof endSchema>,
   expectedUpdatedAt: string | null,
 ) {
   const user = await requireEditor();
   return guard(async (): Promise<CustomerSaved> => {
-    await updateCustomer(
+    await updateEndCustomer(
       await getDb(),
       z.uuid().parse(id),
-      customerSchema.parse(input),
+      endSchema.parse(input),
       user.email,
       expectedUpdatedAt,
     );
@@ -236,20 +301,55 @@ export async function updateCustomerAction(
   });
 }
 
-export async function deleteCustomerAction(id: string) {
+export async function deleteEndCustomerAction(id: string) {
   const user = await requireEditor();
   return guard(async () => {
-    await deleteCustomer(await getDb(), z.uuid().parse(id), user.email);
+    await deleteEndCustomer(await getDb(), z.uuid().parse(id), user.email);
     return buildState();
   });
 }
 
-export async function addAliasAction(customerId: string, alias: string) {
+export async function createBillableAction(input: z.input<typeof billableSchema>) {
+  const user = await requireEditor();
+  return guard(async (): Promise<CustomerSaved> => {
+    const id = await createBillable(await getDb(), billableSchema.parse(input), user.email);
+    return { state: await buildState(), id };
+  });
+}
+
+export async function updateBillableAction(
+  id: string,
+  input: z.input<typeof billableSchema>,
+  expectedUpdatedAt: string | null,
+) {
+  const user = await requireEditor();
+  return guard(async (): Promise<CustomerSaved> => {
+    await updateBillable(
+      await getDb(),
+      z.uuid().parse(id),
+      billableSchema.parse(input),
+      user.email,
+      expectedUpdatedAt,
+    );
+    return { state: await buildState(), id };
+  });
+}
+
+export async function deleteBillableAction(id: string) {
+  const user = await requireEditor();
+  return guard(async () => {
+    await deleteBillable(await getDb(), z.uuid().parse(id), user.email);
+    return buildState();
+  });
+}
+
+export async function addAliasAction(role: Role, ownerId: string, alias: string) {
   const user = await requireEditor();
   return guard(async () => {
     await addAlias(
       await getDb(),
-      z.uuid().parse(customerId),
+      roleSchema.parse(role),
+      z.uuid().parse(ownerId),
       text(300).min(1).parse(alias),
       "manual",
       user.email,
@@ -258,180 +358,271 @@ export async function addAliasAction(customerId: string, alias: string) {
   });
 }
 
-export async function removeAliasAction(aliasId: string) {
+export async function removeAliasAction(role: Role, aliasId: string) {
   const user = await requireEditor();
   return guard(async () => {
-    await removeAlias(await getDb(), z.uuid().parse(aliasId), user.email);
+    await removeAlias(await getDb(), roleSchema.parse(role), z.uuid().parse(aliasId), user.email);
     return buildState();
   });
 }
 
-export async function saveLineAction(
-  customerId: string,
-  lineId: string | null,
-  input: z.input<typeof lineSchema>,
-  expectedUpdatedAt: string | null,
-) {
-  const user = await requireEditor();
-  return guard(async (): Promise<BillingLine["id"]> => {
-    return saveLine(
-      await getDb(),
-      z.uuid().parse(customerId),
-      lineSchema.parse(input),
-      user.email,
-      lineId === null ? null : z.uuid().parse(lineId),
-      expectedUpdatedAt,
-    );
-  });
-}
-
-export async function deleteLineAction(lineId: string) {
+export async function mergeEndCustomersAction(fromId: string, intoId: string) {
   const user = await requireEditor();
   return guard(async () => {
-    await deleteLine(await getDb(), z.uuid().parse(lineId), user.email);
-  });
-}
-
-export async function mergeCustomersAction(fromId: string, intoId: string) {
-  const user = await requireEditor();
-  return guard(async () => {
-    await mergeCustomers(await getDb(), z.uuid().parse(fromId), z.uuid().parse(intoId), user.email);
+    await mergeEndCustomers(await getDb(), z.uuid().parse(fromId), z.uuid().parse(intoId), user.email);
     return buildState();
   });
 }
 
-// ------------------------------------------------------------------------------ amorçage et import
-
-async function mrrSeedLines(db: Awaited<ReturnType<typeof getDb>>): Promise<MrrSeedLine[]> {
-  // Versions les plus récentes d'abord : la première occurrence d'une ligne fait foi.
-  const [lines, services] = await Promise.all([
-    db
-      .select({
-        client: mrrLine.client,
-        projectCode: mrrLine.projectCode,
-        projectName: mrrLine.projectName,
-        product: mrrLine.product,
-        frequency: mrrLine.frequency,
-        vatPercent: mrrLine.vatPercent,
-        startDate: mrrLine.startDate,
-      })
-      .from(mrrLine)
-      .innerJoin(mrrVersion, eq(mrrVersion.id, mrrLine.versionId))
-      .orderBy(desc(mrrVersion.updatedAt))
-      .limit(100_000),
-    db
-      .select({
-        client: mrrPsRow.client,
-        projectCode: mrrPsRow.projectCode,
-        projectName: mrrPsRow.projectName,
-        product: mrrPsRow.product,
-        vatPercent: mrrPsRow.vatPercent,
-      })
-      .from(mrrPsRow)
-      .innerJoin(mrrVersion, eq(mrrVersion.id, mrrPsRow.versionId))
-      .orderBy(desc(mrrVersion.updatedAt))
-      .limit(100_000),
-  ]);
-  const seen = new Set<string>();
-  const out: MrrSeedLine[] = [];
-  const keep = (row: MrrSeedLine) => {
-    const key = [row.kind, norm(row.client), norm(row.projectCode), norm(row.product)].join("|");
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(row);
-  };
-  for (const l of lines) keep({ ...l, kind: "mrr" });
-  for (const s of services) keep({ ...s, frequency: null, startDate: null, kind: "ps" });
-  return out;
-}
-
-async function batchesFor(sources: SeedSource[]): Promise<SeedBatch[]> {
-  const db = await getDb();
-  const batches: SeedBatch[] = [];
-  // Ordre de priorité : saisies historiques, puis factures, puis lignes du MRR.
-  if (sources.includes("billing")) {
-    const rows = await db.select().from(billingCompletion);
-    const seeds: CompletionSeedRow[] = rows.map((r) => ({
-      customer: r.customer,
-      projectCode: r.projectCode,
-      values: r.values,
-    }));
-    batches.push(seedFromCompletions(seeds));
-  }
-  if (sources.includes("facts")) {
-    const facts = await loadFactRevenue(db);
-    if (facts.snapshot) batches.push(seedFromFacts(facts.lines));
-  }
-  if (sources.includes("mrr")) batches.push(seedFromMrr(await mrrSeedLines(db)));
-  return batches;
-}
-
-const sourcesSchema = z.array(z.enum(["facts", "mrr", "billing"])).min(1);
-
-/** Aperçu de l'amorçage : ce qui serait créé ou complété, sans rien écrire. */
-export async function previewSeed(sources: SeedSource[]) {
-  const user = await requireEditor();
-  return guard(async (): Promise<SeedPreview> => {
-    const batches = await batchesFor(sourcesSchema.parse(sources));
-    return applySeed(await getDb(), batches, user.email, { dryRun: true });
-  });
-}
-
-export async function runSeed(sources: SeedSource[]) {
+export async function mergeBillablesAction(fromId: string, intoId: string) {
   const user = await requireEditor();
   return guard(async () => {
-    const batches = await batchesFor(sourcesSchema.parse(sources));
-    const stats = await applySeed(await getDb(), batches, user.email);
-    return { stats, state: await buildState() };
+    await mergeBillables(await getDb(), z.uuid().parse(fromId), z.uuid().parse(intoId), user.email);
+    return buildState();
   });
 }
 
-const seedLineSchema = z.object({
+// ------------------------------------------------------------------------------ écriture : lignes
+
+const identitySchema = z.object({
+  endCustomerId: z.uuid(),
   kind: z.enum(LINE_KINDS),
-  projectCode: text(300),
+  longCode: text(300).min(1),
+  projectCode: text(300).nullable(),
   projectName: text(300).nullable(),
   product: text(300),
-  frequency: z.enum(FREQUENCIES).nullable(),
-  vatRate: text(20).nullable(),
-  firstBillingDate: z.iso.date().nullable(),
-  paymentDelayDays: z.number().int().min(0).max(730).nullable(),
-  revenueCategory: text(100).nullable(),
-  dealStatus: text(100).nullable(),
-  status: z.enum(LINE_STATUSES).optional(),
-  notes: text(2000).nullable().optional(),
+  notes: text(2000).nullable(),
 });
-const importSchema = z.object({
-  overwrite: z.boolean(),
-  dryRun: z.boolean(),
-  customers: z
-    .array(
-      z.object({
-        name: text(300).min(1),
-        billableName: text(300).nullable(),
-        vatRate: text(20).nullable(),
-        paymentDelayDays: z.number().int().min(0).max(730).nullable(),
-        aliases: z.array(text(300)).max(100),
-        lines: z.array(seedLineSchema).max(500),
-        status: z.enum(CUSTOMER_STATUSES).optional(),
-        country: text(60).nullable().optional(),
-        shortCode: text(40).nullable().optional(),
-        groupName: text(300).nullable().optional(),
-        currency: text(3).nullable().optional(),
-        vatRegime: z.enum(VAT_REGIMES).nullable().optional(),
-        pennylaneCustomerId: text(100).nullable().optional(),
-        notes: text(2000).nullable().optional(),
-      }),
-    )
-    .max(5000),
+const patchSchema = z.object({
+  frequency: z.enum(FREQUENCIES).nullable().optional(),
+  firstBillingDate: z.iso.date().nullable().optional(),
+  vatRate: text(20).nullable().optional(),
+  paymentDelayDays: z.number().int().min(0).max(730).nullable().optional(),
+  billableCustomerId: z.uuid().nullable().optional(),
+  status: z.enum(LINE_STATUSES).optional(),
+  dealStatus: text(100).nullable().optional(),
+  revenueCategory: text(100).nullable().optional(),
 });
 
-/** Importe les données d'un classeur Excel lu dans le navigateur (aperçu si `dryRun`). */
-export async function importCustomers(input: z.input<typeof importSchema>) {
+async function oneLine(db: Db, id: string): Promise<LineRow> {
+  const [row] = await loadLineRows(db, [id]);
+  if (!row) throw new ClientError("NOT_FOUND");
+  return row;
+}
+
+export async function createLineAction(input: z.input<typeof identitySchema> & z.input<typeof patchSchema>) {
+  const user = await requireEditor();
+  return guard(async (): Promise<LineRow> => {
+    const db = await getDb();
+    const id = await createLine(
+      db,
+      { ...identitySchema.parse(input), ...patchSchema.parse(input) },
+      user.email,
+    );
+    return oneLine(db, id);
+  });
+}
+
+export async function updateLineIdentityAction(id: string, input: z.input<typeof identitySchema>) {
+  const user = await requireEditor();
+  return guard(async (): Promise<LineRow> => {
+    const db = await getDb();
+    await updateLineIdentity(db, z.uuid().parse(id), identitySchema.parse(input), user.email);
+    return oneLine(db, id);
+  });
+}
+
+/** Modification en place (périodicité, première facturation, TVA, client facturé…) : renvoie la ligne recalculée. */
+export async function patchLineAction(id: string, patch: z.input<typeof patchSchema>) {
+  const user = await requireEditor();
+  return guard(async (): Promise<LineRow> => {
+    const db = await getDb();
+    await patchLines(db, [z.uuid().parse(id)], patchSchema.parse(patch), user.email);
+    return oneLine(db, id);
+  });
+}
+
+/** Même modification sur plusieurs lignes ; renvoie les lignes recalculées. */
+export async function bulkPatchLinesAction(ids: string[], patch: z.input<typeof patchSchema>) {
+  const user = await requireEditor();
+  return guard(async (): Promise<LineRow[]> => {
+    const db = await getDb();
+    const list = z.array(z.uuid()).min(1).max(500).parse(ids);
+    await patchLines(db, list, patchSchema.parse(patch), user.email);
+    return loadLineRows(db, list);
+  });
+}
+
+export async function deleteLineAction(id: string) {
   const user = await requireEditor();
   return guard(async () => {
-    const parsed = importSchema.parse(input);
-    const batch: SeedBatch = { source: "import", customers: parsed.customers };
-    const stats = await applySeed(await getDb(), [batch], user.email, {
+    await deleteLine(await getDb(), z.uuid().parse(id), user.email);
+  });
+}
+
+// ------------------------------------------------------------------------------ construction et import
+
+const sourcesSchema = z.object({
+  facts: z.boolean(),
+  mrr: z.boolean(),
+  billing: z.boolean(),
+  legacy: z.boolean(),
+});
+const dimensionSchema = z
+  .object({
+    endCustomers: z
+      .array(
+        z.object({
+          name: text(300).min(1),
+          shortCode: text(40).nullable(),
+          groupName: text(300).nullable(),
+          country: text(60).nullable(),
+          active: z.boolean().nullable(),
+          mainBillable: text(300).nullable(),
+          otherNames: z.array(text(300)).max(100),
+        }),
+      )
+      .max(5000),
+    projects: z
+      .array(
+        z.object({
+          endCustomer: text(300).min(1),
+          baseCode: text(300).min(1),
+          suCode: text(300).nullable(),
+          psCode: text(300).nullable(),
+          name: text(300).nullable(),
+          shortCode: text(40).nullable(),
+          start: z.iso.date().nullable(),
+          end: z.iso.date().nullable(),
+          active: z.boolean().nullable(),
+          prospect: z.boolean(),
+          mainBillable: text(300).nullable(),
+        }),
+      )
+      .max(20000),
+    billables: z
+      .array(
+        z.object({
+          name: text(300).min(1),
+          legalName: text(300).nullable(),
+          pennylaneId: text(100).nullable(),
+          city: text(120).nullable(),
+          country: text(60).nullable(),
+        }),
+      )
+      .max(5000),
+    pennylane: z
+      .array(
+        z.object({
+          id: text(100).min(1),
+          name: text(300).min(1),
+          paymentDays: z.number().int().min(0).max(730).nullable(),
+          city: text(120).nullable(),
+          country: text(60).nullable(),
+        }),
+      )
+      .max(5000),
+  })
+  .nullable();
+const buildSchema = z.object({ sources: sourcesSchema, dimension: dimensionSchema });
+
+async function runBuildPipeline(input: z.input<typeof buildSchema>, actor: string, dryRun: boolean) {
+  const parsed = buildSchema.parse(input);
+  const db = await getDb();
+  const { inputs, read } = await readBuildInputs(db, parsed.sources, parsed.dimension);
+  if (parsed.sources.facts && read.facts?.fetchedAt === null) throw new ClientError("NO_SNAPSHOT");
+  const { seed, anomalies } = buildReferentialSeed(inputs);
+  const stats = await applySeed(db, seed, actor, { dryRun });
+  const preview: BuildPreview = { stats, anomalies, read };
+  return preview;
+}
+
+/** Aperçu de la construction : ce qui serait créé ou complété, sans rien écrire. */
+export async function previewBuild(input: z.input<typeof buildSchema>) {
+  const user = await requireEditor();
+  return guard(() => runBuildPipeline(input, user.email, true));
+}
+
+/**
+ * Construit la base depuis Fact_Revenue (base) enrichi du classeur, des versions MRR, des compléments et de la
+ * première version. Une valeur déjà saisie n'est jamais écrasée : on peut relancer sans risque.
+ */
+export async function runBuild(input: z.input<typeof buildSchema>) {
+  const user = await requireEditor();
+  return guard(async () => {
+    const preview = await runBuildPipeline(input, user.email, false);
+    return { preview, state: await buildState() };
+  });
+}
+
+const alias = z.object({ alias: text(300), source: z.enum(ALIAS_SOURCES) });
+const seedSchema = z.object({
+  overwrite: z.boolean(),
+  dryRun: z.boolean(),
+  seed: z.object({
+    endCustomers: z
+      .array(
+        z.object({
+          name: text(300).min(1),
+          shortCode: text(40).nullable().optional(),
+          groupName: text(300).nullable().optional(),
+          country: text(60).nullable().optional(),
+          status: z.enum(END_STATUSES).optional(),
+          billable: text(300).nullable().optional(),
+          notes: text(2000).nullable().optional(),
+          aliases: z.array(alias).max(100),
+        }),
+      )
+      .max(5000),
+    billables: z
+      .array(
+        z.object({
+          name: text(300).min(1),
+          legalName: text(300).nullable().optional(),
+          status: z.enum(BILLABLE_STATUSES).optional(),
+          pennylaneCustomerId: text(100).nullable().optional(),
+          country: text(60).nullable().optional(),
+          city: text(120).nullable().optional(),
+          currency: text(3).nullable().optional(),
+          vatRate: text(20).nullable().optional(),
+          vatRegime: z.enum(VAT_REGIMES).nullable().optional(),
+          paymentDelayDays: z.number().int().min(0).max(730).nullable().optional(),
+          notes: text(2000).nullable().optional(),
+          aliases: z.array(alias).max(100),
+        }),
+      )
+      .max(5000),
+    lines: z
+      .array(
+        z.object({
+          endCustomer: text(300).min(1),
+          billable: text(300).nullable(),
+          kind: z.enum(LINE_KINDS),
+          longCode: text(300).min(1),
+          projectCode: text(300).nullable().optional(),
+          projectName: text(300).nullable().optional(),
+          product: text(300),
+          frequency: z.enum(FREQUENCIES).nullable().optional(),
+          firstBillingDate: z.iso.date().nullable().optional(),
+          firstBillingSource: z.enum(["invoice", "manual"]).nullable().optional(),
+          vatRate: text(20).nullable().optional(),
+          paymentDelayDays: z.number().int().min(0).max(730).nullable().optional(),
+          revenueCategory: text(100).nullable().optional(),
+          dealStatus: text(100).nullable().optional(),
+          status: z.enum(LINE_STATUSES).optional(),
+          notes: text(2000).nullable().optional(),
+        }),
+      )
+      .max(20000),
+  }),
+});
+
+/** Importe le contenu d'un classeur « à plat » lu dans le navigateur (aperçu si `dryRun`). */
+export async function importFlat(input: z.input<typeof seedSchema>) {
+  const user = await requireEditor();
+  return guard(async () => {
+    const parsed = seedSchema.parse(input);
+    const stats = await applySeed(await getDb(), parsed.seed as ReferentialSeed, user.email, {
       overwrite: parsed.overwrite,
       dryRun: parsed.dryRun,
     });

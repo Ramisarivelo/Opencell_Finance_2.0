@@ -1,47 +1,63 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { auditLog, customer, customerAlias, customerBillingLine } from "@/lib/db/schema";
+import {
+  auditLog,
+  billableCustomer,
+  billableCustomerAlias,
+  billingLine,
+  endCustomer,
+  endCustomerAlias,
+} from "@/lib/db/schema";
 import type { ManualValues } from "@/modules/billing/engine/reference/manual";
 import { buildReferentialCatalog } from "../core/catalog";
+import { baseCodeOf, codeKey, kindOfCode } from "../core/codes";
 import { customerKey, lineKeyOf } from "../core/keys";
-import { projectReferential } from "../core/projection";
-import type { SeedBatch, SeedCustomer, SeedLine } from "../core/seed";
+import { mergeCompletions, projectReferential, referentialVat } from "../core/projection";
+import type { BillRecord, EndRecord, LineRecord, ReferentialRows } from "../core/records";
+import type { ReferentialSeed } from "../core/seed";
 import type {
+  Alias,
   AliasSource,
-  BillingLine,
-  BillingLineInput,
-  Customer,
-  CustomerInput,
-  CustomerStatus,
+  ApplyStats,
+  BillableInput,
+  BillableStatus,
+  BillingFrequency,
+  EndCustomerInput,
+  EndCustomerStatus,
+  LineIdentityInput,
   LineKind,
+  LinePatch,
   LineStatus,
+  Role,
   VatRegime,
 } from "../core/types";
-import { parseVatRate } from "../core/vat";
+import { parseVatRate, sameVatRate } from "../core/vat";
+import { buildLineRows } from "../core/views";
 
 /**
  * Persistance du module « Clients » (Neon / PGlite).
  *
- * Toute écriture passe par une transaction et laisse une trace dans `audit_log`. Les erreurs
- * portent un code stable (`ClientError.code`) : l'interface les rend dans la langue de l'utilisateur
- * (`clients.errors.<code>`).
+ * Toute écriture passe par une transaction et laisse une trace dans `audit_log`. Les erreurs portent un code
+ * stable (`ClientError.code`) : l'interface les rend dans la langue de l'utilisateur (`clients.errors.<code>`).
  */
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
-type CustomerRow = typeof customer.$inferSelect;
-type LineRow = typeof customerBillingLine.$inferSelect;
+type EndRow = typeof endCustomer.$inferSelect;
+type BillRow = typeof billableCustomer.$inferSelect;
+type LineRow = typeof billingLine.$inferSelect;
 
 export type ClientErrorCode =
   | "NAME_REQUIRED"
   | "NAME_EXISTS"
   | "ALIAS_EXISTS"
   | "NOT_FOUND"
-  | "SELF_BILLABLE"
   | "VAT_INVALID"
   | "STALE"
   | "LINE_EXISTS"
+  | "CODE_REQUIRED"
+  | "NO_SNAPSHOT"
   | "MERGE_SELF";
 
 export class ClientError extends Error {
@@ -69,96 +85,134 @@ function vatOrThrow(value: string | null | undefined): string | null {
 
 // ------------------------------------------------------------------------------ lecture
 
-function toLine(row: LineRow): BillingLine {
+const iso = (date: Date) => date.toISOString();
+const asAliases = <T extends { id: string; alias: string; source: string }>(rows: T[]): Alias[] =>
+  rows.map((a) => ({ id: a.id, alias: a.alias, source: a.source as AliasSource }));
+
+function toEnd(row: EndRow, aliases: Alias[]): EndRecord {
   return {
     id: row.id,
-    customerId: row.customerId,
-    kind: row.kind as LineKind,
-    projectCode: row.projectCode,
-    projectName: row.projectName,
-    product: row.product,
-    frequency: row.frequency as BillingLine["frequency"],
-    vatRate: row.vatRate === null ? null : (parseVatRate(row.vatRate) ?? row.vatRate),
-    firstBillingDate: row.firstBillingDate,
-    paymentDelayDays: row.paymentDelayDays,
-    revenueCategory: row.revenueCategory,
-    dealStatus: row.dealStatus,
-    status: row.status as LineStatus,
+    name: row.name,
+    status: row.status as EndCustomerStatus,
+    shortCode: row.shortCode,
+    groupName: row.groupName,
+    country: row.country,
+    billableId: row.billableCustomerId,
     notes: row.notes,
-    updatedAt: row.updatedAt.toISOString(),
+    aliases,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
     updatedBy: row.updatedBy,
   };
 }
 
-/** Toutes les fiches avec alias, lignes et nom du client facturé, triées par nom. */
-export async function loadCustomers(db: Executor): Promise<Customer[]> {
-  const [customers, aliases, lines] = await Promise.all([
-    db.select().from(customer).orderBy(asc(customer.nameKey)),
-    db.select().from(customerAlias).orderBy(asc(customerAlias.aliasKey)),
-    db
-      .select()
-      .from(customerBillingLine)
-      .orderBy(asc(customerBillingLine.projectCode), asc(customerBillingLine.product)),
+function toBill(row: BillRow, aliases: Alias[]): BillRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    legalName: row.legalName,
+    status: row.status as BillableStatus,
+    pennylaneId: row.pennylaneCustomerId,
+    country: row.country,
+    city: row.city,
+    currency: row.currency,
+    vatRate: row.vatRate === null ? null : (parseVatRate(row.vatRate) ?? row.vatRate),
+    vatRegime: row.vatRegime as VatRegime | null,
+    delay: row.paymentDelayDays,
+    notes: row.notes,
+    aliases,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+    updatedBy: row.updatedBy,
+  };
+}
+
+function toLine(row: LineRow): LineRecord {
+  return {
+    id: row.id,
+    endId: row.endCustomerId,
+    billableId: row.billableCustomerId,
+    kind: row.kind as LineKind,
+    longCode: row.longCode,
+    projectCode: row.projectCode,
+    projectName: row.projectName,
+    product: row.product,
+    frequency: row.frequency as BillingFrequency | null,
+    firstBillingDate: row.firstBillingDate,
+    firstBillingSource: row.firstBillingSource as "invoice" | "manual" | null,
+    vatRate: row.vatRate === null ? null : (parseVatRate(row.vatRate) ?? row.vatRate),
+    delay: row.paymentDelayDays,
+    revenueCategory: row.revenueCategory,
+    dealStatus: row.dealStatus,
+    status: row.status as LineStatus,
+    notes: row.notes,
+    updatedAt: iso(row.updatedAt),
+    updatedBy: row.updatedBy,
+  };
+}
+
+function group<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const out = new Map<K, T[]>();
+  for (const item of items) out.set(key(item), [...(out.get(key(item)) ?? []), item]);
+  return out;
+}
+
+/** Toute la base (clients finaux, clients facturés, alias, lignes) : quelques centaines de lignes. */
+export async function loadRows(db: Executor): Promise<ReferentialRows> {
+  const [ends, endAliases, bills, billAliases, lines] = await Promise.all([
+    db.select().from(endCustomer),
+    db.select().from(endCustomerAlias),
+    db.select().from(billableCustomer),
+    db.select().from(billableCustomerAlias),
+    db.select().from(billingLine),
   ]);
-  const names = new Map(customers.map((c) => [c.id, c.name]));
-  const aliasesBy = new Map<string, Customer["aliases"]>();
-  for (const a of aliases)
-    aliasesBy.set(a.customerId, [
-      ...(aliasesBy.get(a.customerId) ?? []),
-      { id: a.id, alias: a.alias, source: a.source as AliasSource },
-    ]);
-  const linesBy = new Map<string, BillingLine[]>();
-  for (const l of lines) linesBy.set(l.customerId, [...(linesBy.get(l.customerId) ?? []), toLine(l)]);
-  return customers.map((c) => ({
-    id: c.id,
-    name: c.name,
-    status: c.status as CustomerStatus,
-    billableCustomerId: c.billableCustomerId,
-    billableCustomerName: c.billableCustomerId ? (names.get(c.billableCustomerId) ?? null) : null,
-    country: c.country,
-    shortCode: c.shortCode,
-    groupName: c.groupName,
-    currency: c.currency,
-    vatRate: c.vatRate === null ? null : (parseVatRate(c.vatRate) ?? c.vatRate),
-    vatRegime: c.vatRegime as VatRegime | null,
-    paymentDelayDays: c.paymentDelayDays,
-    pennylaneCustomerId: c.pennylaneCustomerId,
-    notes: c.notes,
-    aliases: aliasesBy.get(c.id) ?? [],
-    lines: linesBy.get(c.id) ?? [],
-    createdAt: c.createdAt.toISOString(),
-    updatedAt: c.updatedAt.toISOString(),
-    updatedBy: c.updatedBy,
-  }));
+  const endAliasOf = group(endAliases, (a) => a.endCustomerId);
+  const billAliasOf = group(billAliases, (a) => a.billableCustomerId);
+  return {
+    ends: ends.map((e) => toEnd(e, asAliases(endAliasOf.get(e.id) ?? []))),
+    billables: bills.map((b) => toBill(b, asAliases(billAliasOf.get(b.id) ?? []))),
+    lines: lines.map(toLine),
+  };
 }
 
-export async function loadCustomer(db: Executor, id: string): Promise<Customer | null> {
-  return (await loadCustomers(db)).find((c) => c.id === id) ?? null;
+/** Lignes (avec valeurs effectives) pour des identifiants donnés : sans relire toute la base. */
+export async function loadLineRows(db: Executor, ids: string[]) {
+  if (ids.length === 0) return [];
+  const lines = await db.select().from(billingLine).where(inArray(billingLine.id, ids));
+  const endIds = [...new Set(lines.map((l) => l.endCustomerId))];
+  const [ends, bills] = await Promise.all([
+    endIds.length ? db.select().from(endCustomer).where(inArray(endCustomer.id, endIds)) : [],
+    db.select().from(billableCustomer),
+  ]);
+  return buildLineRows({
+    ends: ends.map((e) => toEnd(e, [])),
+    billables: bills.map((b) => toBill(b, [])),
+    lines: lines.map(toLine),
+  });
 }
 
-/** Compléments de facturation issus du référentiel (voir `core/projection.ts`). */
+/** Compléments de facturation issus de la base (voir `core/projection.ts`). */
 export async function loadReferentialCompletions(db: Executor) {
-  return projectReferential(await loadCustomers(db));
+  return projectReferential(await loadRows(db));
 }
 
-/** Fiche désignée par un nom (nom exact ou alias, rapprochement `norm`), `null` si inconnue. */
-export async function resolveCustomerId(db: Executor, name: string): Promise<string | null> {
-  const key = customerKey(name);
-  if (key === "") return null;
-  const [byName] = await db.select({ id: customer.id }).from(customer).where(eq(customer.nameKey, key));
-  if (byName) return byName.id;
-  const [byAlias] = await db
-    .select({ id: customerAlias.customerId })
-    .from(customerAlias)
-    .where(eq(customerAlias.aliasKey, key));
-  return byAlias?.id ?? null;
+export { mergeCompletions };
+
+/** Un taux de TVA par nom (client final, client facturé, alias) pour le cut-off. */
+export async function loadReferentialVat(db: Executor) {
+  return referentialVat(await loadRows(db));
 }
 
-/** Index nom normalisé → fiche (noms et alias), pour résoudre en mémoire les clients d'une version MRR. */
-export async function loadNameIndex(db: Executor): Promise<Map<string, string>> {
+/** Catalogue de création de lignes MRR / PS (voir `core/catalog.ts`). */
+export async function loadReferentialCatalog(db: Executor) {
+  return buildReferentialCatalog(await loadRows(db));
+}
+
+/** Index nom normalisé → client final (noms et alias), pour résoudre les clients d'une version MRR. */
+export async function loadEndNameIndex(db: Executor): Promise<Map<string, string>> {
   const [names, aliases] = await Promise.all([
-    db.select({ key: customer.nameKey, id: customer.id }).from(customer),
-    db.select({ key: customerAlias.aliasKey, id: customerAlias.customerId }).from(customerAlias),
+    db.select({ key: endCustomer.nameKey, id: endCustomer.id }).from(endCustomer),
+    db.select({ key: endCustomerAlias.aliasKey, id: endCustomerAlias.endCustomerId }).from(endCustomerAlias),
   ]);
   const index = new Map<string, string>();
   for (const a of aliases) index.set(a.key, a.id);
@@ -166,7 +220,48 @@ export async function loadNameIndex(db: Executor): Promise<Map<string, string>> 
   return index;
 }
 
-// ------------------------------------------------------------------------------ écriture
+/** Client final désigné par un nom (nom ou alias), `null` s'il est inconnu. */
+export async function resolveEndCustomerId(db: Executor, name: string): Promise<string | null> {
+  const key = customerKey(name);
+  if (key === "") return null;
+  const [byName] = await db
+    .select({ id: endCustomer.id })
+    .from(endCustomer)
+    .where(eq(endCustomer.nameKey, key));
+  if (byName) return byName.id;
+  const [byAlias] = await db
+    .select({ id: endCustomerAlias.endCustomerId })
+    .from(endCustomerAlias)
+    .where(eq(endCustomerAlias.aliasKey, key));
+  return byAlias?.id ?? null;
+}
+
+export async function resolveBillableId(db: Executor, name: string): Promise<string | null> {
+  const key = customerKey(name);
+  if (key === "") return null;
+  const [byName] = await db
+    .select({ id: billableCustomer.id })
+    .from(billableCustomer)
+    .where(eq(billableCustomer.nameKey, key));
+  if (byName) return byName.id;
+  const [byAlias] = await db
+    .select({ id: billableCustomerAlias.billableCustomerId })
+    .from(billableCustomerAlias)
+    .where(eq(billableCustomerAlias.aliasKey, key));
+  return byAlias?.id ?? null;
+}
+
+/** Journal du module (plus récent d'abord). */
+export async function loadHistory(db: Executor, limit = 200) {
+  return db
+    .select()
+    .from(auditLog)
+    .where(eq(auditLog.module, "clients"))
+    .orderBy(desc(auditLog.at))
+    .limit(limit);
+}
+
+// ------------------------------------------------------------------------------ écriture : utilitaires
 
 async function audit(
   tx: Tx,
@@ -180,74 +275,88 @@ async function audit(
   await tx.insert(auditLog).values({ actor, module: "clients", action, entity, entityId, before, after });
 }
 
-async function assertNameFree(tx: Tx, name: string, exceptId: string | null) {
+async function assertEndNameFree(tx: Tx, name: string, exceptId: string | null) {
   const key = customerKey(name);
   if (key === "") throw new ClientError("NAME_REQUIRED");
-  const [byName] = await tx.select({ id: customer.id }).from(customer).where(eq(customer.nameKey, key));
+  const [byName] = await tx
+    .select({ id: endCustomer.id })
+    .from(endCustomer)
+    .where(eq(endCustomer.nameKey, key));
   if (byName && byName.id !== exceptId) throw new ClientError("NAME_EXISTS", { name });
   const [byAlias] = await tx
-    .select({ id: customerAlias.customerId })
-    .from(customerAlias)
-    .where(eq(customerAlias.aliasKey, key));
+    .select({ id: endCustomerAlias.endCustomerId })
+    .from(endCustomerAlias)
+    .where(eq(endCustomerAlias.aliasKey, key));
   if (byAlias && byAlias.id !== exceptId) throw new ClientError("NAME_EXISTS", { name });
 }
 
-function customerValues(input: CustomerInput) {
+async function assertBillableNameFree(tx: Tx, name: string, exceptId: string | null) {
+  const key = customerKey(name);
+  if (key === "") throw new ClientError("NAME_REQUIRED");
+  const [byName] = await tx
+    .select({ id: billableCustomer.id })
+    .from(billableCustomer)
+    .where(eq(billableCustomer.nameKey, key));
+  if (byName && byName.id !== exceptId) throw new ClientError("NAME_EXISTS", { name });
+  const [byAlias] = await tx
+    .select({ id: billableCustomerAlias.billableCustomerId })
+    .from(billableCustomerAlias)
+    .where(eq(billableCustomerAlias.aliasKey, key));
+  if (byAlias && byAlias.id !== exceptId) throw new ClientError("NAME_EXISTS", { name });
+}
+
+// ------------------------------------------------------------------------------ clients finaux
+
+function endValues(input: EndCustomerInput) {
   return {
     status: input.status,
-    billableCustomerId: input.billableCustomerId,
-    country: clean(input.country),
-    shortCode: clean(input.shortCode),
+    shortCode: clean(input.shortCode)?.toUpperCase() ?? null,
     groupName: clean(input.groupName),
-    currency: clean(input.currency)?.toUpperCase() ?? "EUR",
-    vatRate: vatOrThrow(input.vatRate),
-    vatRegime: input.vatRegime,
-    paymentDelayDays: input.paymentDelayDays,
-    pennylaneCustomerId: clean(input.pennylaneCustomerId),
+    country: clean(input.country),
+    billableCustomerId: input.billableCustomerId,
     notes: clean(input.notes),
   };
 }
 
-export async function createCustomer(db: Db, input: CustomerInput, actor: string): Promise<string> {
+export async function createEndCustomer(db: Db, input: EndCustomerInput, actor: string): Promise<string> {
   const name = clean(input.name);
   if (!name) throw new ClientError("NAME_REQUIRED");
-  const values = customerValues(input);
+  const values = endValues(input);
   return db.transaction(async (tx) => {
-    await assertNameFree(tx, name, null);
+    await assertEndNameFree(tx, name, null);
     const [row] = await tx
-      .insert(customer)
+      .insert(endCustomer)
       .values({ name, nameKey: customerKey(name), ...values, createdBy: actor, updatedBy: actor })
-      .returning({ id: customer.id });
-    await audit(tx, actor, "customer.create", "customer", row.id, null, { name, ...values });
+      .returning({ id: endCustomer.id });
+    await audit(tx, actor, "end.create", "end_customer", row.id, null, { name, ...values });
     return row.id;
   });
 }
 
-export async function updateCustomer(
+export async function updateEndCustomer(
   db: Db,
   id: string,
-  input: CustomerInput,
+  input: EndCustomerInput,
   actor: string,
   expectedUpdatedAt: string | null = null,
 ): Promise<void> {
   const name = clean(input.name);
   if (!name) throw new ClientError("NAME_REQUIRED");
-  if (input.billableCustomerId === id) throw new ClientError("SELF_BILLABLE");
-  const values = customerValues(input);
+  const values = endValues(input);
   await db.transaction(async (tx) => {
-    const [before] = await tx.select().from(customer).where(eq(customer.id, id)).for("update");
+    const [before] = await tx.select().from(endCustomer).where(eq(endCustomer.id, id)).for("update");
     if (!before) throw new ClientError("NOT_FOUND");
     if (expectedUpdatedAt !== null && before.updatedAt.toISOString() !== expectedUpdatedAt)
       throw new ClientError("STALE");
     const nameKey = customerKey(name);
     if (nameKey !== before.nameKey) {
-      await assertNameFree(tx, name, id);
-      // Le nom précédent reste un alias : les lignes MRR qui l'utilisent continuent d'être reconnues.
-      await tx.delete(customerAlias).where(eq(customerAlias.aliasKey, nameKey));
+      await assertEndNameFree(tx, name, id);
+      // L'ancien nom reste un alias : les lignes MRR qui l'utilisent continuent d'être reconnues.
+      await tx.delete(endCustomerAlias).where(eq(endCustomerAlias.aliasKey, nameKey));
       await tx
-        .insert(customerAlias)
+        .insert(endCustomerAlias)
         .values({
-          customerId: id,
+          endCustomerId: id,
           alias: before.name,
           aliasKey: before.nameKey,
           source: "manual",
@@ -256,25 +365,115 @@ export async function updateCustomer(
         .onConflictDoNothing();
     }
     await tx
-      .update(customer)
+      .update(endCustomer)
       .set({ name, nameKey, ...values, updatedAt: new Date(), updatedBy: actor })
-      .where(eq(customer.id, id));
-    await audit(tx, actor, "customer.update", "customer", id, before, { name, ...values });
+      .where(eq(endCustomer.id, id));
+    await audit(tx, actor, "end.update", "end_customer", id, before, { name, ...values });
   });
 }
 
-export async function deleteCustomer(db: Db, id: string, actor: string): Promise<void> {
+export async function deleteEndCustomer(db: Db, id: string, actor: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const before = await loadCustomer(tx, id);
+    const [before] = await tx.select().from(endCustomer).where(eq(endCustomer.id, id));
     if (!before) throw new ClientError("NOT_FOUND");
-    await tx.delete(customer).where(eq(customer.id, id));
-    await audit(tx, actor, "customer.delete", "customer", id, before, null);
+    const lines = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(billingLine)
+      .where(eq(billingLine.endCustomerId, id));
+    await tx.delete(endCustomer).where(eq(endCustomer.id, id));
+    await audit(tx, actor, "end.delete", "end_customer", id, { ...before, lines: lines[0]?.n ?? 0 }, null);
   });
 }
+
+// ------------------------------------------------------------------------------ clients facturés
+
+function billableValues(input: BillableInput) {
+  return {
+    legalName: clean(input.legalName),
+    status: input.status,
+    pennylaneCustomerId: clean(input.pennylaneCustomerId),
+    country: clean(input.country),
+    city: clean(input.city),
+    currency: clean(input.currency)?.toUpperCase() ?? "EUR",
+    vatRate: vatOrThrow(input.vatRate),
+    vatRegime: input.vatRegime,
+    paymentDelayDays: input.paymentDelayDays,
+    notes: clean(input.notes),
+  };
+}
+
+export async function createBillable(db: Db, input: BillableInput, actor: string): Promise<string> {
+  const name = clean(input.name);
+  if (!name) throw new ClientError("NAME_REQUIRED");
+  const values = billableValues(input);
+  return db.transaction(async (tx) => {
+    await assertBillableNameFree(tx, name, null);
+    const [row] = await tx
+      .insert(billableCustomer)
+      .values({ name, nameKey: customerKey(name), ...values, createdBy: actor, updatedBy: actor })
+      .returning({ id: billableCustomer.id });
+    await audit(tx, actor, "billable.create", "billable_customer", row.id, null, { name, ...values });
+    return row.id;
+  });
+}
+
+export async function updateBillable(
+  db: Db,
+  id: string,
+  input: BillableInput,
+  actor: string,
+  expectedUpdatedAt: string | null = null,
+): Promise<void> {
+  const name = clean(input.name);
+  if (!name) throw new ClientError("NAME_REQUIRED");
+  const values = billableValues(input);
+  await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(billableCustomer)
+      .where(eq(billableCustomer.id, id))
+      .for("update");
+    if (!before) throw new ClientError("NOT_FOUND");
+    if (expectedUpdatedAt !== null && before.updatedAt.toISOString() !== expectedUpdatedAt)
+      throw new ClientError("STALE");
+    const nameKey = customerKey(name);
+    if (nameKey !== before.nameKey) {
+      await assertBillableNameFree(tx, name, id);
+      await tx.delete(billableCustomerAlias).where(eq(billableCustomerAlias.aliasKey, nameKey));
+      await tx
+        .insert(billableCustomerAlias)
+        .values({
+          billableCustomerId: id,
+          alias: before.name,
+          aliasKey: before.nameKey,
+          source: "manual",
+          createdBy: actor,
+        })
+        .onConflictDoNothing();
+    }
+    await tx
+      .update(billableCustomer)
+      .set({ name, nameKey, ...values, updatedAt: new Date(), updatedBy: actor })
+      .where(eq(billableCustomer.id, id));
+    await audit(tx, actor, "billable.update", "billable_customer", id, before, { name, ...values });
+  });
+}
+
+export async function deleteBillable(db: Db, id: string, actor: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(billableCustomer).where(eq(billableCustomer.id, id));
+    if (!before) throw new ClientError("NOT_FOUND");
+    await tx.delete(billableCustomer).where(eq(billableCustomer.id, id));
+    await audit(tx, actor, "billable.delete", "billable_customer", id, before, null);
+  });
+}
+
+// ------------------------------------------------------------------------------ alias
 
 export async function addAlias(
   db: Db,
-  customerId: string,
+  role: Role,
+  ownerId: string,
   alias: string,
   source: AliasSource,
   actor: string,
@@ -283,207 +482,197 @@ export async function addAlias(
   if (!text) throw new ClientError("NAME_REQUIRED");
   const key = customerKey(text);
   await db.transaction(async (tx) => {
-    const [owner] = await tx
-      .select({ id: customer.id, nameKey: customer.nameKey })
-      .from(customer)
-      .where(eq(customer.id, customerId));
-    if (!owner) throw new ClientError("NOT_FOUND");
-    if (owner.nameKey === key) return;
-    const existing = await resolveCustomerId(tx, text);
-    if (existing === customerId) return;
-    if (existing) throw new ClientError("ALIAS_EXISTS", { alias: text });
-    await tx
-      .insert(customerAlias)
-      .values({ customerId, alias: text, aliasKey: key, source, createdBy: actor });
-    await audit(tx, actor, "alias.add", "customer", customerId, null, { alias: text });
-  });
-}
-
-export async function removeAlias(db: Db, aliasId: string, actor: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.delete(customerAlias).where(eq(customerAlias.id, aliasId)).returning();
-    if (!row) throw new ClientError("NOT_FOUND");
-    await audit(tx, actor, "alias.remove", "customer", row.customerId, { alias: row.alias }, null);
-  });
-}
-
-function lineValues(input: BillingLineInput) {
-  const projectCode = input.projectCode.trim();
-  const product = input.product.trim();
-  return {
-    kind: input.kind,
-    projectCode,
-    projectName: clean(input.projectName),
-    product,
-    lineKey: lineKeyOf(projectCode, product),
-    frequency: input.frequency,
-    vatRate: vatOrThrow(input.vatRate),
-    firstBillingDate: input.firstBillingDate,
-    paymentDelayDays: input.paymentDelayDays,
-    revenueCategory: clean(input.revenueCategory),
-    dealStatus: clean(input.dealStatus),
-    status: input.status,
-    notes: clean(input.notes),
-  };
-}
-
-/** Crée (`lineId` nul) ou modifie une ligne de facturation de référence. */
-export async function saveLine(
-  db: Db,
-  customerId: string,
-  input: BillingLineInput,
-  actor: string,
-  lineId: string | null = null,
-  expectedUpdatedAt: string | null = null,
-): Promise<string> {
-  const values = lineValues(input);
-  return db.transaction(async (tx) => {
-    const [owner] = await tx.select({ id: customer.id }).from(customer).where(eq(customer.id, customerId));
-    if (!owner) throw new ClientError("NOT_FOUND");
-    const clash = await tx
-      .select({ id: customerBillingLine.id })
-      .from(customerBillingLine)
-      .where(
-        and(
-          eq(customerBillingLine.customerId, customerId),
-          eq(customerBillingLine.kind, values.kind),
-          eq(customerBillingLine.lineKey, values.lineKey),
-        ),
-      );
-    if (clash.some((c) => c.id !== lineId)) throw new ClientError("LINE_EXISTS");
-    if (lineId === null) {
-      const [row] = await tx
-        .insert(customerBillingLine)
-        .values({ customerId, ...values, createdBy: actor, updatedBy: actor })
-        .returning({ id: customerBillingLine.id });
-      await audit(tx, actor, "line.create", "customer_billing_line", row.id, null, values);
+    if (role === "end") {
+      const [owner] = await tx
+        .select({ nameKey: endCustomer.nameKey })
+        .from(endCustomer)
+        .where(eq(endCustomer.id, ownerId));
+      if (!owner) throw new ClientError("NOT_FOUND");
+      if (owner.nameKey === key) return;
+      const existing = await resolveEndCustomerId(tx, text);
+      if (existing === ownerId) return;
+      if (existing) throw new ClientError("ALIAS_EXISTS", { alias: text });
       await tx
-        .update(customer)
-        .set({ updatedAt: new Date(), updatedBy: actor })
-        .where(eq(customer.id, customerId));
-      return row.id;
-    }
-    const [before] = await tx
-      .select()
-      .from(customerBillingLine)
-      .where(eq(customerBillingLine.id, lineId))
-      .for("update");
-    if (!before || before.customerId !== customerId) throw new ClientError("NOT_FOUND");
-    if (expectedUpdatedAt !== null && before.updatedAt.toISOString() !== expectedUpdatedAt)
-      throw new ClientError("STALE");
-    await tx
-      .update(customerBillingLine)
-      .set({ ...values, updatedAt: new Date(), updatedBy: actor })
-      .where(eq(customerBillingLine.id, lineId));
-    await audit(tx, actor, "line.update", "customer_billing_line", lineId, before, values);
-    return lineId;
-  });
-}
-
-export async function deleteLine(db: Db, lineId: string, actor: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.delete(customerBillingLine).where(eq(customerBillingLine.id, lineId)).returning();
-    if (!row) throw new ClientError("NOT_FOUND");
-    await audit(tx, actor, "line.delete", "customer_billing_line", lineId, row, null);
-  });
-}
-
-/** Fusionne `fromId` dans `intoId` : alias, lignes et liens « client facturé » suivent ; la fiche source disparaît. */
-export async function mergeCustomers(db: Db, fromId: string, intoId: string, actor: string): Promise<void> {
-  if (fromId === intoId) throw new ClientError("MERGE_SELF");
-  await db.transaction(async (tx) => {
-    const [from] = await tx.select().from(customer).where(eq(customer.id, fromId)).for("update");
-    const [into] = await tx.select().from(customer).where(eq(customer.id, intoId)).for("update");
-    if (!from || !into) throw new ClientError("NOT_FOUND");
-    await tx.update(customerAlias).set({ customerId: intoId }).where(eq(customerAlias.customerId, fromId));
-    await tx
-      .insert(customerAlias)
-      .values({
-        customerId: intoId,
-        alias: from.name,
-        aliasKey: from.nameKey,
-        source: "merge",
-        createdBy: actor,
-      })
-      .onConflictDoNothing();
-    const target = await tx
-      .select()
-      .from(customerBillingLine)
-      .where(eq(customerBillingLine.customerId, intoId));
-    const taken = new Map(target.map((l) => [`${l.kind}|${l.lineKey}`, l]));
-    for (const line of await tx
-      .select()
-      .from(customerBillingLine)
-      .where(eq(customerBillingLine.customerId, fromId))) {
-      const twin = taken.get(`${line.kind}|${line.lineKey}`);
-      if (!twin) {
-        await tx
-          .update(customerBillingLine)
-          .set({ customerId: intoId })
-          .where(eq(customerBillingLine.id, line.id));
-        continue;
-      }
+        .insert(endCustomerAlias)
+        .values({ endCustomerId: ownerId, alias: text, aliasKey: key, source, createdBy: actor });
+    } else {
+      const [owner] = await tx
+        .select({ nameKey: billableCustomer.nameKey })
+        .from(billableCustomer)
+        .where(eq(billableCustomer.id, ownerId));
+      if (!owner) throw new ClientError("NOT_FOUND");
+      if (owner.nameKey === key) return;
+      const existing = await resolveBillableId(tx, text);
+      if (existing === ownerId) return;
+      if (existing) throw new ClientError("ALIAS_EXISTS", { alias: text });
       await tx
-        .update(customerBillingLine)
-        .set(
-          fillNulls(twin, line, [
-            "frequency",
-            "vatRate",
-            "firstBillingDate",
-            "paymentDelayDays",
-            "revenueCategory",
-            "dealStatus",
-            "projectName",
-            "notes",
-          ]),
-        )
-        .where(eq(customerBillingLine.id, twin.id));
-      await tx.delete(customerBillingLine).where(eq(customerBillingLine.id, line.id));
+        .insert(billableCustomerAlias)
+        .values({ billableCustomerId: ownerId, alias: text, aliasKey: key, source, createdBy: actor });
     }
-    await tx
-      .update(customer)
-      .set({ billableCustomerId: intoId })
-      .where(eq(customer.billableCustomerId, fromId));
-    const patch = fillNulls(into, from, [
-      "country",
-      "shortCode",
-      "groupName",
-      "vatRate",
-      "vatRegime",
-      "paymentDelayDays",
-      "pennylaneCustomerId",
-      "notes",
-      "billableCustomerId",
-    ]);
-    if (patch.billableCustomerId === intoId) delete patch.billableCustomerId;
-    await tx.delete(customer).where(eq(customer.id, fromId));
-    await tx
-      .update(customer)
-      .set({ ...patch, updatedAt: new Date(), updatedBy: actor })
-      .where(eq(customer.id, intoId));
-    // Un client ne peut pas être son propre client facturé (lien devenu circulaire par la fusion).
-    await tx
-      .update(customer)
-      .set({ billableCustomerId: null })
-      .where(and(eq(customer.id, intoId), eq(customer.billableCustomerId, intoId)));
     await audit(
       tx,
       actor,
-      "customer.merge",
-      "customer",
-      intoId,
-      { from: from.name, into: into.name },
-      { merged: from.name },
+      "alias.add",
+      role === "end" ? "end_customer" : "billable_customer",
+      ownerId,
+      null,
+      { alias: text },
     );
   });
 }
 
-/** Valeurs de `source` pour les champs de `target` encore nuls. */
-function fillNulls<T extends Record<string, unknown>>(target: T, source: T, fields: (keyof T)[]): Partial<T> {
+export async function removeAlias(db: Db, role: Role, aliasId: string, actor: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    if (role === "end") {
+      const [row] = await tx.delete(endCustomerAlias).where(eq(endCustomerAlias.id, aliasId)).returning();
+      if (!row) throw new ClientError("NOT_FOUND");
+      await audit(tx, actor, "alias.remove", "end_customer", row.endCustomerId, { alias: row.alias }, null);
+    } else {
+      const [row] = await tx
+        .delete(billableCustomerAlias)
+        .where(eq(billableCustomerAlias.id, aliasId))
+        .returning();
+      if (!row) throw new ClientError("NOT_FOUND");
+      await audit(
+        tx,
+        actor,
+        "alias.remove",
+        "billable_customer",
+        row.billableCustomerId,
+        { alias: row.alias },
+        null,
+      );
+    }
+  });
+}
+
+// ------------------------------------------------------------------------------ lignes
+
+function identityValues(input: LineIdentityInput) {
+  const longCode = input.longCode.trim();
+  if (longCode === "") throw new ClientError("CODE_REQUIRED");
+  const product = input.product.trim();
+  return {
+    endCustomerId: input.endCustomerId,
+    kind: input.kind,
+    longCode,
+    projectCode: clean(input.projectCode) ?? baseCodeOf(longCode),
+    projectName: clean(input.projectName),
+    product,
+    lineKey: lineKeyOf(longCode, product),
+    notes: clean(input.notes),
+  };
+}
+
+function patchValues(patch: LinePatch) {
+  const set: Partial<typeof billingLine.$inferInsert> = {};
+  if ("frequency" in patch) set.frequency = patch.frequency ?? null;
+  if ("firstBillingDate" in patch) {
+    set.firstBillingDate = patch.firstBillingDate ?? null;
+    // Une date saisie n'est plus « observée » : elle sert d'ancre tant qu'aucune facture n'existe.
+    set.firstBillingSource = patch.firstBillingDate ? "manual" : null;
+  }
+  if ("vatRate" in patch) set.vatRate = vatOrThrow(patch.vatRate);
+  if ("paymentDelayDays" in patch) set.paymentDelayDays = patch.paymentDelayDays ?? null;
+  if ("billableCustomerId" in patch) set.billableCustomerId = patch.billableCustomerId ?? null;
+  if ("status" in patch && patch.status) set.status = patch.status;
+  if ("dealStatus" in patch) set.dealStatus = clean(patch.dealStatus);
+  if ("revenueCategory" in patch) set.revenueCategory = clean(patch.revenueCategory);
+  return set;
+}
+
+async function assertLineFree(tx: Tx, kind: string, lineKey: string, exceptId: string | null) {
+  const [clash] = await tx
+    .select({ id: billingLine.id })
+    .from(billingLine)
+    .where(and(eq(billingLine.kind, kind), eq(billingLine.lineKey, lineKey)));
+  if (clash && clash.id !== exceptId) throw new ClientError("LINE_EXISTS");
+}
+
+export async function createLine(
+  db: Db,
+  input: LineIdentityInput & LinePatch,
+  actor: string,
+): Promise<string> {
+  const identity = identityValues(input);
+  const patch = patchValues(input);
+  return db.transaction(async (tx) => {
+    const [owner] = await tx
+      .select({ id: endCustomer.id })
+      .from(endCustomer)
+      .where(eq(endCustomer.id, identity.endCustomerId));
+    if (!owner) throw new ClientError("NOT_FOUND");
+    await assertLineFree(tx, identity.kind, identity.lineKey, null);
+    const [row] = await tx
+      .insert(billingLine)
+      .values({ ...identity, ...patch, createdBy: actor, updatedBy: actor })
+      .returning({ id: billingLine.id });
+    await audit(tx, actor, "line.create", "billing_line", row.id, null, { ...identity, ...patch });
+    return row.id;
+  });
+}
+
+/** Identité d'une ligne : client final, type, codes, produit, projet. */
+export async function updateLineIdentity(
+  db: Db,
+  id: string,
+  input: LineIdentityInput,
+  actor: string,
+): Promise<void> {
+  const identity = identityValues(input);
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(billingLine).where(eq(billingLine.id, id)).for("update");
+    if (!before) throw new ClientError("NOT_FOUND");
+    await assertLineFree(tx, identity.kind, identity.lineKey, id);
+    await tx
+      .update(billingLine)
+      .set({ ...identity, updatedAt: new Date(), updatedBy: actor })
+      .where(eq(billingLine.id, id));
+    await audit(tx, actor, "line.update", "billing_line", id, before, identity);
+  });
+}
+
+/** Modification en place d'un ou plusieurs champs (périodicité, première facturation, TVA…), sans conflit de version. */
+export async function patchLines(db: Db, ids: string[], patch: LinePatch, actor: string): Promise<number> {
+  const set = patchValues(patch);
+  if (ids.length === 0 || Object.keys(set).length === 0) return 0;
+  return db.transaction(async (tx) => {
+    const before = await tx.select().from(billingLine).where(inArray(billingLine.id, ids));
+    if (before.length === 0) throw new ClientError("NOT_FOUND");
+    await tx
+      .update(billingLine)
+      .set({ ...set, updatedAt: new Date(), updatedBy: actor })
+      .where(inArray(billingLine.id, ids));
+    await audit(
+      tx,
+      actor,
+      ids.length > 1 ? "line.bulk" : "line.patch",
+      "billing_line",
+      ids.length === 1 ? ids[0] : null,
+      ids.length === 1
+        ? Object.fromEntries(Object.keys(set).map((k) => [k, (before[0] as Record<string, unknown>)[k]]))
+        : { lines: ids.length },
+      { ...set, lines: ids.length },
+    );
+    return before.length;
+  });
+}
+
+export async function deleteLine(db: Db, id: string, actor: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [row] = await tx.delete(billingLine).where(eq(billingLine.id, id)).returning();
+    if (!row) throw new ClientError("NOT_FOUND");
+    await audit(tx, actor, "line.delete", "billing_line", id, row, null);
+  });
+}
+
+// ------------------------------------------------------------------------------ fusion
+
+function fill<T extends Record<string, unknown>>(target: T, source: T, fields: (keyof T)[]): Partial<T> {
   const patch: Partial<T> = {};
   for (const field of fields)
     if (
-      (target[field] === null || target[field] === undefined) &&
+      (target[field] === null || target[field] === undefined || target[field] === "") &&
       source[field] !== null &&
       source[field] !== undefined
     )
@@ -491,19 +680,117 @@ function fillNulls<T extends Record<string, unknown>>(target: T, source: T, fiel
   return patch;
 }
 
-// ------------------------------------------------------------------------------ amorçage
+/** Fusionne `fromId` dans `intoId` : alias, lignes et nom suivent ; la fiche source disparaît. */
+export async function mergeEndCustomers(
+  db: Db,
+  fromId: string,
+  intoId: string,
+  actor: string,
+): Promise<void> {
+  if (fromId === intoId) throw new ClientError("MERGE_SELF");
+  await db.transaction(async (tx) => {
+    const [from] = await tx.select().from(endCustomer).where(eq(endCustomer.id, fromId)).for("update");
+    const [into] = await tx.select().from(endCustomer).where(eq(endCustomer.id, intoId)).for("update");
+    if (!from || !into) throw new ClientError("NOT_FOUND");
+    await tx
+      .update(endCustomerAlias)
+      .set({ endCustomerId: intoId })
+      .where(eq(endCustomerAlias.endCustomerId, fromId));
+    await tx
+      .insert(endCustomerAlias)
+      .values({
+        endCustomerId: intoId,
+        alias: from.name,
+        aliasKey: from.nameKey,
+        source: "merge",
+        createdBy: actor,
+      })
+      .onConflictDoNothing();
+    await tx.update(billingLine).set({ endCustomerId: intoId }).where(eq(billingLine.endCustomerId, fromId));
+    const patch = fill(into, from, ["shortCode", "groupName", "country", "billableCustomerId", "notes"]);
+    await tx.delete(endCustomer).where(eq(endCustomer.id, fromId));
+    await tx
+      .update(endCustomer)
+      .set({ ...patch, updatedAt: new Date(), updatedBy: actor })
+      .where(eq(endCustomer.id, intoId));
+    await audit(
+      tx,
+      actor,
+      "end.merge",
+      "end_customer",
+      intoId,
+      { from: from.name, into: into.name },
+      { merged: from.name },
+    );
+  });
+}
+
+export async function mergeBillables(db: Db, fromId: string, intoId: string, actor: string): Promise<void> {
+  if (fromId === intoId) throw new ClientError("MERGE_SELF");
+  await db.transaction(async (tx) => {
+    const [from] = await tx
+      .select()
+      .from(billableCustomer)
+      .where(eq(billableCustomer.id, fromId))
+      .for("update");
+    const [into] = await tx
+      .select()
+      .from(billableCustomer)
+      .where(eq(billableCustomer.id, intoId))
+      .for("update");
+    if (!from || !into) throw new ClientError("NOT_FOUND");
+    await tx
+      .update(billableCustomerAlias)
+      .set({ billableCustomerId: intoId })
+      .where(eq(billableCustomerAlias.billableCustomerId, fromId));
+    await tx
+      .insert(billableCustomerAlias)
+      .values({
+        billableCustomerId: intoId,
+        alias: from.name,
+        aliasKey: from.nameKey,
+        source: "merge",
+        createdBy: actor,
+      })
+      .onConflictDoNothing();
+    await tx
+      .update(endCustomer)
+      .set({ billableCustomerId: intoId })
+      .where(eq(endCustomer.billableCustomerId, fromId));
+    await tx
+      .update(billingLine)
+      .set({ billableCustomerId: intoId })
+      .where(eq(billingLine.billableCustomerId, fromId));
+    const patch = fill(into, from, [
+      "legalName",
+      "pennylaneCustomerId",
+      "country",
+      "city",
+      "vatRate",
+      "vatRegime",
+      "paymentDelayDays",
+      "notes",
+    ]);
+    await tx.delete(billableCustomer).where(eq(billableCustomer.id, fromId));
+    await tx
+      .update(billableCustomer)
+      .set({ ...patch, updatedAt: new Date(), updatedBy: actor })
+      .where(eq(billableCustomer.id, intoId));
+    await audit(
+      tx,
+      actor,
+      "billable.merge",
+      "billable_customer",
+      intoId,
+      { from: from.name, into: into.name },
+      { merged: from.name },
+    );
+  });
+}
+
+// ------------------------------------------------------------------------------ construction : écriture de la base
 
 class DryRun extends Error {}
-
-export type SeedStats = {
-  customersCreated: number;
-  customersUpdated: number;
-  aliasesAdded: number;
-  linesCreated: number;
-  linesUpdated: number;
-  /** Alias déjà attribués à une autre fiche (ignorés), pour information. */
-  aliasConflicts: string[];
-};
 
 const CHUNK = 400;
 const chunks = <T>(items: T[]): T[][] => {
@@ -512,290 +799,358 @@ const chunks = <T>(items: T[]): T[][] => {
   return out;
 };
 
-type PendingCustomer = typeof customer.$inferInsert & { id: string };
-type PendingLine = typeof customerBillingLine.$inferInsert;
+type PendingBill = typeof billableCustomer.$inferInsert & { id: string };
+type PendingEnd = typeof endCustomer.$inferInsert & { id: string };
+type PendingLine = typeof billingLine.$inferInsert & { id: string };
+
+/** Valeurs de `incoming` pour les champs vides de `current` (ou tous, avec `overwrite`). */
+function diff(
+  current: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  overwrite: boolean,
+  replaceable: string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(incoming)) {
+    if (value === null || value === undefined || value === "") continue;
+    const existing = current[field];
+    const empty = existing === null || existing === undefined || existing === "";
+    // La TVA revient de la base en « 0.200000 » : on compare des taux, pas des chaînes.
+    const same =
+      field === "vatRate" && !empty ? sameVatRate(String(existing), String(value)) : existing === value;
+    if (empty || (overwrite && replaceable.includes(field) && !same)) out[field] = value;
+  }
+  return out;
+}
 
 /**
- * Applique des lots d'amorçage (Fact_Revenue, MRR, compléments, classeur Excel).
- * Par défaut une valeur déjà renseignée n'est JAMAIS écrasée ; `overwrite` (import Excel) remplace
- * les valeurs existantes par celles du lot. Les lots sont appliqués dans l'ordre : le premier qui
- * renseigne un champ l'emporte. Calcul en mémoire puis insertions groupées (milliers de lignes).
+ * Écrit le résultat d'une construction ou d'un import dans la base. Par défaut, une valeur déjà renseignée
+ * n'est JAMAIS écrasée (on peut relancer sans risque) ; `overwrite` (import Excel) la remplace.
+ * Calcul en mémoire puis insertions groupées (plusieurs milliers de lignes en une transaction).
  */
 export async function applySeed(
   db: Db,
-  batches: SeedBatch[],
+  seed: ReferentialSeed,
   actor: string,
   options: { overwrite?: boolean; dryRun?: boolean } = {},
-): Promise<SeedStats> {
+): Promise<ApplyStats> {
   const overwrite = options.overwrite ?? false;
-  const stats: SeedStats = {
-    customersCreated: 0,
-    customersUpdated: 0,
+  const stats: ApplyStats = {
+    endCreated: 0,
+    endUpdated: 0,
+    billableCreated: 0,
+    billableUpdated: 0,
     aliasesAdded: 0,
     linesCreated: 0,
     linesUpdated: 0,
-    aliasConflicts: [],
+    conflicts: [],
   };
   try {
     await db.transaction(async (tx) => {
-      const [rows, aliasRows, lineRows] = await Promise.all([
-        tx.select().from(customer),
-        tx.select().from(customerAlias),
-        tx.select().from(customerBillingLine),
+      const [ends, endAliases, bills, billAliases, lines] = await Promise.all([
+        tx.select().from(endCustomer),
+        tx.select().from(endCustomerAlias),
+        tx.select().from(billableCustomer),
+        tx.select().from(billableCustomerAlias),
+        tx.select().from(billingLine),
       ]);
-      const byId = new Map<string, CustomerRow | PendingCustomer>(rows.map((r) => [r.id, r]));
-      const index = new Map<string, string>();
-      for (const a of aliasRows) index.set(a.aliasKey, a.customerId);
-      for (const r of rows) index.set(r.nameKey, r.id);
+      const endIndex = new Map<string, string>();
+      for (const a of endAliases) endIndex.set(a.aliasKey, a.endCustomerId);
+      for (const e of ends) endIndex.set(e.nameKey, e.id);
+      const billIndex = new Map<string, string>();
+      for (const a of billAliases) billIndex.set(a.aliasKey, a.billableCustomerId);
+      for (const b of bills) billIndex.set(b.nameKey, b.id);
+      const billByPennylane = new Map<string, string>();
+      for (const b of bills) if (b.pennylaneCustomerId) billByPennylane.set(b.pennylaneCustomerId, b.id);
+      const endRows = new Map<string, EndRow | PendingEnd>(ends.map((e) => [e.id, e]));
+      const billRows = new Map<string, BillRow | PendingBill>(bills.map((b) => [b.id, b]));
       const lineIndex = new Map<string, LineRow | PendingLine>();
-      const codeIndex = new Map<string, (LineRow | PendingLine)[]>();
-      for (const l of lineRows) {
-        lineIndex.set(`${l.customerId}|${l.kind}|${l.lineKey}`, l);
-        const codeSlot = `${l.customerId}|${l.kind}|${l.lineKey.split("|")[0]}`;
-        codeIndex.set(codeSlot, [...(codeIndex.get(codeSlot) ?? []), l]);
-      }
+      for (const l of lines) lineIndex.set(`${l.kind}|${l.lineKey}`, l);
 
-      const created: PendingCustomer[] = [];
-      const createdById = new Map<string, PendingCustomer>();
-      const patches = new Map<string, Record<string, unknown>>();
-      const links = new Map<string, string>();
-      const newAliases: (typeof customerAlias.$inferInsert)[] = [];
+      const newBills: PendingBill[] = [];
+      const newEnds: PendingEnd[] = [];
       const newLines: PendingLine[] = [];
+      const newBillAliases: (typeof billableCustomerAlias.$inferInsert)[] = [];
+      const newEndAliases: (typeof endCustomerAlias.$inferInsert)[] = [];
+      const pendingIds = new Set<string>();
+      const billPatches = new Map<string, Record<string, unknown>>();
+      const endPatches = new Map<string, Record<string, unknown>>();
       const linePatches = new Map<string, Record<string, unknown>>();
-      const touched = new Set<string>();
 
-      const patch = (
+      const apply = (
         id: string,
-        current: Record<string, unknown>,
+        rows: Map<string, { [k: string]: unknown }>,
+        patches: Map<string, Record<string, unknown>>,
         incoming: Record<string, unknown>,
         replaceable: string[],
-      ) => {
-        const pending = createdById.get(id);
-        for (const [field, value] of Object.entries(incoming)) {
-          if (value === null || value === undefined) continue;
-          const existing = current[field];
-          const empty = existing === null || existing === undefined || existing === "";
-          if (!empty && !(overwrite && replaceable.includes(field))) continue;
-          if (!empty && existing === value) continue;
-          if (pending) (pending as Record<string, unknown>)[field] = value;
-          else patches.set(id, { ...(patches.get(id) ?? {}), [field]: value });
-          touched.add(id);
-        }
+      ): boolean => {
+        const current = { ...(rows.get(id) ?? {}), ...(patches.get(id) ?? {}) };
+        const patch = diff(current, incoming, overwrite, replaceable);
+        if (Object.keys(patch).length === 0) return false;
+        if (pendingIds.has(id)) Object.assign(rows.get(id) as object, patch);
+        else patches.set(id, { ...(patches.get(id) ?? {}), ...patch });
+        return true;
       };
 
-      const ensureCustomer = (name: string, seed: SeedCustomer | null): string => {
+      const ensureBill = (name: string): string => {
         const key = customerKey(name);
-        const found = index.get(key);
+        const found = billIndex.get(key);
         if (found) return found;
         const id = crypto.randomUUID();
-        const record: PendingCustomer = {
-          id,
-          name: name.trim(),
-          nameKey: key,
-          status: seed?.status ?? "active",
-          country: seed?.country ?? null,
-          shortCode: seed?.shortCode ?? null,
-          groupName: seed?.groupName ?? null,
-          currency: seed?.currency ?? "EUR",
-          vatRate: seed?.vatRate ?? null,
-          vatRegime: seed?.vatRegime ?? null,
-          paymentDelayDays: seed?.paymentDelayDays ?? null,
-          pennylaneCustomerId: seed?.pennylaneCustomerId ?? null,
-          notes: seed?.notes ?? null,
-          createdBy: actor,
-          updatedBy: actor,
-        };
-        created.push(record);
-        createdById.set(id, record);
-        byId.set(id, record);
-        index.set(key, id);
-        stats.customersCreated++;
+        const row: PendingBill = { id, name: name.trim(), nameKey: key, createdBy: actor, updatedBy: actor };
+        newBills.push(row);
+        billRows.set(id, row);
+        pendingIds.add(id);
+        billIndex.set(key, id);
+        stats.billableCreated++;
+        return id;
+      };
+      const ensureEnd = (name: string): string => {
+        const key = customerKey(name);
+        const found = endIndex.get(key);
+        if (found) return found;
+        const id = crypto.randomUUID();
+        const row: PendingEnd = { id, name: name.trim(), nameKey: key, createdBy: actor, updatedBy: actor };
+        newEnds.push(row);
+        endRows.set(id, row);
+        pendingIds.add(id);
+        endIndex.set(key, id);
+        stats.endCreated++;
         return id;
       };
 
-      const fields = (c: CustomerRow | PendingCustomer): Record<string, unknown> => ({ ...c });
+      const touchedBills = new Set<string>();
+      const touchedEnds = new Set<string>();
 
-      for (const batch of batches) {
-        for (const seed of batch.customers) {
-          if (customerKey(seed.name) === "") continue;
-          // Le client facturé d'abord : une fiche créée ici pourra être la cible du lien.
-          const billableId =
-            seed.billableName && customerKey(seed.billableName) !== customerKey(seed.name)
-              ? ensureCustomer(seed.billableName, null)
-              : null;
-          const id = ensureCustomer(seed.name, seed);
-          const current = byId.get(id) as CustomerRow | PendingCustomer;
-          if (!createdById.has(id)) {
-            patch(
-              id,
-              fields(current),
-              {
-                vatRate: seed.vatRate,
-                paymentDelayDays: seed.paymentDelayDays,
-                country: seed.country,
-                shortCode: seed.shortCode,
-                groupName: seed.groupName,
-                vatRegime: seed.vatRegime,
-                pennylaneCustomerId: seed.pennylaneCustomerId,
-                notes: seed.notes,
-                status: seed.status,
-                currency: seed.currency,
-              },
-              [
-                "vatRate",
-                "paymentDelayDays",
-                "country",
-                "shortCode",
-                "groupName",
-                "vatRegime",
-                "pennylaneCustomerId",
-                "notes",
-                "status",
-                "currency",
-              ],
-            );
+      // Clients facturés
+      for (const b of seed.billables) {
+        if (customerKey(b.name) === "") continue;
+        const id =
+          (b.pennylaneCustomerId ? billByPennylane.get(b.pennylaneCustomerId) : undefined) ??
+          ensureBill(b.name);
+        if (b.pennylaneCustomerId) billByPennylane.set(b.pennylaneCustomerId, id);
+        const created = pendingIds.has(id);
+        const changed = apply(
+          id,
+          billRows,
+          billPatches,
+          {
+            legalName: clean(b.legalName),
+            status: b.status,
+            pennylaneCustomerId: clean(b.pennylaneCustomerId),
+            country: clean(b.country),
+            city: clean(b.city),
+            currency: clean(b.currency)?.toUpperCase(),
+            vatRate: vatOrThrow(b.vatRate),
+            vatRegime: b.vatRegime,
+            paymentDelayDays: b.paymentDelayDays,
+            notes: clean(b.notes),
+          },
+          [
+            "legalName",
+            "status",
+            "pennylaneCustomerId",
+            "country",
+            "city",
+            "currency",
+            "vatRate",
+            "vatRegime",
+            "paymentDelayDays",
+            "notes",
+          ],
+        );
+        if (changed && !created) touchedBills.add(id);
+        const aliases = [...b.aliases];
+        if (b.legalName) aliases.push({ alias: b.legalName, source: "pennylane" });
+        // Retrouvé par son identifiant Pennylane sous un autre nom : ce nom devient un alias.
+        if (customerKey(billRows.get(id)?.name) !== customerKey(b.name))
+          aliases.push({ alias: b.name, source: "excel" });
+        for (const a of aliases) {
+          const key = customerKey(a.alias);
+          if (key === "") continue;
+          const owner = billIndex.get(key);
+          if (owner === id) continue;
+          if (owner) {
+            stats.conflicts.push(a.alias);
+            continue;
           }
-          if (billableId && billableId !== id) {
-            const existingLink =
-              createdById.get(id)?.billableCustomerId ??
-              (current as CustomerRow).billableCustomerId ??
-              links.get(id) ??
-              null;
-            if (!existingLink || overwrite) links.set(id, billableId);
-          }
-          for (const alias of seed.aliases) {
-            const key = customerKey(alias);
-            if (key === "") continue;
-            const owner = index.get(key);
-            if (owner === id) continue;
-            if (owner) {
-              stats.aliasConflicts.push(alias);
-              continue;
-            }
-            index.set(key, id);
-            newAliases.push({
-              customerId: id,
-              alias: alias.trim(),
-              aliasKey: key,
-              source: batch.source,
-              createdBy: actor,
-            });
-            stats.aliasesAdded++;
-          }
-          for (const line of seed.lines) {
-            const lineKey = lineKeyOf(line.projectCode, line.product);
-            const slot = `${id}|${line.kind}|${lineKey}`;
-            let existing = lineIndex.get(slot);
-            const codeSlot = `${id}|${line.kind}|${lineKeyOf(line.projectCode, "").split("|")[0]}`;
-            const siblings = line.projectCode.trim() === "" ? [] : (codeIndex.get(codeSlot) ?? []);
-            if (!existing && siblings.length > 0) {
-              if (line.product.trim() === "") {
-                // Ligne sans produit : elle complète la première ligne déjà connue de ce code projet.
-                existing = siblings[0];
-              } else {
-                const bare = siblings.find((l) => (l.product ?? "") === "");
-                if (bare) {
-                  // Ligne connue sans produit (classeur de référence) : elle adopte le produit de la facture.
-                  existing = bare;
-                  lineIndex.delete(`${id}|${line.kind}|${bare.lineKey}`);
-                  lineIndex.set(slot, bare);
-                  const bareId = (bare as LineRow).id;
-                  if (bareId)
-                    linePatches.set(bareId, {
-                      ...(linePatches.get(bareId) ?? {}),
-                      product: line.product.trim(),
-                      lineKey,
-                    });
-                  bare.product = line.product.trim();
-                  bare.lineKey = lineKey;
-                  stats.linesUpdated++;
-                }
-              }
-            }
-            const incoming = lineFields(line);
-            if (!existing) {
-              const pending: PendingLine = {
-                customerId: id,
-                kind: line.kind,
-                projectCode: line.projectCode.trim(),
-                product: line.product.trim(),
-                lineKey,
-                ...incoming,
-                status: line.status ?? "active",
-                createdBy: actor,
-                updatedBy: actor,
-              };
-              newLines.push(pending);
-              lineIndex.set(slot, pending);
-              codeIndex.set(codeSlot, [...(codeIndex.get(codeSlot) ?? []), pending]);
-              stats.linesCreated++;
-              continue;
-            }
-            const lineId = (existing as LineRow).id;
-            if (!lineId) {
-              // Ligne créée plus tôt dans ce même lot : complétion en mémoire.
-              for (const [f, v] of Object.entries({ ...incoming, status: line.status })) {
-                const cur = (existing as Record<string, unknown>)[f];
-                if (v !== null && v !== undefined && (cur === null || cur === undefined))
-                  (existing as Record<string, unknown>)[f] = v;
-              }
-              continue;
-            }
-            const before = linePatches.size;
-            const currentFields = { ...existing, ...(linePatches.get(lineId) ?? {}) } as Record<
-              string,
-              unknown
-            >;
-            const wanted = { ...incoming, status: overwrite ? line.status : undefined };
-            const pendingPatch: Record<string, unknown> = {};
-            for (const [f, v] of Object.entries(wanted)) {
-              if (v === null || v === undefined) continue;
-              const cur = currentFields[f];
-              const empty = cur === null || cur === undefined || cur === "";
-              if ((empty || overwrite) && cur !== v) pendingPatch[f] = v;
-            }
-            if (Object.keys(pendingPatch).length > 0) {
-              linePatches.set(lineId, { ...(linePatches.get(lineId) ?? {}), ...pendingPatch });
-              if (linePatches.size > before) stats.linesUpdated++;
-            }
-          }
+          billIndex.set(key, id);
+          newBillAliases.push({
+            billableCustomerId: id,
+            alias: a.alias.trim(),
+            aliasKey: key,
+            source: a.source,
+            createdBy: actor,
+          });
+          stats.aliasesAdded++;
         }
       }
 
-      // Écritures : fiches, liens « client facturé », alias, lignes, mises à jour.
-      for (const part of chunks(created)) await tx.insert(customer).values(part);
-      const finalLinks = [...links.entries()].filter(([id, target]) => id !== target);
-      for (const part of chunks(finalLinks)) {
-        await tx.execute(
-          sql`update customer c set billable_customer_id = v.b::uuid, updated_at = now(), updated_by = ${actor}
-            from (values ${sql.join(
-              part.map(([id, b]) => sql`(${id}::uuid, ${b}::uuid)`),
-              sql`, `,
-            )}) as v(id, b)
-            where c.id = v.id::uuid`,
+      // Clients finaux
+      for (const e of seed.endCustomers) {
+        if (customerKey(e.name) === "") continue;
+        const id = ensureEnd(e.name);
+        const created = pendingIds.has(id);
+        const billableId = e.billable ? ensureBill(e.billable) : null;
+        const changed = apply(
+          id,
+          endRows,
+          endPatches,
+          {
+            shortCode: clean(e.shortCode)?.toUpperCase(),
+            groupName: clean(e.groupName),
+            country: clean(e.country),
+            status: e.status,
+            billableCustomerId: billableId,
+            notes: clean(e.notes),
+          },
+          ["shortCode", "groupName", "country", "status", "billableCustomerId", "notes"],
         );
+        if (changed && !created) touchedEnds.add(id);
+        for (const a of e.aliases) {
+          const key = customerKey(a.alias);
+          if (key === "") continue;
+          const owner = endIndex.get(key);
+          if (owner === id) continue;
+          if (owner) {
+            stats.conflicts.push(a.alias);
+            continue;
+          }
+          endIndex.set(key, id);
+          newEndAliases.push({
+            endCustomerId: id,
+            alias: a.alias.trim(),
+            aliasKey: key,
+            source: a.source,
+            createdBy: actor,
+          });
+          stats.aliasesAdded++;
+        }
       }
-      for (const part of chunks(newAliases)) await tx.insert(customerAlias).values(part);
-      for (const part of chunks(newLines)) await tx.insert(customerBillingLine).values(part);
-      for (const [id, set] of patches) {
+
+      // Lignes
+      for (const l of seed.lines) {
+        const code = l.longCode.trim();
+        if (code === "" || customerKey(l.endCustomer) === "") continue;
+        const endId = ensureEnd(l.endCustomer);
+        const billableId = l.billable ? ensureBill(l.billable) : null;
+        const product = l.product.trim();
+        const lineKey = lineKeyOf(code, product);
+        const slot = `${l.kind}|${lineKey}`;
+        let existing = lineIndex.get(slot);
+        // Une ligne connue sans produit adopte le produit de la source qui le précise.
+        if (!existing && product !== "") {
+          const bare = [...lineIndex.values()].find(
+            (x) =>
+              x.kind === l.kind &&
+              x.endCustomerId === endId &&
+              x.product === "" &&
+              codeKey(x.longCode) === codeKey(code),
+          );
+          if (bare) {
+            lineIndex.delete(`${bare.kind}|${bare.lineKey}`);
+            lineIndex.set(slot, bare);
+            if (pendingIds.has(bare.id as string)) Object.assign(bare, { product, lineKey });
+            else
+              linePatches.set(bare.id as string, {
+                ...(linePatches.get(bare.id as string) ?? {}),
+                product,
+                lineKey,
+              });
+            existing = bare;
+            stats.linesUpdated++;
+          }
+        }
+        const incoming = {
+          billableCustomerId: billableId,
+          projectCode: clean(l.projectCode),
+          projectName: clean(l.projectName),
+          frequency: l.frequency,
+          firstBillingDate: l.firstBillingDate,
+          firstBillingSource: l.firstBillingDate ? (l.firstBillingSource ?? "manual") : null,
+          vatRate: vatOrThrow(l.vatRate),
+          paymentDelayDays: l.paymentDelayDays,
+          revenueCategory: clean(l.revenueCategory),
+          dealStatus: clean(l.dealStatus),
+          notes: clean(l.notes),
+        };
+        if (!existing) {
+          const row: PendingLine = {
+            id: crypto.randomUUID(),
+            endCustomerId: endId,
+            kind: l.kind,
+            longCode: code,
+            product,
+            lineKey,
+            status: l.status ?? "active",
+            ...Object.fromEntries(Object.entries(incoming).filter(([, v]) => v !== null && v !== undefined)),
+            createdBy: actor,
+            updatedBy: actor,
+          };
+          newLines.push(row);
+          lineIndex.set(slot, row);
+          pendingIds.add(row.id);
+          stats.linesCreated++;
+          continue;
+        }
+        if (existing.endCustomerId !== endId) {
+          stats.conflicts.push(code);
+          continue;
+        }
+        const id = existing.id as string;
+        const rows = new Map<string, { [k: string]: unknown }>([
+          [id, existing as unknown as { [k: string]: unknown }],
+        ]);
+        const changed = apply(
+          id,
+          rows,
+          linePatches,
+          { ...incoming, ...(overwrite && l.status ? { status: l.status } : {}) },
+          [
+            "billableCustomerId",
+            "projectName",
+            "frequency",
+            "firstBillingDate",
+            "firstBillingSource",
+            "vatRate",
+            "paymentDelayDays",
+            "revenueCategory",
+            "dealStatus",
+            "status",
+            "notes",
+          ],
+        );
+        if (changed && !pendingIds.has(id)) stats.linesUpdated++;
+      }
+
+      // Écritures : clients facturés, alias, clients finaux, alias, lignes, puis mises à jour.
+      for (const part of chunks(newBills)) await tx.insert(billableCustomer).values(part);
+      for (const part of chunks(newBillAliases)) await tx.insert(billableCustomerAlias).values(part);
+      for (const part of chunks(newEnds)) await tx.insert(endCustomer).values(part);
+      for (const part of chunks(newEndAliases)) await tx.insert(endCustomerAlias).values(part);
+      for (const part of chunks(newLines)) await tx.insert(billingLine).values(part);
+      for (const [id, set] of billPatches)
         await tx
-          .update(customer)
+          .update(billableCustomer)
           .set({ ...set, updatedAt: new Date(), updatedBy: actor })
-          .where(eq(customer.id, id));
-      }
-      for (const [id, set] of linePatches) {
+          .where(eq(billableCustomer.id, id));
+      for (const [id, set] of endPatches)
         await tx
-          .update(customerBillingLine)
+          .update(endCustomer)
           .set({ ...set, updatedAt: new Date(), updatedBy: actor })
-          .where(eq(customerBillingLine.id, id));
-      }
-      stats.customersUpdated = [...touched].filter((id) => !createdById.has(id)).length;
-      await audit(tx, actor, "seed.apply", "customer", null, null, {
-        sources: batches.map((b) => b.source),
+          .where(eq(endCustomer.id, id));
+      for (const [id, set] of linePatches)
+        await tx
+          .update(billingLine)
+          .set({ ...set, updatedAt: new Date(), updatedBy: actor })
+          .where(eq(billingLine.id, id));
+      stats.billableUpdated = touchedBills.size;
+      stats.endUpdated = touchedEnds.size;
+      await audit(tx, actor, "seed.apply", "referential", null, null, {
         overwrite,
         ...stats,
+        conflicts: stats.conflicts.length,
       });
-      // Aperçu : tout ce qui précède est annulé.
       if (options.dryRun) throw new DryRun();
     });
   } catch (error) {
@@ -804,109 +1159,129 @@ export async function applySeed(
   return stats;
 }
 
-function lineFields(line: SeedLine) {
-  return {
-    projectName: clean(line.projectName),
-    frequency: line.frequency,
-    vatRate: line.vatRate,
-    firstBillingDate: line.firstBillingDate,
-    paymentDelayDays: line.paymentDelayDays,
-    revenueCategory: clean(line.revenueCategory),
-    dealStatus: clean(line.dealStatus),
-    notes: clean(line.notes),
-  };
-}
-
-/** Journal du module (plus récent d'abord). */
-export async function loadHistory(db: Executor, limit = 200) {
-  return db
-    .select()
-    .from(auditLog)
-    .where(eq(auditLog.module, "clients"))
-    .orderBy(desc(auditLog.at))
-    .limit(limit);
-}
-
 // ------------------------------------------------------------------------------ Base de facturation
 
 /**
- * Enregistre une saisie de « Points à compléter » (Base de facturation) dans le référentiel : fiche
- * créée si le client est inconnu, TVA / délai / client facturé sur la fiche (ou sur la ligne si la fiche
- * porte déjà une valeur différente), périodicité, première facturation, catégorie et deal status sur la
- * ligne du code projet. Ce que l'utilisateur saisit remplace la valeur existante.
+ * Enregistre une saisie de « Points à compléter » (Base de facturation) dans la base : le CODE désigne le
+ * client final (à défaut son nom, sinon une fiche est créée), le client facturé est créé si besoin, TVA et
+ * délai vont sur le client facturé (ou sur la ligne s'il en porte déjà un autre), périodicité, première
+ * facturation, catégorie et Deal status sur la ligne. Ce que l'utilisateur saisit remplace l'existant.
  */
 export async function saveBillingCompletion(
   db: Db,
   input: { projectCode: string | null; customer: string; values: ManualValues; actor: string },
 ): Promise<void> {
-  const name = clean(input.customer);
-  if (!name) throw new ClientError("NAME_REQUIRED");
+  const customerName = clean(input.customer);
+  if (!customerName) throw new ClientError("NAME_REQUIRED");
   const v = input.values;
+  const code = clean(input.projectCode);
   await db.transaction(async (tx) => {
-    const ensure = async (display: string): Promise<string> => {
-      const found = await resolveCustomerId(tx, display);
+    const touch = (id: string) =>
+      tx
+        .update(endCustomer)
+        .set({ updatedAt: new Date(), updatedBy: input.actor })
+        .where(eq(endCustomer.id, id));
+    const ensureBillable = async (name: string): Promise<string> => {
+      const found = await resolveBillableId(tx, name);
       if (found) return found;
       const [row] = await tx
-        .insert(customer)
+        .insert(billableCustomer)
+        .values({ name, nameKey: customerKey(name), createdBy: input.actor, updatedBy: input.actor })
+        .returning({ id: billableCustomer.id });
+      await audit(tx, input.actor, "billable.create", "billable_customer", row.id, null, { name });
+      return row.id;
+    };
+
+    // Client final : celui du code, sinon par son nom, sinon créé (prospect).
+    let existingLines: LineRow[] = [];
+    if (code) {
+      existingLines = await tx
+        .select()
+        .from(billingLine)
+        .where(like(billingLine.lineKey, `${codeKey(code)}|%`));
+    }
+    let endId = existingLines[0]?.endCustomerId ?? (await resolveEndCustomerId(tx, customerName));
+    if (!endId) {
+      const [row] = await tx
+        .insert(endCustomer)
         .values({
-          name: display,
-          nameKey: customerKey(display),
+          name: customerName,
+          nameKey: customerKey(customerName),
+          status: "prospect",
           createdBy: input.actor,
           updatedBy: input.actor,
         })
-        .returning({ id: customer.id });
-      await audit(tx, input.actor, "customer.create", "customer", row.id, null, { name: display });
-      return row.id;
-    };
-    const id = await ensure(name);
-    const [current] = await tx.select().from(customer).where(eq(customer.id, id));
+        .returning({ id: endCustomer.id });
+      endId = row.id;
+      await audit(tx, input.actor, "end.create", "end_customer", endId, null, { name: customerName });
+    }
+    const [end] = await tx.select().from(endCustomer).where(eq(endCustomer.id, endId));
 
-    const patch: Partial<typeof customer.$inferInsert> = {};
-    let lineVat: string | null = null;
-    let lineDelay: number | null = null;
+    // Client facturé, TVA et délai. Pour chaque surcharge de ligne : `undefined` = rien de saisi (la ligne est
+    // laissée telle quelle), `null` = la saisie est la valeur du client facturé (la surcharge éventuelle est levée),
+    // autre valeur = surcharge propre à la ligne.
+    const billableName = clean(v.billableCustomer);
+    const billableId = billableName ? await ensureBillable(billableName) : null;
+    let lineVat: string | null | undefined;
+    let lineDelay: number | null | undefined;
+    let lineBillable: string | null | undefined;
+    let mainBillableId = end.billableCustomerId;
+    if (billableId) {
+      if (!mainBillableId) {
+        await tx.update(endCustomer).set({ billableCustomerId: billableId }).where(eq(endCustomer.id, endId));
+        mainBillableId = billableId;
+        lineBillable = null;
+      } else lineBillable = mainBillableId === billableId ? null : billableId;
+    }
+    const effectiveBillableId = lineBillable ?? billableId ?? mainBillableId;
     const vat = parseVatRate(v.vatRate);
-    if (vat !== null) {
-      if (current.vatRate === null) patch.vatRate = vat;
-      else if (parseVatRate(current.vatRate) !== vat) lineVat = vat;
-    }
-    if (typeof v.paymentDelayDays === "number") {
-      if (current.paymentDelayDays === null) patch.paymentDelayDays = v.paymentDelayDays;
-      else if (current.paymentDelayDays !== v.paymentDelayDays) lineDelay = v.paymentDelayDays;
-    }
-    const billable = clean(v.billableCustomer);
-    if (billable && customerKey(billable) !== current.nameKey) {
-      const billableId = await ensure(billable);
-      if (billableId !== id) patch.billableCustomerId = billableId;
-    }
-    if (Object.keys(patch).length > 0)
-      await tx
-        .update(customer)
-        .set({ ...patch, updatedAt: new Date(), updatedBy: input.actor })
-        .where(eq(customer.id, id));
-
-    const code = clean(input.projectCode);
-    if (code) {
-      const kind: LineKind = (v.revenueCategory ?? "").toLowerCase().includes("service") ? "ps" : "mrr";
-      const product = clean(v.revenueSubCategory) ?? "";
-      const lines = await tx
+    const delay = typeof v.paymentDelayDays === "number" ? v.paymentDelayDays : null;
+    if (effectiveBillableId && (vat !== null || delay !== null)) {
+      const [bill] = await tx
         .select()
-        .from(customerBillingLine)
-        .where(and(eq(customerBillingLine.customerId, id), eq(customerBillingLine.kind, kind)));
-      const sameCode = lines.filter((l) => customerKey(l.projectCode) === customerKey(code));
+        .from(billableCustomer)
+        .where(eq(billableCustomer.id, effectiveBillableId));
+      const patch: Partial<typeof billableCustomer.$inferInsert> = {};
+      if (vat !== null) {
+        if (bill.vatRate === null) patch.vatRate = vat;
+        lineVat = bill.vatRate === null || sameVatRate(bill.vatRate, vat) ? null : vat;
+      }
+      if (delay !== null) {
+        if (bill.paymentDelayDays === null) patch.paymentDelayDays = delay;
+        lineDelay = bill.paymentDelayDays === null || bill.paymentDelayDays === delay ? null : delay;
+      }
+      if (Object.keys(patch).length > 0)
+        await tx
+          .update(billableCustomer)
+          .set({ ...patch, updatedAt: new Date(), updatedBy: input.actor })
+          .where(eq(billableCustomer.id, effectiveBillableId));
+    } else {
+      if (vat !== null) lineVat = vat;
+      if (delay !== null) lineDelay = delay;
+    }
+
+    if (code) {
+      const kind: LineKind =
+        kindOfCode(code) ?? ((v.revenueCategory ?? "").toLowerCase().includes("service") ? "ps" : "mrr");
+      const product = clean(v.revenueSubCategory) ?? "";
+      const sameKind = existingLines.filter((l) => l.kind === kind);
       const target =
-        sameCode.find((l) => customerKey(l.product) === customerKey(product)) ??
-        (product === "" ? sameCode[0] : sameCode.find((l) => l.product === ""));
+        sameKind.find((l) => customerKey(l.product) === customerKey(product)) ??
+        (product === "" ? sameKind[0] : sameKind.find((l) => l.product === ""));
       const fields = {
-        ...(v.billingMode ? { frequency: v.billingMode } : {}),
-        ...(v.anchorDate ? { firstBillingDate: v.anchorDate } : {}),
+        ...(v.billingMode && kind === "mrr" ? { frequency: v.billingMode } : {}),
+        ...(v.anchorDate && kind === "mrr"
+          ? { firstBillingDate: v.anchorDate, firstBillingSource: "manual" }
+          : {}),
         ...(clean(v.revenueCategory) ? { revenueCategory: clean(v.revenueCategory) } : {}),
         ...(clean(v.dealStatus) ? { dealStatus: clean(v.dealStatus) } : {}),
-        ...(lineVat !== null ? { vatRate: lineVat } : {}),
-        ...(lineDelay !== null ? { paymentDelayDays: lineDelay } : {}),
+        ...(lineBillable !== undefined ? { billableCustomerId: lineBillable } : {}),
+        ...(lineVat !== undefined ? { vatRate: lineVat } : {}),
+        ...(lineDelay !== undefined ? { paymentDelayDays: lineDelay } : {}),
       };
       if (target) {
         await tx
-          .update(customerBillingLine)
+          .update(billingLine)
           .set({
             ...fields,
             ...(product !== "" && target.product === ""
@@ -915,12 +1290,13 @@ export async function saveBillingCompletion(
             updatedAt: new Date(),
             updatedBy: input.actor,
           })
-          .where(eq(customerBillingLine.id, target.id));
+          .where(eq(billingLine.id, target.id));
       } else {
-        await tx.insert(customerBillingLine).values({
-          customerId: id,
+        await tx.insert(billingLine).values({
+          endCustomerId: endId,
           kind,
-          projectCode: code,
+          longCode: code,
+          projectCode: baseCodeOf(code),
           product,
           lineKey: lineKeyOf(code, product),
           ...fields,
@@ -929,28 +1305,11 @@ export async function saveBillingCompletion(
         });
       }
     }
-    await audit(tx, input.actor, "completion.save", "customer", id, null, {
-      name,
+    await touch(endId);
+    await audit(tx, input.actor, "completion.save", "end_customer", endId, null, {
+      customer: customerName,
       projectCode: code,
       ...v,
     });
   });
-}
-
-/** Un taux de TVA par nom et alias de fiche (TVA de la fiche, à défaut celle de l'entité facturée). */
-export async function loadReferentialVat(db: Executor): Promise<{ name: string; rate: string }[]> {
-  const customers = await loadCustomers(db);
-  const byId = new Map(customers.map((c) => [c.id, c]));
-  const out: { name: string; rate: string }[] = [];
-  for (const c of customers) {
-    const rate = c.vatRate ?? (c.billableCustomerId ? byId.get(c.billableCustomerId)?.vatRate : null) ?? null;
-    if (rate === null) continue;
-    for (const name of [c.name, ...c.aliases.map((a) => a.alias)]) out.push({ name, rate });
-  }
-  return out;
-}
-
-/** Catalogue de création de lignes MRR / PS issu du référentiel (voir `core/catalog.ts`). */
-export async function loadReferentialCatalog(db: Executor) {
-  return buildReferentialCatalog(await loadCustomers(db));
 }

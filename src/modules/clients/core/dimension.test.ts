@@ -2,21 +2,33 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   countryCode,
+  DIMENSION_SHEET_NAMES,
   isDimensionWorkbook,
   parseCustomerDimension,
   paymentDays,
   type Sheets,
+  splitNames,
 } from "./dimension";
 
 const sheets: Sheets = {
   Dim_Customer: [
-    ["Short code", "End customer", "Group", "Country", "Active", "Main billable customer"],
-    ["ALQ", "Alpiq", "Alpiq", "France", "Y", "Alpiq Retail France"],
-    ["ACT", "Actility", "Actility", "France / Spain", "N", "Actility"],
+    [
+      "Short code",
+      "End customer",
+      "Group",
+      "Country",
+      "Active",
+      "Main billable customer",
+      "Other names (billing / sources)",
+    ],
+    ["IDF", "IDFm", "IDFm", "France", "Y", "Worldline", "Worldline France Sas"],
+    ["WOR", "Worldline", "Worldline", "France / Spain", "N", "Worldline", null],
   ],
   Dim_Customer_Full: [
     [
       "Long code",
+      "SU code (invoice)",
+      "PS code (invoice)",
       "Is prospect",
       "Customer short code",
       "End customer",
@@ -30,45 +42,92 @@ const sheets: Sheets = {
       "Main billable customer",
     ],
     [
-      "ALQ-FR-B2C",
+      "IDF-FR-XXX",
+      "SUIDF-FR-XXX",
+      "PSIDF-FR-XXX",
       "N",
-      "ALQ",
-      "Alpiq",
-      "Alpiq",
+      "IDF",
+      "IDFm",
+      "IDFm",
       "France",
       "Y",
-      "Retail B2C",
+      "NA",
       43830,
       47149,
       "Y",
-      "Alpiq Retail France",
+      "Worldline",
     ],
     [
-      "ACT-FR-COM",
+      "WOR-FR-BMP",
+      "SUWOR-FR-BMP",
+      "PSWOR-FR-BMP",
       "N",
-      "ACT",
-      "Actility",
-      "Actility",
+      "WOR",
+      "Worldline",
+      "Worldline",
       "France",
-      "N",
-      "Comcast",
-      42978,
-      43039,
+      "Y",
+      "Bill, match & pay",
       null,
-      "Actility",
+      null,
+      null,
+      "Worldline",
     ],
-    ["NEW-FR-API", "Y", "NEW", "Nouveau", "Nouveau", "France", null, "API", null, null, null, "Nouveau"],
-    ["ALQ-FR-B2C", "N", "ALQ", "Alpiq", "Alpiq", "France", "Y", "Doublon", null, null, null, null],
+    [
+      "NEW-FR-API",
+      null,
+      null,
+      "Y",
+      "NEW",
+      "Nouveau",
+      "Nouveau",
+      null,
+      null,
+      "API",
+      null,
+      null,
+      null,
+      "Nouveau Holding",
+    ],
+    [
+      "IDF-FR-XXX",
+      "SUIDF-FR-XXX",
+      "PSIDF-FR-XXX",
+      "N",
+      "IDF",
+      "IDFm",
+      "IDFm",
+      "France",
+      "Y",
+      "Doublon",
+      null,
+      null,
+      null,
+      null,
+    ],
   ],
   Prospects: [
-    ["Long code", "End customer", "Group", "Project", "Country", "Main billable customer"],
-    ["NBI-FR-API", "NBI", "NBI", "Ouest France API", "France", "NBI"],
-    ["NEW-FR-API", "Nouveau", "Nouveau", "déjà vu", "France", "Nouveau"],
+    [
+      "Long code",
+      "Code prefix",
+      "End customer",
+      "Group",
+      "Project",
+      "Country",
+      "SU code (invoice)",
+      "PS code (invoice)",
+      "Main billable customer",
+    ],
+    ["NBI-FR-API", "NBI", "NBI", "NBI", "Ouest France API", "France", "SUNBI-FR-API", "PSNBI-FR-API", "NBI"],
+  ],
+  Dim_Billable: [
+    ["Billable customer", "Pennylane ID", "Pennylane legal entity", "City", "Country"],
+    ["Worldline", 111936319, "WORLDLINE FRANCE SAS", "Bezons", "FR"],
+    ["RTTB", null, null, null, null],
   ],
   billable_customer: [
     ["id", "name", "payment_conditions", "billing_address.city", "billing_address.country_alpha2", "name2"],
-    [1277931909120, "ALPIQ RETAIL FRANCE", "60_days", "Paris", "FR", "ALPIQ RETAIL FRANCE"],
-    [112484733, "ACTILITY", "30_days", "Paris", "FR", "ACTILITY"],
+    [111936319, "WORLDLINE FRANCE SAS", "60_days", "Bezons", "FR", "WORLDLINE FRANCE SAS"],
     [5, "OPENCELL TUNISIA", "custom", "Tunis", "TN", "OPENCELL TUNISIA"],
     [null, "SANS ID", "30_days", null, null, "SANS ID"],
   ],
@@ -77,9 +136,12 @@ const sheets: Sheets = {
 describe("classeur référentiel clients / projets", () => {
   it("reconnaît le format par le nom des feuilles", () => {
     expect(isDimensionWorkbook(["Dim_Customer", "Autre"])).toBe(true);
+    expect(isDimensionWorkbook(["Dim_Billable"])).toBe(true);
     expect(isDimensionWorkbook(["Clients"])).toBe(false);
+    expect(DIMENSION_SHEET_NAMES).not.toContain("Revenue_database");
   });
-  it("convertit pays et conditions de paiement", () => {
+
+  it("convertit pays, conditions de paiement et listes de noms", () => {
     expect(countryCode("France")).toBe("FR");
     expect(countryCode("united kingdom")).toBe("GB");
     expect(countryCode("FR")).toBe("FR");
@@ -87,74 +149,98 @@ describe("classeur référentiel clients / projets", () => {
     expect(countryCode("Atlantide")).toBe("Atlantide");
     expect(paymentDays("60_days")).toBe(60);
     expect(paymentDays("custom")).toBeNull();
+    expect(splitNames("Iliade (2056) ; Cognizant (3328);Iliade")).toEqual(["Iliade", "Cognizant"]);
   });
-  it("construit clients, lignes, clients facturés et identifiants Pennylane", () => {
-    const parsed = parseCustomerDimension(sheets, "2026-11-03");
-    expect(parsed.format).toBe("dimension");
-    const byName = Object.fromEntries(parsed.batch.customers.map((c) => [c.name, c]));
-    expect(byName.Alpiq).toMatchObject({
-      shortCode: "ALQ",
-      groupName: "Alpiq",
+
+  it("lit clients finaux (avec leurs autres noms), projets, clients facturés et clients Pennylane", () => {
+    const { data, problems, recognized } = parseCustomerDimension(sheets);
+    expect(recognized).toEqual([
+      "Dim_Customer",
+      "Dim_Customer_Full",
+      "Prospects",
+      "Dim_Billable",
+      "billable_customer",
+    ]);
+    const byName = Object.fromEntries(data.endCustomers.map((e) => [e.name, e]));
+    expect(byName.IDFm).toMatchObject({
+      shortCode: "IDF",
+      groupName: "IDFm",
       country: "FR",
-      status: "active",
-      billableName: "Alpiq Retail France",
+      active: true,
+      mainBillable: "Worldline",
+      otherNames: ["Worldline France Sas"],
     });
-    expect(byName.Alpiq.lines).toHaveLength(1);
-    expect(byName.Alpiq.lines[0]).toMatchObject({
-      projectCode: "ALQ-FR-B2C",
-      projectName: "Retail B2C",
-      status: "active",
+    // Plusieurs pays : inconnu, repris du projet (la première feuille ne fait pas foi pour un pays ambigu).
+    expect(byName.Worldline).toMatchObject({ shortCode: "WOR", active: false, country: "FR" });
+    expect(byName.Nouveau).toMatchObject({ shortCode: "NEW", mainBillable: "Nouveau Holding" });
+    expect(byName.NBI).toMatchObject({ shortCode: "NBI" });
+    // Projets : un par code de base ; les doublons sont ignorés ; les prospects sont signalés.
+    expect(data.projects.map((p) => [p.baseCode, p.suCode, p.psCode, p.prospect])).toEqual([
+      ["IDF-FR-XXX", "SUIDF-FR-XXX", "PSIDF-FR-XXX", false],
+      ["WOR-FR-BMP", "SUWOR-FR-BMP", "PSWOR-FR-BMP", false],
+      ["NEW-FR-API", null, null, true],
+      ["NBI-FR-API", "SUNBI-FR-API", "PSNBI-FR-API", true],
+    ]);
+    expect(data.projects[0]).toMatchObject({
+      name: "NA",
+      start: "2019-12-31",
+      end: "2029-01-31",
+      active: true,
     });
-    // Projet terminé et client inactif.
-    expect(byName.Actility).toMatchObject({ status: "inactive", country: "FR" });
-    expect(byName.Actility.lines[0].status).toBe("ended");
-    // Client dont tous les projets sont des prospects.
-    expect(byName.Nouveau.status).toBe("prospect");
-    expect(byName.Nouveau.lines).toHaveLength(1);
-    expect(byName.NBI.status).toBe("prospect");
-    // Pennylane : identifiant (sans notation scientifique), délai, pays ; création si inconnu.
-    expect(byName.ACTILITY).toBeUndefined();
-    expect(byName.Actility).toMatchObject({ pennylaneCustomerId: "112484733", paymentDelayDays: 30 });
-    expect(byName["ALPIQ RETAIL FRANCE"]).toMatchObject({
-      pennylaneCustomerId: "1277931909120",
-      paymentDelayDays: 60,
+    // Clients facturés : Pennylane rapproché par la dimension ; clients Pennylane avec leurs conditions de paiement.
+    expect(data.billables[0]).toEqual({
+      name: "Worldline",
+      legalName: "WORLDLINE FRANCE SAS",
+      pennylaneId: "111936319",
+      city: "Bezons",
+      country: "FR",
     });
-    expect(byName["OPENCELL TUNISIA"]).toMatchObject({ country: "TN", paymentDelayDays: null });
-    expect(parsed.problems.map((p) => p.message)).toEqual([expect.stringContaining("SANS ID")]);
+    expect(data.pennylane.map((p) => [p.id, p.paymentDays, p.country])).toEqual([
+      ["111936319", 60, "FR"],
+      ["5", null, "TN"],
+    ]);
+    expect(problems.map((p) => p.message)).toEqual([expect.stringContaining("SANS ID")]);
   });
 });
 
 const FILE = "data/clients/Customer_full.xlsx";
 describe.skipIf(!existsSync(FILE))("classeur réel Customer_full.xlsx (local, non versionné)", () => {
-  it("se lit sans erreur et produit des clients cohérents", async () => {
+  it("se lit sans erreur et produit des clients, projets et clients facturés cohérents", async () => {
     const { readFile } = await import("node:fs/promises");
     const ExcelJS = (await import("exceljs")).default;
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load((await readFile(FILE)) as unknown as ArrayBuffer);
     const all: Sheets = {};
     for (const ws of workbook.worksheets) {
-      if (!["Dim_Customer", "Dim_Customer_Full", "Prospects", "billable_customer"].includes(ws.name))
-        continue;
-      const rows: (string | number | Date | null)[][] = [];
-      ws.eachRow({ includeEmpty: false }, (row) => {
-        rows.push(
-          (row.values as unknown[]).slice(1).map((v) => {
-            const value =
-              v && typeof v === "object" && "result" in (v as object) ? (v as { result: unknown }).result : v;
-            return (value ?? null) as string | number | Date | null;
-          }),
-        );
-      });
-      all[ws.name] = rows;
+      if (!DIMENSION_SHEET_NAMES.includes(ws.name)) continue;
+      const rowsOf: (string | number | Date | null)[][] = [];
+      for (let r = 1; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r);
+        const cells: (string | number | Date | null)[] = [];
+        for (let c = 1; c <= ws.columnCount; c++) {
+          const v = row.getCell(c).value as unknown;
+          const value =
+            v && typeof v === "object" && "result" in (v as object) ? (v as { result: unknown }).result : v;
+          cells.push(
+            (value && typeof value === "object" && !(value instanceof Date)
+              ? null
+              : (value ?? null)) as never,
+          );
+        }
+        rowsOf.push(cells);
+      }
+      all[ws.name] = rowsOf;
     }
-    const parsed = parseCustomerDimension(all, "2026-11-03");
-    expect(parsed.batch.customers.length).toBeGreaterThan(60);
-    expect(parsed.batch.customers.reduce((n, c) => n + c.lines.length, 0)).toBeGreaterThan(100);
+    const { data, problems } = parseCustomerDimension(all);
+    expect(data.endCustomers.length).toBeGreaterThan(60);
+    expect(data.projects.length).toBeGreaterThan(100);
+    expect(data.billables.length).toBeGreaterThan(60);
+    expect(data.pennylane.length).toBeGreaterThan(30);
+    const idf = data.endCustomers.find((e) => e.name.toLowerCase() === "idfm");
+    expect(idf).toMatchObject({ shortCode: "IDF", mainBillable: "Worldline" });
     console.log(
-      `Customer_full : ${parsed.batch.customers.length} clients, ` +
-        `${parsed.batch.customers.reduce((n, c) => n + c.lines.length, 0)} lignes, ` +
-        `${parsed.batch.customers.filter((c) => c.pennylaneCustomerId).length} avec ID Pennylane, ` +
-        `${parsed.problems.length} points à vérifier`,
+      `Customer_full : ${data.endCustomers.length} clients finaux, ${data.projects.length} projets, ` +
+        `${data.billables.length} clients facturés, ${data.pennylane.length} clients Pennylane, ${problems.length} points à vérifier`,
     );
   }, 120_000);
 });

@@ -127,6 +127,20 @@
       "when": 1793713119713,
       "tag": "0017_clients_powerbi_views",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793720522923,
+      "tag": "0018_base_clients_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793721811208,
+      "tag": "0019_clients_v2_powerbi_views",
+      "breakpoints": true
     }
   ]
 }

@@ -1,39 +1,56 @@
 import { toIsoDate } from "@/lib/core/dates";
 import { norm } from "@/lib/core/text";
-import type { SeedBatch, SeedCustomer, SeedLine } from "./seed";
-import type { BillingFrequency, CustomerStatus, LineKind, LineStatus, VatRegime } from "./types";
-import { parseVatRate } from "./vat";
+import { kindOfCode } from "./codes";
+import type { ImportProblem } from "./dimension";
+import type { BillRecord, ReferentialRows } from "./records";
+import type { ReferentialSeed, SeedBillable, SeedEnd, SeedLine } from "./seed";
+import type { LineRow } from "./types";
+import {
+  type BillingFrequency,
+  type EndCustomerStatus,
+  type LineKind,
+  type LineStatus,
+  VAT_REGIMES,
+  type VatRegime,
+} from "./types";
+import { parseVatRate, vatPercent } from "./vat";
 
 /**
- * Lecture et écriture du classeur Excel de la base clients (calcul pur : le navigateur lit le
- * fichier, le serveur ne reçoit que des données structurées).
+ * Classeur Excel « à plat » de la base clients (calcul pur : le navigateur lit le fichier, le serveur ne
+ * reçoit que des données structurées). Une ligne = une ligne de facturation, avec son client final et son
+ * client facturé ; les lignes qui portent le même client sont regroupées. Une ligne sans code long décrit un
+ * client final seul (ou, sans client final, un client facturé seul).
  *
- * Format « à plat » : une ligne = un client, et au besoin une ligne de facturation. Les lignes qui
- * portent le même client sont regroupées. Les en-têtes sont reconnus en français ou en anglais,
- * sans tenir compte de la casse ni des accents ; seule la colonne « Client » est obligatoire.
+ * Les en-têtes sont reconnus en français ou en anglais, sans tenir compte de la casse ni des accents.
+ * Au moins l'une des colonnes « Client final » ou « Client facturé » est obligatoire.
  */
 
 export const COLUMNS = [
-  "client",
+  "endCustomer",
+  "endShortCode",
+  "endGroup",
+  "endCountry",
+  "endStatus",
+  "endAliases",
   "billable",
-  "status",
-  "country",
-  "shortCode",
-  "group",
-  "currency",
-  "vat",
-  "vatRegime",
-  "paymentDelay",
-  "pennylane",
-  "aliases",
+  "legalName",
+  "pennylaneId",
+  "billableCountry",
+  "billableVat",
+  "billableRegime",
+  "billableDelay",
+  "billableAliases",
   "kind",
+  "longCode",
   "projectCode",
   "projectName",
   "product",
+  "lineBillable",
   "frequency",
-  "lineVat",
   "firstBilling",
-  "revenueCategory",
+  "lineVat",
+  "lineDelay",
+  "category",
   "dealStatus",
   "lineStatus",
   "notes",
@@ -42,74 +59,75 @@ export type ColumnKey = (typeof COLUMNS)[number];
 
 /** En-têtes écrits à l'export (français) ; l'import accepte aussi les synonymes ci-dessous. */
 export const COLUMN_HEADERS: Record<ColumnKey, string> = {
-  client: "Client",
+  endCustomer: "Client final",
+  endShortCode: "Code court (trigramme)",
+  endGroup: "Groupe",
+  endCountry: "Pays du client final",
+  endStatus: "Statut du client final",
+  endAliases: "Alias du client final",
   billable: "Client facturé",
-  status: "Statut",
-  country: "Pays",
-  shortCode: "Code court",
-  group: "Groupe",
-  currency: "Devise",
-  vat: "TVA",
-  vatRegime: "Régime de TVA",
-  paymentDelay: "Délai de paiement (j)",
-  pennylane: "ID Pennylane",
-  aliases: "Alias",
-  kind: "Type de ligne",
+  legalName: "Dénomination légale",
+  pennylaneId: "ID Pennylane",
+  billableCountry: "Pays du client facturé",
+  billableVat: "TVA du client facturé (%)",
+  billableRegime: "Régime de TVA",
+  billableDelay: "Délai de paiement (j)",
+  billableAliases: "Alias du client facturé",
+  kind: "Type",
+  longCode: "Code long",
   projectCode: "Code projet",
-  projectName: "Nom du projet",
+  projectName: "Projet",
   product: "Produit",
+  lineBillable: "Client facturé de la ligne",
   frequency: "Périodicité",
-  lineVat: "TVA de la ligne",
   firstBilling: "Première facturation",
-  revenueCategory: "Catégorie de revenu",
+  lineVat: "TVA de la ligne (%)",
+  lineDelay: "Délai de la ligne (j)",
+  category: "Catégorie de revenu",
   dealStatus: "Deal status",
   lineStatus: "Statut de la ligne",
   notes: "Notes",
 };
 
 const SYNONYMS: Record<ColumnKey, string[]> = {
-  client: ["client", "customer", "end customer", "client final", "nom", "nom client", "raison sociale"],
-  billable: ["client facture", "billable customer", "facture a", "entite facturee", "client facturation"],
-  status: ["statut", "status", "etat"],
-  country: ["pays", "country"],
-  shortCode: ["code court", "short code", "customer short code", "trigramme"],
-  group: ["groupe", "group"],
-  currency: ["devise", "currency"],
-  vat: ["tva", "taux de tva", "taux tva", "vat", "vat rate", "vat %"],
-  vatRegime: ["regime de tva", "regime tva", "vat regime"],
-  paymentDelay: [
-    "delai de paiement j",
-    "delai de paiement",
-    "delai paiement",
-    "payment delay",
-    "payment terms days",
-    "delai",
-  ],
-  pennylane: ["id pennylane", "pennylane id", "pennylane"],
-  aliases: ["alias", "autres noms", "aliases", "noms alternatifs"],
-  kind: ["type de ligne", "type", "kind", "nature"],
-  projectCode: ["code projet", "long code", "project code", "code"],
-  projectName: ["nom du projet", "nom projet", "project name", "projet", "project"],
-  product: ["produit", "product", "sous categorie", "revenue sub category", "sous categorie de revenu"],
-  frequency: ["periodicite", "frequency", "billing mode", "mode de facturation", "frequence"],
-  lineVat: ["tva de la ligne", "tva ligne", "line vat"],
+  endCustomer: ["client final", "end customer", "client", "customer"],
+  endShortCode: ["code court trigramme", "code court", "trigramme", "short code", "customer short code"],
+  endGroup: ["groupe", "group"],
+  endCountry: ["pays du client final", "pays", "country"],
+  endStatus: ["statut du client final", "statut", "status"],
+  endAliases: ["alias du client final", "alias", "autres noms", "other names"],
+  billable: ["client facture", "billable customer", "client facturation"],
+  legalName: ["denomination legale", "legal name", "pennylane legal entity", "raison sociale"],
+  pennylaneId: ["id pennylane", "pennylane id", "pennylane"],
+  billableCountry: ["pays du client facture", "billable country"],
+  billableVat: ["tva du client facture", "tva", "taux de tva", "vat", "vat rate"],
+  billableRegime: ["regime de tva", "regime tva", "vat regime"],
+  billableDelay: ["delai de paiement j", "delai de paiement", "payment delay", "payment terms days"],
+  billableAliases: ["alias du client facture", "billable aliases"],
+  kind: ["type", "type de ligne", "kind"],
+  longCode: ["code long", "long code", "code de facturation", "code"],
+  projectCode: ["code projet", "project code", "code projet de base"],
+  projectName: ["projet", "nom du projet", "project", "project name"],
+  product: ["produit", "product", "sous categorie", "revenue sub category"],
+  lineBillable: ["client facture de la ligne", "line billable"],
+  frequency: ["periodicite", "frequency", "billing mode", "frequence"],
   firstBilling: [
     "premiere facturation",
-    "date de premiere facturation",
     "premiere facturation prevue",
+    "date de premiere facturation",
     "first billing date",
     "first billing",
-    "date de debut",
-    "start date",
     "date d ancrage",
   ],
-  revenueCategory: ["categorie de revenu", "categorie", "revenue category"],
-  dealStatus: ["deal status", "statut deal", "statut du deal"],
+  lineVat: ["tva de la ligne", "line vat"],
+  lineDelay: ["delai de la ligne j", "delai de la ligne", "line delay"],
+  category: ["categorie de revenu", "categorie", "revenue category"],
+  dealStatus: ["deal status", "statut deal"],
   lineStatus: ["statut de la ligne", "statut ligne", "line status"],
   notes: ["notes", "note", "commentaire", "commentaires", "comments"],
 };
 
-const STATUS: Record<string, CustomerStatus> = {
+const END_STATUS: Record<string, EndCustomerStatus> = {
   actif: "active",
   active: "active",
   inactif: "inactive",
@@ -127,7 +145,6 @@ const FREQ: Record<string, BillingFrequency> = {
   semestrielle: "Semi-annual",
   "semi annual": "Semi-annual",
   semiannual: "Semi-annual",
-  biannual: "Semi-annual",
   annuel: "Annual",
   annuelle: "Annual",
   annual: "Annual",
@@ -135,10 +152,9 @@ const FREQ: Record<string, BillingFrequency> = {
 };
 const KIND: Record<string, LineKind> = {
   mrr: "mrr",
+  su: "mrr",
   licence: "mrr",
-  licences: "mrr",
   licensing: "mrr",
-  license: "mrr",
   ps: "ps",
   service: "ps",
   services: "ps",
@@ -157,23 +173,22 @@ const REGIME: Record<string, VatRegime> = {
   export: "export",
   intracom: "intra_eu",
   "intra eu": "intra_eu",
-  intra_eu: "intra_eu",
   "intra ue": "intra_eu",
   autoliquidation: "reverse_charge",
   "reverse charge": "reverse_charge",
-  reverse_charge: "reverse_charge",
   exonere: "exempt",
   exempt: "exempt",
 };
 
-export type ImportProblem = { row: number; message: string };
 export type ParsedSheet = {
-  batch: SeedBatch;
+  seed: ReferentialSeed;
   problems: ImportProblem[];
+  /** Lignes de données lues dans le classeur. */
   rows: number;
+  /** Colonnes reconnues. */
   recognized: string[];
-  format: "table" | "dimension";
 };
+
 type Cell = string | number | boolean | Date | null | undefined;
 
 const text = (value: Cell): string | null => {
@@ -198,87 +213,127 @@ export function mapHeaders(header: Cell[]): Map<ColumnKey, number> {
   return out;
 }
 
-export function parseCustomerRows(rows: Cell[][]): ParsedSheet {
+const splitAliases = (value: string | null): string[] =>
+  (value ?? "")
+    .split(/[;|]/)
+    .map((a) => a.trim())
+    .filter(Boolean);
+
+export function parseFlatRows(rows: Cell[][]): ParsedSheet {
   const problems: ImportProblem[] = [];
-  const headerIndex = rows.findIndex((row) => mapHeaders(row).has("client"));
+  const headerIndex = rows.findIndex((row) => {
+    const map = mapHeaders(row);
+    return map.has("endCustomer") || map.has("billable");
+  });
   if (headerIndex < 0) {
     return {
-      batch: { source: "import", customers: [] },
-      problems: [{ row: 1, message: "Colonne « Client » introuvable dans la première ligne du classeur." }],
+      seed: { endCustomers: [], billables: [], lines: [] },
+      problems: [
+        {
+          row: 1,
+          message: "Colonne « Client final » ou « Client facturé » introuvable dans la première ligne.",
+        },
+      ],
       rows: 0,
       recognized: [],
-      format: "table",
     };
   }
   const columns = mapHeaders(rows[headerIndex]);
   const get = (row: Cell[], key: ColumnKey): string | null =>
     columns.has(key) ? text(row[columns.get(key) as number]) : null;
-  const customers = new Map<string, SeedCustomer>();
+  const ends = new Map<string, SeedEnd>();
+  const bills = new Map<string, SeedBillable>();
+  const lines: SeedLine[] = [];
   let count = 0;
+
+  const endOf = (name: string): SeedEnd => {
+    const key = norm(name);
+    let entry = ends.get(key);
+    if (!entry) {
+      entry = { name, aliases: [] };
+      ends.set(key, entry);
+    }
+    return entry;
+  };
+  const billOf = (name: string): SeedBillable => {
+    const key = norm(name);
+    let entry = bills.get(key);
+    if (!entry) {
+      entry = { name, aliases: [] };
+      bills.set(key, entry);
+    }
+    return entry;
+  };
 
   for (let i = headerIndex + 1; i < rows.length; i++) {
     const row = rows[i];
     const line = i + 1;
-    const name = get(row, "client");
-    if (!name) {
+    const endName = get(row, "endCustomer");
+    const billName = get(row, "billable");
+    if (!endName && !billName) {
       if (row.some((cell) => text(cell) !== null))
-        problems.push({ row: line, message: "Ligne ignorée : le nom du client est vide." });
+        problems.push({ row: line, message: "Ligne ignorée : ni client final ni client facturé." });
       continue;
     }
     count++;
     const fail = (message: string) => problems.push({ row: line, message });
-    const key = norm(name);
-    let customer = customers.get(key);
-    if (!customer) {
-      customer = { name, billableName: null, vatRate: null, paymentDelayDays: null, aliases: [], lines: [] };
-      customers.set(key, customer);
+
+    if (billName) {
+      const b = billOf(billName);
+      b.legalName ??= get(row, "legalName");
+      b.pennylaneCustomerId ??= get(row, "pennylaneId");
+      b.country ??= get(row, "billableCountry");
+      const vat = get(row, "billableVat");
+      if (vat) {
+        const parsed = parseVatRate(vat);
+        if (parsed === null) fail(`TVA du client facturé illisible « ${vat} » (attendu : 20, 20 % ou 0,2).`);
+        else b.vatRate ??= parsed;
+      }
+      const regime = get(row, "billableRegime");
+      if (regime) {
+        const parsed =
+          REGIME[norm(regime)] ??
+          ((VAT_REGIMES as readonly string[]).includes(regime) ? (regime as VatRegime) : undefined);
+        if (parsed) b.vatRegime ??= parsed;
+        else fail(`Régime de TVA inconnu « ${regime} ».`);
+      }
+      const delay = get(row, "billableDelay");
+      if (delay) {
+        const days = Number(delay.replace(",", "."));
+        if (Number.isInteger(days) && days >= 0 && days <= 730) b.paymentDelayDays ??= days;
+        else fail(`Délai de paiement illisible « ${delay} » (nombre de jours entier).`);
+      }
+      for (const alias of splitAliases(get(row, "billableAliases")))
+        if (norm(alias) !== norm(b.name) && !b.aliases.some((a) => norm(a.alias) === norm(alias)))
+          b.aliases.push({ alias, source: "excel" });
+      // Un client facturé seul (sans client final) : sa colonne « Notes » est la sienne (comme à l'export).
+      if (!endName) b.notes ??= get(row, "notes");
     }
 
-    const billable = get(row, "billable");
-    if (billable && norm(billable) !== key) customer.billableName = customer.billableName ?? billable;
-    const vat = get(row, "vat");
-    if (vat) {
-      const ratio = parseVatRate(vat);
-      if (ratio === null) fail(`TVA illisible « ${vat} » (attendu : 20, 20 % ou 0,2).`);
-      else customer.vatRate = customer.vatRate ?? ratio;
-    }
-    const status = get(row, "status");
+    if (!endName) continue;
+    const e = endOf(endName);
+    e.shortCode ??= get(row, "endShortCode");
+    e.groupName ??= get(row, "endGroup");
+    e.country ??= get(row, "endCountry");
+    if (billName) e.billable ??= billName;
+    const status = get(row, "endStatus");
     if (status) {
-      const parsed = STATUS[norm(status)];
-      if (parsed) customer.status = customer.status ?? parsed;
-      else fail(`Statut inconnu « ${status} » (actif, inactif ou prospect).`);
+      const parsed = END_STATUS[norm(status)];
+      if (parsed) e.status ??= parsed;
+      else fail(`Statut du client final inconnu « ${status} » (actif, inactif ou prospect).`);
     }
-    const regime = get(row, "vatRegime");
-    if (regime) {
-      const parsed = REGIME[norm(regime)];
-      if (parsed) customer.vatRegime = customer.vatRegime ?? parsed;
-      else fail(`Régime de TVA inconnu « ${regime} ».`);
-    }
-    const delay = get(row, "paymentDelay");
-    if (delay) {
-      const days = Number(delay.replace(",", "."));
-      if (Number.isInteger(days) && days >= 0 && days <= 730)
-        customer.paymentDelayDays = customer.paymentDelayDays ?? days;
-      else fail(`Délai de paiement illisible « ${delay} » (nombre de jours entier).`);
-    }
-    customer.country = customer.country ?? get(row, "country");
-    customer.shortCode = customer.shortCode ?? get(row, "shortCode");
-    customer.groupName = customer.groupName ?? get(row, "group");
-    customer.currency = customer.currency ?? get(row, "currency")?.toUpperCase() ?? null;
-    customer.pennylaneCustomerId = customer.pennylaneCustomerId ?? get(row, "pennylane");
-    customer.notes =
-      customer.notes ?? (get(row, "kind") || get(row, "projectCode") ? null : get(row, "notes"));
-    for (const alias of (get(row, "aliases") ?? "").split(/[;|]/)) {
-      const clean = alias.trim();
-      if (clean && norm(clean) !== key && !customer.aliases.some((a) => norm(a) === norm(clean)))
-        customer.aliases.push(clean);
-    }
+    for (const alias of splitAliases(get(row, "endAliases")))
+      if (norm(alias) !== norm(e.name) && !e.aliases.some((a) => norm(a.alias) === norm(alias)))
+        e.aliases.push({ alias, source: "excel" });
 
-    const projectCode = get(row, "projectCode") ?? "";
-    const product = get(row, "product") ?? "";
+    const longCode = get(row, "longCode");
+    if (!longCode) {
+      // Un client final seul (sans ligne) : sa colonne « Notes » est la sienne (comme à l'export).
+      e.notes ??= get(row, "notes");
+      continue;
+    }
     const kindText = get(row, "kind");
-    if (!projectCode && !product && !kindText) continue;
-    const kind = kindText ? KIND[norm(kindText)] : "mrr";
+    const kind = kindText ? KIND[norm(kindText)] : (kindOfCode(longCode) ?? "mrr");
     if (!kind) {
       fail(`Type de ligne inconnu « ${kindText} » (MRR ou PS).`);
       continue;
@@ -288,7 +343,7 @@ export function parseCustomerRows(rows: Cell[][]): ParsedSheet {
     if (freqText && !frequency) fail(`Périodicité inconnue « ${freqText} ».`);
     let firstBillingDate: string | null = null;
     const rawDate = columns.has("firstBilling") ? row[columns.get("firstBilling") as number] : null;
-    if (rawDate !== null && rawDate !== undefined && text(rawDate) !== null) {
+    if (text(rawDate) !== null) {
       try {
         firstBillingDate = toIsoDate(rawDate);
       } catch {
@@ -298,106 +353,121 @@ export function parseCustomerRows(rows: Cell[][]): ParsedSheet {
     const lineVatText = get(row, "lineVat");
     const lineVat = lineVatText ? parseVatRate(lineVatText) : null;
     if (lineVatText && lineVat === null) fail(`TVA de la ligne illisible « ${lineVatText} ».`);
-    const lineStatusText = get(row, "lineStatus");
-    const lineStatus = lineStatusText ? LINE_STATUS[norm(lineStatusText)] : "active";
-    if (!lineStatus) fail(`Statut de ligne inconnu « ${lineStatusText} » (active ou terminée).`);
-    const seedLine: SeedLine = {
+    const delayText = get(row, "lineDelay");
+    const lineDelay = delayText ? Number(delayText.replace(",", ".")) : null;
+    if (delayText && !(Number.isInteger(lineDelay) && (lineDelay as number) >= 0))
+      fail(`Délai de la ligne illisible « ${delayText} ».`);
+    const statusText = get(row, "lineStatus");
+    const lineStatus = statusText ? LINE_STATUS[norm(statusText)] : "active";
+    if (!lineStatus) fail(`Statut de ligne inconnu « ${statusText} » (active ou terminée).`);
+    lines.push({
+      endCustomer: endName,
+      billable: get(row, "lineBillable"),
       kind,
-      projectCode,
+      longCode,
+      projectCode: get(row, "projectCode"),
       projectName: get(row, "projectName"),
-      product,
+      product: get(row, "product") ?? "",
       frequency,
-      vatRate: lineVat,
       firstBillingDate,
-      paymentDelayDays: null,
-      revenueCategory: get(row, "revenueCategory"),
+      firstBillingSource: firstBillingDate ? "manual" : null,
+      vatRate: lineVat,
+      paymentDelayDays: delayText && Number.isInteger(lineDelay) ? lineDelay : null,
+      revenueCategory: get(row, "category"),
       dealStatus: get(row, "dealStatus"),
       status: lineStatus ?? "active",
       notes: get(row, "notes"),
-    };
-    customer.lines.push(seedLine);
+    });
   }
   return {
-    batch: { source: "import", customers: [...customers.values()] },
+    seed: { endCustomers: [...ends.values()], billables: [...bills.values()], lines },
     problems,
     rows: count,
-    recognized: [...columns.keys()],
-    format: "table",
+    recognized: [...columns.keys()].map((key) => COLUMN_HEADERS[key]),
   };
 }
 
+type Row = string | number | null;
+
 /** Lignes du classeur d'export / modèle : en-têtes, puis une ligne par ligne de facturation (ou par client sans ligne). */
-export function customersToRows(
-  customers: {
-    name: string;
-    billableCustomerName: string | null;
-    status: string;
-    country: string | null;
-    shortCode: string | null;
-    groupName: string | null;
-    currency: string;
-    vatRate: string | null;
-    vatRegime: string | null;
-    paymentDelayDays: number | null;
-    pennylaneCustomerId: string | null;
-    aliases: { alias: string }[];
-    notes: string | null;
-    lines: {
-      kind: string;
-      projectCode: string;
-      projectName: string | null;
-      product: string;
-      frequency: string | null;
-      vatRate: string | null;
-      firstBillingDate: string | null;
-      revenueCategory: string | null;
-      dealStatus: string | null;
-      status: string;
-      notes: string | null;
-    }[];
-  }[],
-): (string | number | null)[][] {
-  const header = COLUMNS.map((c) => COLUMN_HEADERS[c]);
-  const pct = (ratio: string | null) => {
-    const ratioValue = parseVatRate(ratio);
-    return ratioValue === null ? null : Number((Number(ratioValue) * 100).toFixed(4));
+export function referentialToRows(
+  rows: ReferentialRows,
+  lineRows: LineRow[] = [],
+  options: { onlyHeader?: boolean } = {},
+): Row[][] {
+  const header: Row[] = COLUMNS.map((c) => COLUMN_HEADERS[c]);
+  if (options.onlyHeader) return [header];
+  const billById = new Map<string, BillRecord>(rows.billables.map((b) => [b.id, b]));
+  const pct = (ratio: string | null): number | null => {
+    const value = vatPercent(parseVatRate(ratio));
+    return value === null ? null : Number(value);
   };
-  const rows: (string | number | null)[][] = [header];
-  for (const c of customers) {
-    const base = {
-      client: c.name,
-      billable: c.billableCustomerName,
-      status: c.status,
-      country: c.country,
-      shortCode: c.shortCode,
-      group: c.groupName,
-      currency: c.currency,
-      vat: pct(c.vatRate),
-      vatRegime: c.vatRegime,
-      paymentDelay: c.paymentDelayDays,
-      pennylane: c.pennylaneCustomerId,
-      aliases: c.aliases.map((a) => a.alias).join("; ") || null,
+  const out: Row[][] = [header];
+  const usedBills = new Set<string>();
+  const linesOf = new Map<string, LineRow[]>();
+  for (const l of lineRows) linesOf.set(l.endCustomerId, [...(linesOf.get(l.endCustomerId) ?? []), l]);
+
+  const billPart = (b: BillRecord | undefined): Partial<Record<ColumnKey, Row>> =>
+    b
+      ? {
+          billable: b.name,
+          legalName: b.legalName,
+          pennylaneId: b.pennylaneId,
+          billableCountry: b.country,
+          billableVat: pct(b.vatRate),
+          billableRegime: b.vatRegime,
+          billableDelay: b.delay,
+          billableAliases: b.aliases.map((a) => a.alias).join("; ") || null,
+        }
+      : {};
+
+  for (const end of rows.ends) {
+    const main = end.billableId ? billById.get(end.billableId) : undefined;
+    if (main) usedBills.add(main.id);
+    const own = linesOf.get(end.id) ?? [];
+    const base: Partial<Record<ColumnKey, Row>> = {
+      endCustomer: end.name,
+      endShortCode: end.shortCode,
+      endGroup: end.groupName,
+      endCountry: end.country,
+      endStatus: end.status,
+      ...billPart(main),
     };
-    const lines = c.lines.length > 0 ? c.lines : [null];
-    lines.forEach((l, index) => {
-      const values: Record<ColumnKey, string | number | null> = {
+    const items: (LineRow | null)[] = own.length > 0 ? own : [null];
+    items.forEach((l, index) => {
+      const values: Partial<Record<ColumnKey, Row>> = {
         ...base,
-        // Les alias et notes du client ne sont écrits que sur la première ligne.
-        aliases: index === 0 ? base.aliases : null,
-        kind: l ? l.kind.toUpperCase() : null,
-        projectCode: l?.projectCode || null,
-        projectName: l?.projectName ?? null,
-        product: l?.product || null,
-        frequency: l?.frequency ?? null,
-        lineVat: l ? pct(l.vatRate) : null,
-        firstBilling: l?.firstBillingDate ?? null,
-        revenueCategory: l?.revenueCategory ?? null,
-        dealStatus: l?.dealStatus ?? null,
-        lineStatus: l?.status ?? null,
-        notes: l ? l.notes : index === 0 ? c.notes : null,
+        // Les alias ne sont écrits que sur la première ligne du client.
+        endAliases: index === 0 ? end.aliases.map((a) => a.alias).join("; ") || null : null,
+        ...(index > 0 ? { billableAliases: null } : {}),
       };
-      rows.push(COLUMNS.map((column) => values[column]));
+      if (l) {
+        if (l.billableCustomerId) usedBills.add(l.billableCustomerId);
+        Object.assign(values, {
+          kind: l.kind.toUpperCase(),
+          longCode: l.longCode,
+          projectCode: l.projectCode,
+          projectName: l.projectName,
+          product: l.product || null,
+          lineBillable: l.billableCustomerId ? (billById.get(l.billableCustomerId)?.name ?? null) : null,
+          frequency: l.frequency,
+          firstBilling: l.firstBillingDate,
+          lineVat: pct(l.vatRate),
+          lineDelay: l.paymentDelayDays,
+          category: l.revenueCategory,
+          dealStatus: l.dealStatus,
+          lineStatus: l.status,
+          notes: l.notes,
+        });
+      } else values.notes = end.notes;
+      out.push(COLUMNS.map((column) => values[column] ?? null));
     });
   }
-  return rows;
+  // Clients facturés sans client final : une ligne chacun.
+  for (const b of rows.billables) {
+    if (usedBills.has(b.id)) continue;
+    const values: Partial<Record<ColumnKey, Row>> = { ...billPart(b), notes: b.notes };
+    out.push(COLUMNS.map((column) => values[column] ?? null));
+  }
+  return out;
 }

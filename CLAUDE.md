@@ -77,9 +77,11 @@ src/
   `<FactRevenueRefreshButton/>`. Sert au reclassement (Long code = code projet MRR), aux délais de
   paiement, aux mois réels du MRR et à la TVA du cut-off FAE. Le référentiel forecast Excel de
   l'ancienne application est **supprimé**.
-- **Base clients** (module `/clients`, `src/modules/clients/`, voir `docs/base-clients.md`) : clients, TVA, délai de paiement et
-  lignes de facturation de référence (MRR / PS, première facturation prévue). Les factures Fact_Revenue priment ; la base
-  renseigne les lignes sans facture. « Points à compléter » y écrit (plus dans `billing_completion`, lu en repli seulement).
-  Rapprochement client ↔ MRR par nom ou alias (`norm`) à la lecture : ne jamais réécrire une version MRR validée.
+- **Base clients** (module `/clients`, `src/modules/clients/`, voir `docs/base-clients.md`) : deux rôles distincts, comme dans
+  Fact_Revenue : CLIENT FINAL (`End customer`, code court / trigramme) et CLIENT FACTURÉ (`Billable customer`, TVA, délai déclaré,
+  Pennylane), reliés par la LIGNE de facturation (code long SU… / PS… × produit, périodicité, première facturation). Les codes
+  désignent le client final de façon fiable (le nom est parfois mal saisi). Les factures Fact_Revenue priment ; la base renseigne
+  les lignes sans facture. « Points à compléter » y écrit (plus dans `billing_completion`, lu en repli seulement). Rapprochement
+  client ↔ MRR par code, puis par nom ou alias (`norm`) à la lecture : ne jamais réécrire une version MRR validée.
 - Pennylane API v2 : `new PennylaneClient()` (`get`, `list` paginé avec curseur, `post`…).
 - Microsoft : `getAppToken` / `microsoftFetch` (client credentials), `executeDax`.

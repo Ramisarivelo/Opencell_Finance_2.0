@@ -10,8 +10,9 @@ Quand le réseau bloque le port PostgreSQL **5432** (le connecteur « PostgreSQL
 | `overdue_payment_date` | `overdue_payment_date_powerbi` | Dates de paiement attendues par ligne de facture (voir `docs/retards-powerbi.md`) |
 | `overdue_correction` | `overdue_correction_powerbi` | Date retenue par facture |
 | `fae_accrual` | `fae_accrual_active` | Accruals FAE actifs (voir `docs/cutoff-pca-fae.md`) |
-| `customer` | `customer_powerbi` | Base clients : statut, client facturé, pays, TVA, délai de paiement, identifiant Pennylane (voir `docs/base-clients.md`) |
-| `customer_billing_line` | `customer_billing_line_powerbi` | Lignes de facturation de référence : code projet, produit, périodicité, TVA, première facturation prévue |
+| `end_customer` | `end_customer_powerbi` | Clients finaux : statut, code court (trigramme), groupe, pays, client facturé principal (voir `docs/base-clients.md`) |
+| `billable_customer` | `billable_customer_powerbi` | Clients facturés : dénomination légale, identifiant Pennylane, pays, TVA, régime, délai de paiement déclaré |
+| `billing_line` | `billing_line_powerbi` | Lignes de facturation : client final, client facturé effectif, codes (court, long, projet), produit, périodicité, première facturation, TVA et délai effectifs |
 
 ## Accès : jeton porteur
 
