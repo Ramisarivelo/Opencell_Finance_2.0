@@ -134,6 +134,28 @@ describe("pont d'un scénario du module", () => {
     }
   });
 
+  it("ignore les écarts compensés dans un code Carry-over (égal au tableau de bord)", () => {
+    const offset = [
+      line(
+        "x1",
+        { ...flat("100.00", "2025-12", "2026-03"), ...flat("150.00", "2026-04") },
+        { client: "Client x", projectCode: "P-X", product: "Licence A" },
+      ),
+      line(
+        "x2",
+        { ...flat("100.00", "2025-12", "2026-03"), ...flat("50.00", "2026-04") },
+        { client: "Client x", projectCode: "P-X", product: "Licence B" },
+      ),
+    ];
+    const comp = computeScenario(offset, horizon, closingMonth);
+    const kpis = yearKpis(comp, [], 2026);
+    const [client] = clientBridges(comp, offset, 2026);
+    expect(client.upsell.eq(kpis.upsell.total)).toBe(true);
+    expect(client.downsell.eq(kpis.downsell.total)).toBe(true);
+    expect(client.upsell.toNumber()).toBe(0);
+    expect(client.opening.eq(client.closing)).toBe(true);
+  });
+
   it("regroupe les lignes d'un même client (casse et accents ignorés)", () => {
     const twin = [
       line("a", flat("100.00"), { client: "Société Générale" }),

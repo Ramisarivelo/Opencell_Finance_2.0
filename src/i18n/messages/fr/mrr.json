@@ -976,6 +976,13 @@
     "editMonth": "Modifier le MRR de {month}",
     "emptyScenario": "Aucune ligne dans ce scénario.",
     "emptySearch": "Aucune ligne ne correspond à la recherche.",
+    "group": {
+      "label": "Déplier jusqu'au niveau",
+      "clients": "Clients",
+      "projects": "Projets",
+      "products": "Produits",
+      "count": "{count, plural, one {# ligne} other {# lignes}}"
+    },
     "frequency": {
       "Monthly": "Mensuelle",
       "Quarterly": "Trimestrielle",
