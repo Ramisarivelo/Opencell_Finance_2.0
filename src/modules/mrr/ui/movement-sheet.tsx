@@ -439,6 +439,7 @@ export function MovementSheet({
           product: catalogItem.product,
           frequency: catalogItem.frequency,
           vatPercent: catalogItem.vatPercent,
+          startDate: catalogItem.startDate ?? null,
         }
       : (form?.draft ?? emptyDraft);
 

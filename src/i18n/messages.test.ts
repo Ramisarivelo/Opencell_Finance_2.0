@@ -44,3 +44,20 @@ describe("messages : l'anglais et le français sont alignés", () => {
     });
   }
 });
+
+/** Chemins des clés contenant un point (réservé à l'imbrication par next-intl : il fait échouer le rendu). */
+function dottedKeys(tree: Tree, prefix = ""): string[] {
+  return Object.entries(tree).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix} > ${key}` : key;
+    const own = key.includes(".") ? [path] : [];
+    return typeof value === "string" ? own : [...own, ...dottedKeys(value, path)];
+  });
+}
+
+describe("messages : clés valides pour next-intl", () => {
+  for (const lang of ["en", "fr"] as const) {
+    it(`${lang} : aucune clé ne contient de point`, () => {
+      expect(dottedKeys(MESSAGES[lang] as Tree)).toEqual([]);
+    });
+  }
+});

@@ -38,6 +38,10 @@
         "title": "Prédiction du délai de règlement",
         "summary": "Estimation statistique des dates de paiement."
       },
+      "clients": {
+        "title": "Base clients",
+        "summary": "Clients, TVA, première facturation et lignes de référence du MRR, des PS et de la facturation."
+      },
       "data": {
         "title": "Sources de données",
         "summary": "Connexions Power BI, Pennylane et export de Fact_Revenue."

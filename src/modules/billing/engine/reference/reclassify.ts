@@ -135,7 +135,11 @@ export function resolveLineProfile(
       }
     }
   }
-  const values = manual[key]?.values ?? null;
+  // Référentiel clients : les valeurs de niveau client (TVA, client facturé, délai) complètent celles de la ligne.
+  const own = manual[key];
+  const clientLevel = manual[completionKey(null, input.customer)];
+  const inherited = clientLevel?.referential ? clientLevel.values : null;
+  const values = own || inherited ? { ...(inherited ?? {}), ...(own?.values ?? {}) } : null;
   const fields = {} as Record<ProfileField, Resolved>;
   const sameProduct = match === "code+sub" || match === "customer+sub" ? invoices[0] : null;
   // Client facturé et TVA : facture la plus récente du CODE PROJET, quelle que soit la sous-catégorie

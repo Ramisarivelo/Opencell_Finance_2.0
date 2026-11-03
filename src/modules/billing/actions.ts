@@ -1,21 +1,38 @@
 "use server";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { auditLog, billingCompletion, mrrVersion } from "@/lib/db/schema";
+import { billingCompletion, mrrVersion } from "@/lib/db/schema";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireEditor, requireUser } from "@/lib/server/session";
+import { mergeCompletions } from "@/modules/clients/core/projection";
+import { loadReferentialCompletions, saveBillingCompletion } from "@/modules/clients/server/repository";
 import { listValidatedMrrVersions, loadBillingSourceFromMrrVersion } from "@/modules/mrr/billing-adapter";
 import { completionKey, type ManualCompletion, type ManualValues } from "./engine/reference/manual";
+
+/**
+ * Compléments de facturation : le référentiel clients (module « Clients ») par-dessus les saisies
+ * historiques de `billing_completion`, qui ne sont plus écrites mais restent lues tant qu'elles existent.
+ */
+async function loadCompletions(db: Awaited<ReturnType<typeof getDb>>) {
+  const [rows, referential] = await Promise.all([
+    db.select().from(billingCompletion),
+    loadReferentialCompletions(db),
+  ]);
+  const legacy: Record<string, ManualCompletion> = Object.fromEntries(
+    rows.map((r) => [r.key, { ...r, updatedAt: r.updatedAt.toISOString() }]),
+  );
+  return mergeCompletions(legacy, referential);
+}
 
 export async function billingState() {
   await requireUser();
   const db = await getDb();
-  const [facts, validated, rows] = await Promise.all([
+  const [facts, validated, manual] = await Promise.all([
     loadFactRevenue(db),
     listValidatedMrrVersions(db),
-    db.select().from(billingCompletion),
+    loadCompletions(db),
   ]);
   // Auteur et numéro de la validation : lus dans la table des versions (lecture seule).
   const meta = validated.length
@@ -33,9 +50,6 @@ export async function billingState() {
     const m = meta.find((x) => x.id === v.id);
     return { ...v, number: m?.number ?? null, validatedBy: m?.validatedBy ?? null };
   });
-  const manual: Record<string, ManualCompletion> = Object.fromEntries(
-    rows.map((r) => [r.key, { ...r, updatedAt: r.updatedAt.toISOString() }]),
-  );
   return { facts, versions, manual };
 }
 export async function billingVersion(id: string) {
@@ -67,26 +81,9 @@ export async function saveCompletion(
   z.string().trim().min(1).max(300).parse(customer);
   const key = completionKey(projectCode, customer);
   const db = await getDb();
-  await db.transaction(async (tx) => {
-    const [before] = await tx
-      .select()
-      .from(billingCompletion)
-      .where(eq(billingCompletion.key, key))
-      .for("update");
-    if ((before?.updatedAt.toISOString() ?? null) !== expectedUpdatedAt)
-      throw new Error((await getTranslations("billing"))("errors.completionStale"));
-    const row = { key, projectCode, customer, values: parsed, updatedBy: user.email, updatedAt: new Date() };
-    if (before) await tx.update(billingCompletion).set(row).where(eq(billingCompletion.key, key));
-    else await tx.insert(billingCompletion).values(row);
-    await tx.insert(auditLog).values({
-      actor: user.email,
-      module: "billing",
-      action: "completion.save",
-      entity: "billing_completion",
-      entityId: key,
-      before: before?.values,
-      after: parsed,
-    });
-  });
+  const current = (await loadCompletions(db))[key]?.updatedAt ?? null;
+  if (current !== expectedUpdatedAt)
+    throw new Error((await getTranslations("billing"))("errors.completionStale"));
+  await saveBillingCompletion(db, { projectCode, customer, values: parsed, actor: user.email });
   return billingState();
 }

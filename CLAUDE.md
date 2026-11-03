@@ -25,7 +25,7 @@ pnpm db:generate      # migrations SQL (intégrateur uniquement, voir plus bas)
 
 ```
 src/
-  app/(app)/<route>/      pages des modules (Server Components) — /mrr /facturation /cut-off /retards /donnees
+  app/(app)/<route>/      pages des modules (Server Components) — /mrr /facturation /cut-off /retards /clients /donnees
   app/(auth)/login        connexion Microsoft Entra ID (Auth.js v5, JWT)
   app/api/                routes API (traitements longs : maxDuration)
   components/ui/          primitives shadcn (Base UI) adaptées à la charte — ne pas réécrire
@@ -77,5 +77,9 @@ src/
   `<FactRevenueRefreshButton/>`. Sert au reclassement (Long code = code projet MRR), aux délais de
   paiement, aux mois réels du MRR et à la TVA du cut-off FAE. Le référentiel forecast Excel de
   l'ancienne application est **supprimé**.
+- **Base clients** (module `/clients`, `src/modules/clients/`, voir `docs/base-clients.md`) : clients, TVA, délai de paiement et
+  lignes de facturation de référence (MRR / PS, première facturation prévue). Les factures Fact_Revenue priment ; la base
+  renseigne les lignes sans facture. « Points à compléter » y écrit (plus dans `billing_completion`, lu en repli seulement).
+  Rapprochement client ↔ MRR par nom ou alias (`norm`) à la lecture : ne jamais réécrire une version MRR validée.
 - Pennylane API v2 : `new PennylaneClient()` (`get`, `list` paginé avec curseur, `post`…).
 - Microsoft : `getAppToken` / `microsoftFetch` (client credentials), `executeDax`.

@@ -3,11 +3,13 @@
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { hasRole } from "@/lib/core/roles";
+import { norm } from "@/lib/core/text";
 import { getDb } from "@/lib/db";
 import { factForecastSnapshot, factRevenueSnapshot } from "@/lib/db/schema";
 import type { DiscoveryRow } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireEditor, requireUser } from "@/lib/server/session";
+import { loadReferentialCatalog } from "@/modules/clients/server/repository";
 import { alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
 import { ClosingChangeError, planClosingChange } from "../engine/closing";
 import { versionToContent } from "../engine/content";
@@ -841,22 +843,40 @@ export type CatalogItem = {
   product: string;
   frequency: "Monthly" | "Quarterly" | "Semi-annual" | "Annual";
   vatPercent: "0" | "20" | null;
+  /** Première facturation prévue du référentiel clients (préremplit la date de début), si connue. */
+  startDate?: string | null;
 };
 
 /** Identités facturées connues de Fact_Revenue (client × projet × produit) pour la recherche d'une nouvelle ligne. */
 export async function mrrCatalog(): Promise<CatalogItem[]> {
   await requireUser();
-  const facts = await loadFactRevenueRows(await getDb());
-  if (!facts.snapshot) return [];
-  const actuals = deriveActuals(facts.lines, { closingMonth: "2999-12", fromMonth: "1900-01" });
-  return actuals.licensing.map((i) => ({
-    client: i.client,
-    projectCode: i.projectCode,
-    projectName: i.projectName,
-    product: i.product,
-    frequency: i.frequency,
-    vatPercent: i.vatPercent,
-  }));
+  const db = await getDb();
+  const [facts, referential] = await Promise.all([loadFactRevenueRows(db), loadReferentialCatalog(db)]);
+  const items: CatalogItem[] = facts.snapshot
+    ? deriveActuals(facts.lines, { closingMonth: "2999-12", fromMonth: "1900-01" }).licensing.map((i) => ({
+        client: i.client,
+        projectCode: i.projectCode,
+        projectName: i.projectName,
+        product: i.product,
+        frequency: i.frequency,
+        vatPercent: i.vatPercent,
+      }))
+    : [];
+  // Base clients : complète les lignes connues des factures (TVA, première facturation) et ajoute celles
+  // des clients sans facture (nouveaux clients), avec leur périodicité et leur TVA de référence.
+  const identity = (i: Pick<CatalogItem, "client" | "projectCode" | "product">) =>
+    [i.client, i.projectCode, i.product].map(norm).join("|");
+  const known = new Map(items.map((i) => [identity(i), i]));
+  for (const ref of referential.items) {
+    const hit = known.get(identity(ref));
+    if (hit) {
+      hit.vatPercent ??= ref.vatPercent;
+      hit.startDate ??= ref.startDate;
+      continue;
+    }
+    items.push({ ...ref, frequency: ref.frequency ?? "Monthly" });
+  }
+  return items;
 }
 
 /**
@@ -865,11 +885,15 @@ export async function mrrCatalog(): Promise<CatalogItem[]> {
  */
 export async function mrrPsCatalog(): Promise<PsCatalog> {
   await requireUser();
-  const facts = await loadFactRevenueRows(await getDb());
-  if (!facts.snapshot) return EMPTY_PS_CATALOG;
+  const db = await getDb();
+  const [facts, referential] = await Promise.all([loadFactRevenueRows(db), loadReferentialCatalog(db)]);
+  // Clients et projets de la base clients, avec ceux des factures s'il y en a.
+  const base: PsCatalog = { ...EMPTY_PS_CATALOG, clients: referential.clients };
+  const fromReferential = referential.projects.map((p) => ({ ...p, product: null }));
+  if (!facts.snapshot) return mergePsCatalog(base, { lines: fromReferential, ps: [] });
   const actuals = deriveActuals(facts.lines, { closingMonth: "2999-12", fromMonth: "1900-01" });
-  return mergePsCatalog(null, {
-    lines: actuals.licensing.map((i) => ({ ...i, product: null })),
+  return mergePsCatalog(base, {
+    lines: [...actuals.licensing.map((i) => ({ ...i, product: null })), ...fromReferential],
     ps: actuals.ps,
   });
 }

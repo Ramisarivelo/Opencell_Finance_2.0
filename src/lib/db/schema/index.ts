@@ -2,6 +2,7 @@
 // ne pas modifier cette liste sauf pour ajouter un nouveau module.
 export * from "./access";
 export * from "./billing";
+export * from "./clients";
 export * from "./cutoff";
 export * from "./mrr";
 export * from "./overdue";
