@@ -580,6 +580,9 @@ export function clientBridges(
       if (row.period < first || row.period > last) continue;
       if (row.period === first) entry.opening = entry.opening.plus(row.previousMrr);
       if (row.period === last) entry.closing = entry.closing.plus(row.mrr);
+      // Comme le pont mensuel : seuls les codes classés en mouvement comptent. Les écarts qui se
+      // compensent entre produits d'un code Carry-over gonfleraient sinon Upsell et Downsell.
+      if (!isMovementClass(row.type)) continue;
       entry.newMrr = entry.newMrr.plus(row.newMrr);
       entry.reactivation = entry.reactivation.plus(row.reactivation);
       entry.upsell = entry.upsell.plus(row.upsell);
