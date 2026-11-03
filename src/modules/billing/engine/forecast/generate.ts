@@ -81,7 +81,7 @@ export function generateForecast(
     closing?: string | null;
     allowIncomplete?: boolean;
     horizonEnd?: IsoMonth | null;
-    /** Délai de paiement : moyenne du client (défaut) ou moyenne globale pour tous. */
+    /** Délai de paiement : médianes client/catégorie/globale, ou médiane globale pour tous. */
     paymentDelayMode?: "customer" | "global";
     /** Scénarios à générer (défaut : tous ceux de la source). */
     scenarios?: string[];

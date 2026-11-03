@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { MESSAGES } from "@/i18n/messages";
+import { addDays } from "@/lib/core/dates";
 import { makeFormat } from "@/lib/core/format";
 import { issueText } from "../../issue-text";
 import { buildInvoiceReference, EMPTY_REFERENCE } from "../reference/invoice-reference";
@@ -61,7 +62,12 @@ describe("MRR négatif sur un mois futur", () => {
 
   it.each(["NBN", "NBI", "nbn Co"])("laisse passer %s et facture un avoir (signe conservé)", (customer) => {
     const reference = referenceOf([
-      { endCustomer: customer, longCode: "SUACM-FR-XXX", billableCustomer: customer },
+      ...Array.from({ length: 5 }, (_, index) => ({
+        invoiceId: `F${index + 1}`,
+        endCustomer: customer,
+        longCode: "SUACM-FR-XXX",
+        billableCustomer: customer,
+      })),
     ]);
     const result = generateForecast(billingSource([lineOf(customer, negative)]), { reference });
     expect(result.errors.filter((e) => e.code === NEGATIVE_MRR_CODE)).toHaveLength(0);
@@ -117,32 +123,70 @@ describe("options additives", () => {
     expect(Object.keys(only.metadata.scenarios)).toEqual(["MC"]);
   });
 
-  it("paymentDelayMode : moyenne du client (défaut) ou moyenne globale", () => {
+  it("applique la médiane client à cinq paiements et conserve le mode global explicite", () => {
+    const paidInvoices = (client: string, delays: number[], category: string) =>
+      delays.map((days, index) =>
+        invoice({
+          invoiceId: `${client}-${index}`,
+          endCustomer: client,
+          longCode: client === "Acme" ? "SUCLI-FR-XXX" : `SU${client}-FR-XXX`,
+          invoiceDate: "2025-01-01",
+          datePaid: addDays("2025-01-01", days),
+          revenueCategory: category,
+        }),
+      );
     const reference = buildInvoiceReference(
       [
-        invoice({ invoiceDate: "2025-01-01", datePaid: "2025-02-15" }), // Acme : 45 j
-        invoice({ endCustomer: "Acme", invoiceId: "F2", invoiceDate: "2025-01-01", datePaid: "2025-02-15" }),
-        invoice({
-          endCustomer: "Autre",
-          longCode: "SUAUT-FR-XXX",
-          invoiceId: "F3",
-          invoiceDate: "2025-01-01",
-          datePaid: "2025-05-02", // 121 j
-        }),
-      ].map((line) => ({ ...line, endCustomer: line.endCustomer === "Client" ? "Acme" : line.endCustomer })),
+        ...paidInvoices("Acme", [20, 30, 40, 50, 60], "License"),
+        ...paidInvoices("Other", [100, 110, 120, 130, 140], "License"),
+        ...paidInvoices("Services", [200, 210, 220, 230, 240], "Services"),
+      ],
       null,
       "2026-09-01",
     );
-    const source = billingSource([lineOf("Acme", flat(1000))]);
+    const source = billingSource([lineOf("Acme", flat(1000), { code: "SUCLI-FR-XXX" })]);
     const customer = generateForecast(source, { reference });
     const global = generateForecast(source, { reference, paymentDelayMode: "global" });
     const days = (r: { periodStartDate: string | null; datePaymentExpected: string | null }) =>
       (Date.parse(`${r.datePaymentExpected}T00:00:00Z`) - Date.parse(`${r.periodStartDate}T00:00:00Z`)) /
       86400000;
-    expect(days(customer.forecasts.BC[0])).toBe(45);
-    expect(days(global.forecasts.BC[0])).toBe(reference.delays.globalDays);
-    expect(reference.delays.globalDays).not.toBe(45);
+    expect(days(customer.forecasts.BC[0])).toBe(40);
+    expect(days(global.forecasts.BC[0])).toBe(120);
+    expect(reference.delays.globalDays).toBe(120);
     expect(global.warnings.some((w) => w.code === "DELAY_FROM_HISTORY")).toBe(false);
+  });
+
+  it("utilise la médiane catégorie après moins de cinq paiements client", () => {
+    const paidInvoices = (client: string, delays: number[], category: string) =>
+      delays.map((days, index) =>
+        invoice({
+          invoiceId: `${client}-${index}`,
+          endCustomer: client,
+          longCode: client === "Acme" ? "SUCLI-FR-XXX" : `SU${client}-FR-XXX`,
+          invoiceDate: "2025-01-01",
+          datePaid: addDays("2025-01-01", days),
+          revenueCategory: category,
+        }),
+      );
+    const reference = buildInvoiceReference(
+      [
+        ...paidInvoices("Acme", [10, 20, 30, 40], "License"),
+        ...paidInvoices("Other", [100, 110, 120, 130, 140], "License"),
+        ...paidInvoices("Services", [200, 210, 220, 230, 240], "Services"),
+      ],
+      null,
+      "2026-09-01",
+    );
+    const result = generateForecast(billingSource([lineOf("Acme", flat(1000), { code: "SUCLI-FR-XXX" })]), {
+      reference,
+    });
+    const days = (r: { periodStartDate: string | null; datePaymentExpected: string | null }) =>
+      (Date.parse(`${r.datePaymentExpected}T00:00:00Z`) - Date.parse(`${r.periodStartDate}T00:00:00Z`)) /
+      86400000;
+    expect(reference.delays.lookup.acme).toBeUndefined();
+    expect(reference.delays.categoryLookup.license).toBe(100);
+    expect(days(result.forecasts.BC[0])).toBe(100);
+    expect(result.warnings.some((w) => w.code === "DELAY_FROM_CATEGORY")).toBe(true);
   });
 });
 
@@ -169,15 +213,32 @@ describe("référence issue des factures", () => {
     expect(result.forecasts.BC[0].vatRate).toBe("0.2");
   });
 
-  it("délais : les paiements Legacy sont écartés par défaut, conservés avec delaySources « all »", () => {
+  it("délais : inclut Legacy et déduplique les lignes d'une même facture", () => {
     const lines = [
       invoice({ invoiceId: "P", datePaid: "2025-02-01", source: "Pennylane" }), // 31 j
       invoice({ invoiceId: "L", invoiceLineId: "2", datePaid: "2025-04-11", source: "Legacy" }), // 100 j
+      invoice({ invoiceId: "P", invoiceLineId: "2", datePaid: "2025-02-01", source: "Pennylane" }),
+      invoice({
+        invoiceId: "U",
+        datePaid: "2025-06-01",
+        paymentStatus: "Unpaid",
+      }),
+      invoice({
+        invoiceId: "Future",
+        datePaid: "2026-09-02",
+      }),
     ];
-    expect(buildInvoiceReference(lines, null, "2026-09-01").delays.globalDays).toBe(31);
-    expect(buildInvoiceReference(lines, null, "2026-09-01", { delaySources: "all" }).delays.globalDays).toBe(
-      66,
-    );
+    const delays = buildInvoiceReference(lines, null, "2026-09-01").delays;
+    expect(delays.globalDays).toBe(66);
+    expect(delays.observations).toBe(2);
+    expect(
+      buildInvoiceReference(
+        [invoice({ invoiceDate: "2025-01-01", datePaid: "2025-02-01" })],
+        null,
+        "2026-09-01",
+        { cutoff: "2025-01-31" },
+      ).delays.observations,
+    ).toBe(0);
   });
 
   it("client facturé et TVA : facture la plus récente du code, quelle que soit la sous-catégorie", () => {
@@ -220,7 +281,7 @@ describe("référence issue des factures", () => {
     expect(result.forecasts.BC[0]).toMatchObject({
       billableCustomer: "Payeur",
       vatRate: "0.2",
-      status: "READY",
+      status: "INCOMPLETE",
     });
   });
 });

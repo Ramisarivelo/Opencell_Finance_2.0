@@ -3,10 +3,13 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
+import { calculatePaymentDelays } from "./calculation";
+import { buildPaymentDelayReport } from "./client-report";
 import { loadDatabaseSources } from "./database-source";
-import { mapPredictionSources } from "./source-mapper";
+import { dedupeDatabaseForecast, dedupeDatabaseHistory, mapPredictionSources } from "./source-mapper";
 import { rowsHash } from "./source-rows";
 
 const client = new PGlite();
@@ -134,5 +137,54 @@ describe("Sources du module Prédiction lues en base", () => {
     const later = await loadDatabaseSources(db, "2026-12-31");
     expect(JSON.parse(sources.refreshStamp).forecastMonth).toBe("2026-09");
     expect(JSON.parse(later.refreshStamp).forecastMonth).toBe("2026-10");
+  });
+
+  it("va de la base au tableau client : factures uniques, scénarios réunis, nom d'origine", async () => {
+    const [snapshot] = await db
+      .insert(schema.factRevenueSnapshot)
+      .values({ fetchedBy: "test@synthetic.example", datasetId: "SYNTHETIC-E2E", rowCount: 18 })
+      .returning({ id: schema.factRevenueSnapshot.id });
+    const delays = [10, 20, 30, 40, 50, 60];
+    // Six factures payées de trois lignes chacune : la médiane se calcule par facture, pas par ligne.
+    const lines = delays.flatMap((delay, index) =>
+      [1, 2, 3].map((line) =>
+        real({
+          snapshotId: snapshot.id,
+          invoiceId: `E-${index + 1}`,
+          invoiceLineId: `E-${index + 1}-${line}`,
+          invoiceDate: "2026-01-01",
+          datePaid: addDays("2026-01-01", delay),
+          period: "2026-01",
+          periodMonth: "2026-01",
+        }),
+      ),
+    );
+    await db.insert(schema.factRevenueLine).values(lines);
+
+    const sources = await loadDatabaseSources(db, "2026-09-30");
+    const history = dedupeDatabaseHistory(sources.history.rows as never[]).rows;
+    const forecast = dedupeDatabaseForecast(sources.forecast.rows as never[]).rows;
+    const report = buildPaymentDelayReport(
+      calculatePaymentDelays({
+        closingDate: "2026-09-30",
+        historicalInvoices: history,
+        forecastEvents: forecast,
+      }).predictions,
+    );
+
+    expect(history).toHaveLength(6);
+    expect(forecast).toHaveLength(4);
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]).toMatchObject({
+      clientLabel: "Client A",
+      method: "CLIENT_MEDIAN",
+      paymentCount: 6,
+      eventCount: 1,
+    });
+    // Délais 10..60 j, un par facture : P25 = 22,5, médiane = 35, P75 = 47,5.
+    expect(report.rows[0]).toMatchObject({ lowerDays: 22.5, delayDays: 35, upperDays: 47.5 });
+    expect(report.rows[0].lowerDays).toBeLessThanOrEqual(report.rows[0].delayDays);
+    expect(report.rows[0].delayDays).toBeLessThanOrEqual(report.rows[0].upperDays);
+    expect(report.summary).toMatchObject({ clientsCovered: 1, uniqueEvents: 1 });
   });
 });

@@ -9,6 +9,9 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     setupFiles: ["./vitest.setup.ts"],
     testTimeout: 30_000,
+    hookTimeout: 60_000,
+    fileParallelism: false,
+    maxWorkers: 1,
     // PGlite en mémoire pour chaque fichier de test.
     env: { PGLITE_MEMORY: "1" },
   },

@@ -3,9 +3,11 @@ import { and, asc, desc, eq, inArray, lte, max } from "drizzle-orm";
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
 import { type IsoDate, monthOf } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { billingRevenueActive, factRevenueSnapshot } from "@/lib/db/schema";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { PredictionSourceError } from "./errors";
+import { databaseSourceCoverage, dedupeDatabaseForecast, dedupeDatabaseHistory } from "./source-mapper";
 import { type ExtractedSources, type RawRow, sourceScope } from "./source-rows";
 
 /**
@@ -161,5 +163,21 @@ export async function loadDatabaseSources(db: Db, closingDate: IsoDate): Promise
     finishedAt: new Date().toISOString(),
     refreshStamp: JSON.stringify(stamp),
     consistency: "DATABASE_SNAPSHOT",
+  };
+}
+
+/** Adapter for the calculation route: canonical database snapshot -> calculation contract. */
+export async function readPredictionDatabaseSource(closingDate: string) {
+  const source = await loadDatabaseSources(await getDb(), closingDate as IsoDate);
+  const historyRows = source.history.rows as RawRow[];
+  const forecastRows = source.forecast.rows as RawRow[];
+  const history = dedupeDatabaseHistory(historyRows);
+  const forecast = dedupeDatabaseForecast(forecastRows);
+  return {
+    closingDate,
+    historicalInvoices: history.rows,
+    forecastEvents: forecast.rows,
+    coverage: databaseSourceCoverage(historyRows, forecastRows),
+    publicationAuthorized: false as const,
   };
 }

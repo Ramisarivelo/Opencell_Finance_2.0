@@ -94,23 +94,17 @@ export type PowerBiAccrual = {
   flags: AccrualFlag[];
 };
 
-/**
- * Délais moyens de paiement par client, même règle que la Base de facturation : paiements Pennylane
- * seulement (les lignes Legacy reflètent un ancien comportement de paiement, plus lent).
- */
+/** Médianes partagées avec la Base de facturation, incluant l'historique Legacy et Pennylane. */
 export function paymentDelaysFor(facts: FactRevenueLine[], today?: IsoDate) {
-  return computePaymentDelays(
-    facts.filter((line) => norm(line.source) !== "legacy"),
-    today,
-  );
+  return computePaymentDelays(facts, today);
 }
 
 /**
  * Accruals Power BI à partir des lignes FAE du grand livre Pennylane (`faeRowsFromLedger`).
  * Indépendant du brouillon et de l'écriture : seuls les champs Fact_Revenue (client facturé, codes,
  * catégories), la date de facturation et la date de paiement prévue sont ajoutés.
- * Date de paiement prévue = date de facturation + délai moyen de paiement du client (Fact_Revenue,
- * paiements Pennylane), à défaut la moyenne globale (signalé) ; sans historique, vide (signalé).
+ * Date de paiement prévue = date de facturation + médiane client, catégorie ou globale
+ * (Fact_Revenue Pennylane et Legacy) ; le repli global est signalé.
  */
 export function buildPowerBiAccruals(input: {
   month: IsoMonth;
@@ -138,11 +132,13 @@ export function buildPowerBiAccruals(input: {
       vat = new D(0);
       flags.push("vatMissing");
     }
-    // Délai du client (End customer), sinon du client facturé, qui paie la facture.
+    // Priorité au client, à la catégorie, puis au global, sur l'historique des factures payées.
     const customerKey = [norm(row.Client), norm(attributes.billableCustomer)].find(
       (name) => name && Object.hasOwn(delays.lookup, name),
     );
     let delayDays: number | null = customerKey ? delays.lookup[customerKey] : null;
+    const categoryDelay = delays.categoryLookup[norm(attributes.revenueCategory)];
+    if (delayDays === null && categoryDelay !== undefined) delayDays = categoryDelay;
     if (delayDays === null && delays.globalDays !== null) {
       delayDays = delays.globalDays;
       flags.push("delayGlobal");

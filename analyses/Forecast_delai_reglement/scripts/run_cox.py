@@ -51,6 +51,8 @@ from opencell_payment.config import (
     ConfigError,
     T8Config,
 )
+from opencell_payment.cox_scope import add_cox_profile_scope, compare_cox_profile_scope
+from opencell_payment.features import rebuild_history_features_as_of
 from opencell_payment.io import sha256_file
 from opencell_payment.metrics import delay_metrics, relative_mae_gain
 from opencell_payment.survival_models import (
@@ -90,6 +92,8 @@ REQUIRED_COLUMNS: tuple[str, ...] = (
     "canonical_invoice_id",
     "Source",
     "invoice_date",
+    "date_paid",
+    "feature_cutoff",
     "duration_days",
     "event",
     "model_eligible",
@@ -190,7 +194,14 @@ def _as_bool(series: pd.Series) -> pd.Series:
 
 def prepare_dataset(frame: pd.DataFrame) -> pd.DataFrame:
     work = frame.copy()
-    for column in ("invoice_date", "cutoff_date", "start_date", "end_date"):
+    for column in (
+        "invoice_date",
+        "date_paid",
+        "feature_cutoff",
+        "cutoff_date",
+        "start_date",
+        "end_date",
+    ):
         if column in work.columns:
             work[column] = pd.to_datetime(work[column], errors="coerce")
     work["event"] = pd.to_numeric(work["event"], errors="coerce")
@@ -421,6 +432,34 @@ def _build_checks(
             f"methodes Cox incoherentes: {len(method_is_cox)}",
         )
     )
+
+    if {"feature_cutoff", "fit_cutoff"}.issubset(predictions.columns):
+        feature_cutoff = pd.to_datetime(predictions["feature_cutoff"], errors="coerce")
+        fit_cutoff = pd.to_datetime(predictions["fit_cutoff"], errors="coerce")
+        origin_violations = int(
+            (feature_cutoff.isna() | fit_cutoff.isna() | feature_cutoff.gt(fit_cutoff)).sum()
+        )
+        checks.append(
+            _check_row(
+                "T8-13",
+                origin_violations == 0,
+                f"features postérieures au cutoff du fit: {origin_violations}",
+            )
+        )
+    else:
+        origin_violations = len(predictions)
+        checks.append(_check_row("T8-13", False, "cutoff de feature ou de fit absent"))
+
+    training_sources = set(train_used["Source"].dropna().astype(str))
+    non_historical_sources = sorted(training_sources - {"Legacy", "Pennylane"})
+    legacy_rows = int(train_used["Source"].astype("string").eq("Legacy").sum())
+    checks.append(
+        _check_row(
+            "T8-14",
+            legacy_rows > 0 and not non_historical_sources,
+            f"train Legacy={legacy_rows}; sources hors historique={non_historical_sources}",
+        )
+    )
     return pd.DataFrame(checks, columns=["check_id", "status", "detail"])
 
 
@@ -547,6 +586,17 @@ def run(config: T8Config) -> dict[str, Any]:
     eligible = dataset.loc[dataset["eligible_bool"]].copy()
     if eligible.empty:
         raise ValueError("T8: aucune ligne eligible au modele")
+    history_source = dataset.loc[
+        :,
+        [
+            "canonical_invoice_id",
+            "Source",
+            "client_id",
+            "revenue_category",
+            "invoice_date",
+            "date_paid",
+        ],
+    ].copy()
     LOGGER.info(
         "Entrees T6: %d lignes, %d eligibles, %d test exclues",
         len(dataset),
@@ -587,6 +637,11 @@ def run(config: T8Config) -> dict[str, Any]:
                 f"< {config.min_train_events}"
             )
         fit_cutoff = pd.Timestamp(train["cutoff_date"].iloc[0])
+        train_feature_cutoff = pd.to_datetime(train["feature_cutoff"], errors="coerce")
+        if train_feature_cutoff.isna().any() or train_feature_cutoff.gt(fit_cutoff).any():
+            raise ValueError(
+                f"T8: features d'entrainement postérieures au cutoff du fit {partition_id}"
+            )
         LOGGER.info(
             "Ajustement Cox %s: %d lignes, %d evenements, %d censures",
             partition_id,
@@ -725,8 +780,25 @@ def run(config: T8Config) -> dict[str, Any]:
             ].copy()
             if evaluation.empty:
                 continue
+            evaluation = rebuild_history_features_as_of(
+                history_source,
+                evaluation,
+                as_of_date=fit_cutoff,
+            )
+            evaluation["fit_cutoff"] = fit_cutoff
+            evaluation["feature_origin_after_fit"] = evaluation["feature_cutoff"].gt(fit_cutoff)
+            if evaluation["feature_origin_after_fit"].any():
+                raise ValueError(
+                    f"T8: features d'evaluation postérieures au cutoff du fit {partition_id}"
+                )
             cox_predictions = fit.predict_quantiles(
                 evaluation, quantiles=config.quantiles
+            )
+            cox_predictions = add_cox_profile_scope(
+                history_source,
+                train,
+                cox_predictions,
+                fit_cutoff,
             )
             km_predictions = predict_km_quantiles(evaluation, km_predictor)
             for column in (
@@ -777,6 +849,10 @@ def run(config: T8Config) -> dict[str, Any]:
     baseline = pd.concat(baseline_frames, ignore_index=True)
     quantiles = pd.concat(quantile_frames, ignore_index=True)
     predictions = pd.concat(prediction_frames, ignore_index=True)
+    cox_scope_comparison = compare_cox_profile_scope(predictions)
+    origin_violations = int(
+        predictions["feature_origin_after_fit"].astype("boolean").fillna(True).sum()
+    )
     scores = pd.DataFrame(score_rows).sort_values(
         ["block", "fold_id", "partition_id", "method"], kind="mergesort"
     ).reset_index(drop=True)
@@ -809,6 +885,23 @@ def run(config: T8Config) -> dict[str, Any]:
         "baseline": _to_csv(baseline, config.t8_dir / BASELINE_CSV),
         "quantiles": _to_csv(quantiles, config.t8_dir / QUANTILES_CSV),
         "predictions": _to_csv(predictions, config.t8_dir / PREDICTIONS_CSV),
+        "cox_low_history_evolution_comparison": _to_csv(
+            cox_scope_comparison,
+            config.t8_dir / "t8_cox_low_history_evolution_comparison.csv",
+        ),
+        "origin_audit": _to_csv(
+            predictions[
+                [
+                    "partition_id",
+                    "canonical_invoice_id",
+                    "block",
+                    "fit_cutoff",
+                    "feature_cutoff",
+                    "feature_origin_after_fit",
+                ]
+            ],
+            config.t8_dir / "t8_feature_origin_audit.csv",
+        ),
         "scores": _to_csv(scores, config.t8_dir / SCORES_CSV),
         "checks": _to_csv(checks, config.t8_dir / CHECKS_CSV),
     }
@@ -854,8 +947,11 @@ def run(config: T8Config) -> dict[str, Any]:
             "train_rows": int(len(train_used)),
             "train_events": int(train_used["event"].eq(1).sum()),
             "train_censored": int(train_used["event"].eq(0).sum()),
+            "train_legacy_rows": int(train_used["Source"].astype("string").eq("Legacy").sum()),
+            "train_pennylane_rows": int(train_used["Source"].astype("string").eq("Pennylane").sum()),
             "dev_eval_rows": int(len(predictions)),
             "dev_eval_observed": observed_dev,
+            "feature_origin_violations": origin_violations,
             "test_rows_excluded": int(dataset["block"].astype("string").eq("test").sum()),
             "fit_partitions": int(len(partitions)),
             "eval_partitions": int(predictions["eval_partition_id"].nunique()),
@@ -887,6 +983,7 @@ def run(config: T8Config) -> dict[str, Any]:
             str(key): int(value) for key, value in cox_status.items()
         },
         "score_summary": score_summary.to_dict("records"),
+        "cox_low_history_evolution_comparison": cox_scope_comparison.to_dict("records"),
         "checks": checks.to_dict("records"),
         "inputs": {
             "t6_dataset_csv": str(config.t6_dataset_csv_path),

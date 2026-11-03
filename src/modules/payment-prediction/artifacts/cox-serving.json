@@ -1,0 +1,945 @@
+{
+  "schemaVersion": "opencell-cox-serving/1",
+  "modelVersion": "cox-production-bundle-2.0.0",
+  "source": "analyses/Forecast_delai_reglement/data/models/final_engine/bundle_metadata.json",
+  "featureNames": [
+    "history_available",
+    "client_n_prior_observed",
+    "client_prior_median_delay",
+    "client_prior_delay_trend",
+    "category_n_prior_observed",
+    "category_prior_median_delay",
+    "invoice_month",
+    "invoice_quarter",
+    "invoice_weekday",
+    "invoice_day_of_month"
+  ],
+  "coefficients": {
+    "history_available": 0.17886922197637178,
+    "client_n_prior_observed": -0.8298377441900615,
+    "client_prior_median_delay": 0.44184315933537555,
+    "client_prior_delay_trend": 0.17397753457187734,
+    "category_n_prior_observed": -0.2540772456749656,
+    "category_prior_median_delay": 0.08631187182192843,
+    "invoice_month": -0.07622003934558673,
+    "invoice_quarter": 0.16253098091234452,
+    "invoice_weekday": -0.03494314497285939,
+    "invoice_day_of_month": -0.007223060046606478
+  },
+  "baseline": [
+    {
+      "cumulativeHazard": 0.0005167282215316261,
+      "survival": 0.9994834052595037,
+      "timeDays": 0.0
+    },
+    {
+      "cumulativeHazard": 0.0025850268619531584,
+      "survival": 0.99741831144283,
+      "timeDays": 4.0
+    },
+    {
+      "cumulativeHazard": 0.003622567694527139,
+      "survival": 0.9963839858878366,
+      "timeDays": 5.0
+    },
+    {
+      "cumulativeHazard": 0.00621878618698921,
+      "survival": 0.9938005104425718,
+      "timeDays": 6.0
+    },
+    {
+      "cumulativeHazard": 0.007263496171864571,
+      "survival": 0.9927628192638857,
+      "timeDays": 7.0
+    },
+    {
+      "cumulativeHazard": 0.008310986604680791,
+      "survival": 0.9917234541661848,
+      "timeDays": 9.0
+    },
+    {
+      "cumulativeHazard": 0.009886191056785391,
+      "survival": 0.9901625166865182,
+      "timeDays": 10.0
+    },
+    {
+      "cumulativeHazard": 0.011993557196844813,
+      "survival": 0.988078078833987,
+      "timeDays": 11.0
+    },
+    {
+      "cumulativeHazard": 0.014113480199928554,
+      "survival": 0.9859856480655114,
+      "timeDays": 12.0
+    },
+    {
+      "cumulativeHazard": 0.016775544920903475,
+      "survival": 0.9833643809956906,
+      "timeDays": 13.0
+    },
+    {
+      "cumulativeHazard": 0.017850075453379025,
+      "survival": 0.9823082934445357,
+      "timeDays": 14.0
+    },
+    {
+      "cumulativeHazard": 0.018388411892883403,
+      "survival": 0.9817796234092871,
+      "timeDays": 15.0
+    },
+    {
+      "cumulativeHazard": 0.02108251167113561,
+      "survival": 0.979138170909541,
+      "timeDays": 16.0
+    },
+    {
+      "cumulativeHazard": 0.027045501298359313,
+      "survival": 0.9733169533316676,
+      "timeDays": 17.0
+    },
+    {
+      "cumulativeHazard": 0.030892175744530112,
+      "survival": 0.9695801116936872,
+      "timeDays": 18.0
+    },
+    {
+      "cumulativeHazard": 0.03422205896622026,
+      "survival": 0.9663568925975546,
+      "timeDays": 19.0
+    },
+    {
+      "cumulativeHazard": 0.037012027073386994,
+      "survival": 0.9636645452151501,
+      "timeDays": 20.0
+    },
+    {
+      "cumulativeHazard": 0.042081554469292556,
+      "survival": 0.9587915836451071,
+      "timeDays": 21.0
+    },
+    {
+      "cumulativeHazard": 0.04606584627424225,
+      "survival": 0.9549790783061168,
+      "timeDays": 22.0
+    },
+    {
+      "cumulativeHazard": 0.05122247574716645,
+      "survival": 0.9500672800906791,
+      "timeDays": 23.0
+    },
+    {
+      "cumulativeHazard": 0.05646766948612607,
+      "survival": 0.945097039474162,
+      "timeDays": 24.0
+    },
+    {
+      "cumulativeHazard": 0.06294459666797596,
+      "survival": 0.9389954957272416,
+      "timeDays": 25.0
+    },
+    {
+      "cumulativeHazard": 0.06772565765952719,
+      "survival": 0.9345168159433205,
+      "timeDays": 26.0
+    },
+    {
+      "cumulativeHazard": 0.07494265004239947,
+      "survival": 0.9277966939038695,
+      "timeDays": 27.0
+    },
+    {
+      "cumulativeHazard": 0.08283534538278564,
+      "survival": 0.9205026997625436,
+      "timeDays": 28.0
+    },
+    {
+      "cumulativeHazard": 0.10489655710110943,
+      "survival": 0.9004176595819215,
+      "timeDays": 29.0
+    },
+    {
+      "cumulativeHazard": 0.13263521444751208,
+      "survival": 0.8757845073815763,
+      "timeDays": 30.0
+    },
+    {
+      "cumulativeHazard": 0.14812057438983312,
+      "survival": 0.8623271341054272,
+      "timeDays": 31.0
+    },
+    {
+      "cumulativeHazard": 0.16050223281774023,
+      "survival": 0.851715921843408,
+      "timeDays": 32.0
+    },
+    {
+      "cumulativeHazard": 0.16890780851687962,
+      "survival": 0.8445867635033105,
+      "timeDays": 33.0
+    },
+    {
+      "cumulativeHazard": 0.1816758406123813,
+      "survival": 0.8338716039176216,
+      "timeDays": 34.0
+    },
+    {
+      "cumulativeHazard": 0.19328029009293196,
+      "survival": 0.8242509123936278,
+      "timeDays": 35.0
+    },
+    {
+      "cumulativeHazard": 0.2043133267844367,
+      "survival": 0.8152069050089875,
+      "timeDays": 36.0
+    },
+    {
+      "cumulativeHazard": 0.2162537599643415,
+      "survival": 0.805530864452121,
+      "timeDays": 37.0
+    },
+    {
+      "cumulativeHazard": 0.22081951829042892,
+      "survival": 0.8018613885454495,
+      "timeDays": 38.0
+    },
+    {
+      "cumulativeHazard": 0.22771024493798453,
+      "survival": 0.7963549742934612,
+      "timeDays": 39.0
+    },
+    {
+      "cumulativeHazard": 0.23774725875774405,
+      "survival": 0.7884019275976472,
+      "timeDays": 40.0
+    },
+    {
+      "cumulativeHazard": 0.24478557517737584,
+      "survival": 0.7828723875185304,
+      "timeDays": 41.0
+    },
+    {
+      "cumulativeHazard": 0.2511080209717837,
+      "survival": 0.7779383333653375,
+      "timeDays": 42.0
+    },
+    {
+      "cumulativeHazard": 0.2558879213343161,
+      "survival": 0.7742287384535836,
+      "timeDays": 43.0
+    },
+    {
+      "cumulativeHazard": 0.2647204342686149,
+      "survival": 0.7674204644524348,
+      "timeDays": 44.0
+    },
+    {
+      "cumulativeHazard": 0.275267072434269,
+      "survival": 0.7593692895358651,
+      "timeDays": 45.0
+    },
+    {
+      "cumulativeHazard": 0.2810271216975446,
+      "survival": 0.7550078581077473,
+      "timeDays": 46.0
+    },
+    {
+      "cumulativeHazard": 0.28932089545694445,
+      "survival": 0.7487718893489868,
+      "timeDays": 47.0
+    },
+    {
+      "cumulativeHazard": 0.29433688642194206,
+      "survival": 0.7450254601996117,
+      "timeDays": 48.0
+    },
+    {
+      "cumulativeHazard": 0.3035922265345062,
+      "survival": 0.7381618078869522,
+      "timeDays": 49.0
+    },
+    {
+      "cumulativeHazard": 0.3120828437953269,
+      "survival": 0.7319208906121648,
+      "timeDays": 50.0
+    },
+    {
+      "cumulativeHazard": 0.31809027239883053,
+      "survival": 0.7275371089300564,
+      "timeDays": 51.0
+    },
+    {
+      "cumulativeHazard": 0.3267245919813403,
+      "survival": 0.7212823626210207,
+      "timeDays": 52.0
+    },
+    {
+      "cumulativeHazard": 0.33457760187423524,
+      "survival": 0.7156403076438834,
+      "timeDays": 53.0
+    },
+    {
+      "cumulativeHazard": 0.3487810295003597,
+      "survival": 0.7055476074684899,
+      "timeDays": 54.0
+    },
+    {
+      "cumulativeHazard": 0.35958452802546753,
+      "survival": 0.6979662512555322,
+      "timeDays": 55.0
+    },
+    {
+      "cumulativeHazard": 0.38325630950798073,
+      "survival": 0.6816381665510269,
+      "timeDays": 56.0
+    },
+    {
+      "cumulativeHazard": 0.40189516865220093,
+      "survival": 0.6690508795196167,
+      "timeDays": 57.0
+    },
+    {
+      "cumulativeHazard": 0.4484958261592935,
+      "survival": 0.6385879768986071,
+      "timeDays": 58.0
+    },
+    {
+      "cumulativeHazard": 0.5064824734061947,
+      "survival": 0.6026115573037599,
+      "timeDays": 59.0
+    },
+    {
+      "cumulativeHazard": 0.6852111802725365,
+      "survival": 0.5039837869024528,
+      "timeDays": 60.0
+    },
+    {
+      "cumulativeHazard": 0.7505724312113853,
+      "survival": 0.4720962327601898,
+      "timeDays": 61.0
+    },
+    {
+      "cumulativeHazard": 0.8086958246604297,
+      "survival": 0.44543861763064563,
+      "timeDays": 62.0
+    },
+    {
+      "cumulativeHazard": 0.8648078968191513,
+      "survival": 0.4211324457395455,
+      "timeDays": 63.0
+    },
+    {
+      "cumulativeHazard": 0.9165541010472767,
+      "survival": 0.3998946662021978,
+      "timeDays": 64.0
+    },
+    {
+      "cumulativeHazard": 1.0518066235596484,
+      "survival": 0.349306114064378,
+      "timeDays": 65.0
+    },
+    {
+      "cumulativeHazard": 1.105504477380447,
+      "survival": 0.3310438359828044,
+      "timeDays": 66.0
+    },
+    {
+      "cumulativeHazard": 1.1450538750865409,
+      "survival": 0.3182067739111269,
+      "timeDays": 67.0
+    },
+    {
+      "cumulativeHazard": 1.1751738441616004,
+      "survival": 0.3087652979776708,
+      "timeDays": 68.0
+    },
+    {
+      "cumulativeHazard": 1.2060804310691842,
+      "survival": 0.299368377822732,
+      "timeDays": 69.0
+    },
+    {
+      "cumulativeHazard": 1.2495365863190364,
+      "survival": 0.2866375978712429,
+      "timeDays": 70.0
+    },
+    {
+      "cumulativeHazard": 1.296971052046314,
+      "survival": 0.2733585290890025,
+      "timeDays": 71.0
+    },
+    {
+      "cumulativeHazard": 1.3316896853765638,
+      "survival": 0.264030755272557,
+      "timeDays": 72.0
+    },
+    {
+      "cumulativeHazard": 1.4010083322237648,
+      "survival": 0.24634843759619995,
+      "timeDays": 73.0
+    },
+    {
+      "cumulativeHazard": 1.4227642220540957,
+      "survival": 0.24104678828961498,
+      "timeDays": 74.0
+    },
+    {
+      "cumulativeHazard": 1.4562233340183737,
+      "survival": 0.23311501187209932,
+      "timeDays": 75.0
+    },
+    {
+      "cumulativeHazard": 1.4940249772359833,
+      "survival": 0.2244673588527408,
+      "timeDays": 76.0
+    },
+    {
+      "cumulativeHazard": 1.5360827194547757,
+      "survival": 0.2152225393430564,
+      "timeDays": 77.0
+    },
+    {
+      "cumulativeHazard": 1.5610626062706154,
+      "survival": 0.2099128978875047,
+      "timeDays": 78.0
+    },
+    {
+      "cumulativeHazard": 1.577059560516804,
+      "survival": 0.20658164683894875,
+      "timeDays": 79.0
+    },
+    {
+      "cumulativeHazard": 1.6062206781299497,
+      "survival": 0.2006444830313901,
+      "timeDays": 80.0
+    },
+    {
+      "cumulativeHazard": 1.6427586906757021,
+      "survival": 0.19344564880902065,
+      "timeDays": 81.0
+    },
+    {
+      "cumulativeHazard": 1.6635486673512896,
+      "survival": 0.1894654359095991,
+      "timeDays": 82.0
+    },
+    {
+      "cumulativeHazard": 1.6952160839379202,
+      "survival": 0.18355956046933394,
+      "timeDays": 83.0
+    },
+    {
+      "cumulativeHazard": 1.7132966228863793,
+      "survival": 0.18027052802635146,
+      "timeDays": 84.0
+    },
+    {
+      "cumulativeHazard": 1.7432047790481475,
+      "survival": 0.17495879690315239,
+      "timeDays": 85.0
+    },
+    {
+      "cumulativeHazard": 1.7700290360973754,
+      "survival": 0.1703280430919624,
+      "timeDays": 86.0
+    },
+    {
+      "cumulativeHazard": 1.80526485581031,
+      "survival": 0.16443090033000005,
+      "timeDays": 87.0
+    },
+    {
+      "cumulativeHazard": 1.8173534977894286,
+      "survival": 0.16245512035485,
+      "timeDays": 88.0
+    },
+    {
+      "cumulativeHazard": 1.8539702158482325,
+      "survival": 0.15661413841998548,
+      "timeDays": 89.0
+    },
+    {
+      "cumulativeHazard": 1.8837112242829177,
+      "survival": 0.15202485917825054,
+      "timeDays": 90.0
+    },
+    {
+      "cumulativeHazard": 1.9318757764951902,
+      "survival": 0.14487618809968783,
+      "timeDays": 91.0
+    },
+    {
+      "cumulativeHazard": 1.959505337894512,
+      "survival": 0.1409281154803211,
+      "timeDays": 92.0
+    },
+    {
+      "cumulativeHazard": 1.983415341822377,
+      "survival": 0.13759848801279423,
+      "timeDays": 93.0
+    },
+    {
+      "cumulativeHazard": 2.012663260404388,
+      "survival": 0.13363230270323986,
+      "timeDays": 94.0
+    },
+    {
+      "cumulativeHazard": 2.0476543823146613,
+      "survival": 0.1290372208761587,
+      "timeDays": 95.0
+    },
+    {
+      "cumulativeHazard": 2.083915841609235,
+      "survival": 0.12444196185480551,
+      "timeDays": 96.0
+    },
+    {
+      "cumulativeHazard": 2.121878393121655,
+      "survival": 0.11980637355099567,
+      "timeDays": 97.0
+    },
+    {
+      "cumulativeHazard": 2.1387719899992863,
+      "survival": 0.11779941309422198,
+      "timeDays": 98.0
+    },
+    {
+      "cumulativeHazard": 2.1558828830800527,
+      "survival": 0.11580090680592783,
+      "timeDays": 99.0
+    },
+    {
+      "cumulativeHazard": 2.1733248140437023,
+      "survival": 0.1137986279496893,
+      "timeDays": 100.0
+    },
+    {
+      "cumulativeHazard": 2.1970584933272175,
+      "survival": 0.11112956642241273,
+      "timeDays": 101.0
+    },
+    {
+      "cumulativeHazard": 2.2092032560882413,
+      "survival": 0.1097880866676143,
+      "timeDays": 102.0
+    },
+    {
+      "cumulativeHazard": 2.227610560288572,
+      "survival": 0.10778567004410416,
+      "timeDays": 103.0
+    },
+    {
+      "cumulativeHazard": 2.2586838743444906,
+      "survival": 0.10448791352184099,
+      "timeDays": 104.0
+    },
+    {
+      "cumulativeHazard": 2.2777697525898053,
+      "survival": 0.1025125803728866,
+      "timeDays": 105.0
+    },
+    {
+      "cumulativeHazard": 2.310398537694529,
+      "survival": 0.09922170009119204,
+      "timeDays": 106.0
+    },
+    {
+      "cumulativeHazard": 2.317091865650264,
+      "survival": 0.09855979435937368,
+      "timeDays": 107.0
+    },
+    {
+      "cumulativeHazard": 2.3372887291326094,
+      "survival": 0.09658916292168464,
+      "timeDays": 108.0
+    },
+    {
+      "cumulativeHazard": 2.3509635548425716,
+      "survival": 0.0952773130554227,
+      "timeDays": 109.0
+    },
+    {
+      "cumulativeHazard": 2.371678062168231,
+      "survival": 0.09332399135008808,
+      "timeDays": 110.0
+    },
+    {
+      "cumulativeHazard": 2.3856872740183035,
+      "survival": 0.09202571096017369,
+      "timeDays": 111.0
+    },
+    {
+      "cumulativeHazard": 2.399967211472734,
+      "survival": 0.09072092784626283,
+      "timeDays": 112.0
+    },
+    {
+      "cumulativeHazard": 2.4216847366420904,
+      "survival": 0.08877193407612313,
+      "timeDays": 113.0
+    },
+    {
+      "cumulativeHazard": 2.458529561007627,
+      "survival": 0.08556067025915703,
+      "timeDays": 114.0
+    },
+    {
+      "cumulativeHazard": 2.5126873955789857,
+      "survival": 0.08105013253480821,
+      "timeDays": 115.0
+    },
+    {
+      "cumulativeHazard": 2.5290066755348564,
+      "survival": 0.07973818685215149,
+      "timeDays": 116.0
+    },
+    {
+      "cumulativeHazard": 2.578633771947721,
+      "survival": 0.07587759934407791,
+      "timeDays": 118.0
+    },
+    {
+      "cumulativeHazard": 2.596082472505583,
+      "survival": 0.0745651176831846,
+      "timeDays": 120.0
+    },
+    {
+      "cumulativeHazard": 2.675970355877908,
+      "survival": 0.06883999667921978,
+      "timeDays": 121.0
+    },
+    {
+      "cumulativeHazard": 2.723789525232026,
+      "survival": 0.06562559278269223,
+      "timeDays": 122.0
+    },
+    {
+      "cumulativeHazard": 2.763288607839914,
+      "survival": 0.06308396842753275,
+      "timeDays": 123.0
+    },
+    {
+      "cumulativeHazard": 2.7838150012480454,
+      "survival": 0.06180228128221813,
+      "timeDays": 124.0
+    },
+    {
+      "cumulativeHazard": 2.91032747137245,
+      "survival": 0.054457893547766104,
+      "timeDays": 125.0
+    },
+    {
+      "cumulativeHazard": 2.957297495993542,
+      "survival": 0.05195914740502982,
+      "timeDays": 126.0
+    },
+    {
+      "cumulativeHazard": 2.9939189438859573,
+      "survival": 0.050090748737224064,
+      "timeDays": 127.0
+    },
+    {
+      "cumulativeHazard": 3.019063006768287,
+      "survival": 0.048846966202679004,
+      "timeDays": 128.0
+    },
+    {
+      "cumulativeHazard": 3.0578143070075714,
+      "survival": 0.04699028940571515,
+      "timeDays": 129.0
+    },
+    {
+      "cumulativeHazard": 3.0711313814713574,
+      "survival": 0.046368664521842184,
+      "timeDays": 130.0
+    },
+    {
+      "cumulativeHazard": 3.1114900321847982,
+      "survival": 0.044534547968192076,
+      "timeDays": 131.0
+    },
+    {
+      "cumulativeHazard": 3.166783370066455,
+      "survival": 0.04213892546644046,
+      "timeDays": 133.0
+    },
+    {
+      "cumulativeHazard": 3.1815880213884746,
+      "survival": 0.041519668619242354,
+      "timeDays": 134.0
+    },
+    {
+      "cumulativeHazard": 3.2115399853888813,
+      "survival": 0.04029451250665609,
+      "timeDays": 141.0
+    },
+    {
+      "cumulativeHazard": 3.273161628351976,
+      "survival": 0.03788645463185123,
+      "timeDays": 142.0
+    },
+    {
+      "cumulativeHazard": 3.2895797418915627,
+      "survival": 0.03726950891878526,
+      "timeDays": 144.0
+    },
+    {
+      "cumulativeHazard": 3.322637839427888,
+      "survival": 0.036057592057753496,
+      "timeDays": 146.0
+    },
+    {
+      "cumulativeHazard": 3.339783714216017,
+      "survival": 0.03544462306070347,
+      "timeDays": 148.0
+    },
+    {
+      "cumulativeHazard": 3.3570851545028417,
+      "survival": 0.03483665456235515,
+      "timeDays": 149.0
+    },
+    {
+      "cumulativeHazard": 3.374584845882436,
+      "survival": 0.03423232705358319,
+      "timeDays": 151.0
+    },
+    {
+      "cumulativeHazard": 3.46337383970385,
+      "survival": 0.03132390171764589,
+      "timeDays": 152.0
+    },
+    {
+      "cumulativeHazard": 3.4828026495596984,
+      "survival": 0.03072118953654191,
+      "timeDays": 154.0
+    },
+    {
+      "cumulativeHazard": 3.5024171531985204,
+      "survival": 0.03012447986542087,
+      "timeDays": 155.0
+    },
+    {
+      "cumulativeHazard": 3.5221764141591927,
+      "survival": 0.029535084590243867,
+      "timeDays": 156.0
+    },
+    {
+      "cumulativeHazard": 3.5830043450139675,
+      "survival": 0.02779207571855728,
+      "timeDays": 159.0
+    },
+    {
+      "cumulativeHazard": 3.670657882420405,
+      "survival": 0.025459714936986594,
+      "timeDays": 164.0
+    },
+    {
+      "cumulativeHazard": 3.693980018147494,
+      "survival": 0.02487281054388771,
+      "timeDays": 168.0
+    },
+    {
+      "cumulativeHazard": 3.7184646575037488,
+      "survival": 0.024271203864083477,
+      "timeDays": 169.0
+    },
+    {
+      "cumulativeHazard": 3.743440154786679,
+      "survival": 0.02367252573959527,
+      "timeDays": 170.0
+    },
+    {
+      "cumulativeHazard": 3.769007920441995,
+      "survival": 0.02307494411590722,
+      "timeDays": 176.0
+    },
+    {
+      "cumulativeHazard": 3.901727197881684,
+      "survival": 0.02020697983482024,
+      "timeDays": 177.0
+    },
+    {
+      "cumulativeHazard": 3.9321827148167054,
+      "survival": 0.019600842777526332,
+      "timeDays": 179.0
+    },
+    {
+      "cumulativeHazard": 3.9938179354864443,
+      "survival": 0.018429218065119456,
+      "timeDays": 182.0
+    },
+    {
+      "cumulativeHazard": 4.027116615903164,
+      "survival": 0.017825654132080974,
+      "timeDays": 188.0
+    },
+    {
+      "cumulativeHazard": 4.061377789939961,
+      "survival": 0.01722526995476915,
+      "timeDays": 190.0
+    },
+    {
+      "cumulativeHazard": 4.131379018752186,
+      "survival": 0.016060715516422665,
+      "timeDays": 193.0
+    },
+    {
+      "cumulativeHazard": 4.16854208798472,
+      "survival": 0.015474804589537846,
+      "timeDays": 194.0
+    },
+    {
+      "cumulativeHazard": 4.208775243101276,
+      "survival": 0.014864562669672126,
+      "timeDays": 199.0
+    },
+    {
+      "cumulativeHazard": 4.29153312697644,
+      "survival": 0.013683930005018408,
+      "timeDays": 216.0
+    },
+    {
+      "cumulativeHazard": 4.335047008882344,
+      "survival": 0.013101258183011114,
+      "timeDays": 226.0
+    },
+    {
+      "cumulativeHazard": 4.424431108568427,
+      "survival": 0.011981025265031649,
+      "timeDays": 229.0
+    },
+    {
+      "cumulativeHazard": 4.473018850273643,
+      "survival": 0.011412810227777691,
+      "timeDays": 237.0
+    },
+    {
+      "cumulativeHazard": 4.524150712078112,
+      "survival": 0.010843920137136007,
+      "timeDays": 239.0
+    },
+    {
+      "cumulativeHazard": 4.576356161157351,
+      "survival": 0.010292331648630621,
+      "timeDays": 240.0
+    },
+    {
+      "cumulativeHazard": 4.630064440998761,
+      "survival": 0.009754130516177252,
+      "timeDays": 241.0
+    },
+    {
+      "cumulativeHazard": 4.686108759463367,
+      "survival": 0.00922250340338051,
+      "timeDays": 242.0
+    },
+    {
+      "cumulativeHazard": 4.7441763322620965,
+      "survival": 0.00870222679814779,
+      "timeDays": 246.0
+    },
+    {
+      "cumulativeHazard": 4.807280803737501,
+      "survival": 0.008170045477391731,
+      "timeDays": 268.0
+    },
+    {
+      "cumulativeHazard": 4.87503185526551,
+      "survival": 0.007634851004780272,
+      "timeDays": 270.0
+    },
+    {
+      "cumulativeHazard": 5.017145983272155,
+      "survival": 0.006623403062924199,
+      "timeDays": 273.0
+    },
+    {
+      "cumulativeHazard": 5.097492370898819,
+      "survival": 0.006112054129450821,
+      "timeDays": 274.0
+    },
+    {
+      "cumulativeHazard": 5.181902873822532,
+      "survival": 0.005617307211170353,
+      "timeDays": 279.0
+    },
+    {
+      "cumulativeHazard": 5.272007002273006,
+      "survival": 0.00513329768737307,
+      "timeDays": 285.0
+    },
+    {
+      "cumulativeHazard": 5.460921953378892,
+      "survival": 0.004249635971925467,
+      "timeDays": 288.0
+    },
+    {
+      "cumulativeHazard": 5.577613938905575,
+      "survival": 0.003781577838299428,
+      "timeDays": 301.0
+    },
+    {
+      "cumulativeHazard": 5.702852276212186,
+      "survival": 0.003336435437375882,
+      "timeDays": 305.0
+    },
+    {
+      "cumulativeHazard": 5.838904988656444,
+      "survival": 0.0029120295860448264,
+      "timeDays": 330.0
+    },
+    {
+      "cumulativeHazard": 5.987681635013051,
+      "survival": 0.002509475190844854,
+      "timeDays": 333.0
+    },
+    {
+      "cumulativeHazard": 6.155783666688871,
+      "survival": 0.0021211780372352644,
+      "timeDays": 361.0
+    },
+    {
+      "cumulativeHazard": 6.346551938345888,
+      "survival": 0.0017527804236770414,
+      "timeDays": 379.0
+    },
+    {
+      "cumulativeHazard": 6.5800803903758895,
+      "survival": 0.001387737729593885,
+      "timeDays": 392.0
+    },
+    {
+      "cumulativeHazard": 6.852733789387277,
+      "survival": 0.0010565633195492152,
+      "timeDays": 394.0
+    },
+    {
+      "cumulativeHazard": 7.193677518319263,
+      "survival": 0.0007513210368972909,
+      "timeDays": 421.0
+    },
+    {
+      "cumulativeHazard": 7.650764979336768,
+      "survival": 0.0004756801043536047,
+      "timeDays": 432.0
+    },
+    {
+      "cumulativeHazard": 8.336644625117856,
+      "survival": 0.00023957485927766144,
+      "timeDays": 658.0
+    },
+    {
+      "cumulativeHazard": 10.237447657778056,
+      "survival": 3.580411747947288e-5,
+      "timeDays": 884.0
+    }
+  ],
+  "quantiles": {
+    "p25": 0.25,
+    "median": 0.5,
+    "p75": 0.75
+  },
+  "approval": {
+    "status": "DEVELOPMENT_ARTIFACT",
+    "publicationAuthorized": false
+  }
+}

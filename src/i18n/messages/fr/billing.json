@@ -188,13 +188,13 @@
     "delay": {
       "title": "Délai de paiement",
       "customer": {
-        "title": "Moyenne de chaque client",
-        "hint": "Les factures payées de chaque client, à défaut la moyenne globale.",
+        "title": "Médiane client, catégorie ou globale",
+        "hint": "Médiane du client dès cinq paiements, sinon de la catégorie dès cinq observations, puis globale.",
         "short": "Par client"
       },
       "global": {
-        "title": "Moyenne globale",
-        "hint": "Un seul délai moyen pour tous les clients.",
+        "title": "Médiane globale",
+        "hint": "Une médiane unique pour tous les clients.",
         "short": "Global"
       },
       "model": {
@@ -337,7 +337,8 @@
     "CUSTOMER_UNKNOWN": "{name} : aucune facture Fact_Revenue ni saisie pour cette ligne (TVA, client facturé et délai inconnus). À compléter dans « Points à compléter ».",
     "VAT_MISSING": "{label} : taux de TVA absent des factures et de la saisie.",
     "BILLABLE_MISSING": "{label} : client facturé absent des factures et de la saisie.",
-    "DELAY_FROM_HISTORY": "{label} : aucune facture payée pour ce client, délai moyen global utilisé ({days} j).",
+    "DELAY_FROM_CATEGORY": "{label} : moins de cinq paiements client, médiane de la catégorie utilisée ({days} j).",
+    "DELAY_FROM_HISTORY": "{label} : moins de cinq paiements client et catégorie insuffisante, médiane globale utilisée ({days} j).",
     "DELAY_MISSING": "{label} : délai de paiement inconnu, date de paiement prévue laissée vide.",
     "UNKNOWN_BILLING_MODE": "{label} : mode de facturation inconnu ({mode, select, none {(vide)} other {« {mode} »}}).",
     "NEGATIVE_MRR_FUTURE": "{label} : MRR négatif ({amount} €) sur {month}, mois postérieur à la clôture. Corriger le MRR (seuls les clients NBN et NBI peuvent avoir un MRR futur négatif).",

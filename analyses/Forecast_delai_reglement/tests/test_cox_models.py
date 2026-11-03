@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -15,7 +18,26 @@ from opencell_payment.survival_models import (
     fit_cox_ph,
     QUANTILE_ESTIMATED,
     QUANTILE_NOT_REACHED,
+    cox_quantile_days,
+    cox_survival_from_base,
 )
+
+
+def test_cox_curve_and_median_match_shared_typescript_fixture() -> None:
+    repository_root = Path(__file__).resolve().parents[3]
+    fixture = json.loads(
+        (repository_root / "contracts" / "payment-prediction" / "cox-parity.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert fixture["syntheticTestData"] is True
+    baseline = np.exp(-np.asarray(fixture["baselineCumulativeHazard"], dtype="float64"))
+
+    for index, linear_predictor in enumerate(fixture["linearPredictors"]):
+        survival = cox_survival_from_base(baseline, np.asarray([linear_predictor]))[0]
+        np.testing.assert_allclose(survival, fixture["expectedSurvival"][index], rtol=0, atol=1e-12)
+        median = cox_quantile_days(fixture["timeDays"], survival, fixture["quantile"])
+        assert median == fixture["expectedMedianDays"][index]
 
 
 def _synthetic_cox_frame(n_rows: int = 240) -> pd.DataFrame:

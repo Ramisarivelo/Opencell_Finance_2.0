@@ -151,6 +151,7 @@ describe("T03 — grain facture et source PostgreSQL", () => {
   it("normalise les clients sans annuaire", async () => {
     const { normalizePredictionClient } = await import("./source-mapper");
     expect(normalizePredictionClient("  Acme   SAS ")).toBe("acme sas");
+    expect(normalizePredictionClient(" ÉTÉ & Co ")).toBe("ete co");
   });
   it("compte une facture historique une seule fois malgré plusieurs lignes", async () => {
     const { dedupeDatabaseHistory } = await import("./source-mapper");
@@ -162,6 +163,7 @@ describe("T03 — grain facture et source PostgreSQL", () => {
         "Invoice date": "2026-01-01",
         "Date paid": "2026-01-31",
         "Payment status": "Paid",
+        "Revenue category": "Software",
       },
       {
         Source: "Legacy",
@@ -170,6 +172,7 @@ describe("T03 — grain facture et source PostgreSQL", () => {
         "Invoice date": "2026-01-01",
         "Date paid": "2026-01-31",
         "Payment status": "Paid",
+        "Revenue category": "Software",
       },
       {
         Source: "Pennylane",
@@ -184,6 +187,18 @@ describe("T03 — grain facture et source PostgreSQL", () => {
     expect(out.rows).toHaveLength(2);
     expect(out.collapsed).toBe(1);
     expect(out.rows.find((row) => row.invoiceId === "I1")?.lineCount).toBe(2);
+    expect(out.rows.find((row) => row.invoiceId === "I1")?.revenueCategory).toBe("Software");
+    expect(
+      dedupeDatabaseHistory([
+        {
+          Source: "Legacy",
+          "Invoice ID": "I2",
+          "End customer": null,
+          "Billable customer": "Do not use as client identity",
+          "Invoice date": "2026-01-02",
+        },
+      ]).rows,
+    ).toHaveLength(0);
   });
   it("partage l'événement entre scénarios et sépare les paires", async () => {
     const { dedupeDatabaseForecast } = await import("./source-mapper");
@@ -197,6 +212,7 @@ describe("T03 — grain facture et source PostgreSQL", () => {
       "Period start date": "2026-11-01",
       "Period end date": "2026-11-30",
       "Payment terms": "30 days",
+      "Payment status": "Unpaid",
     };
     const out = dedupeDatabaseForecast([
       { ...base, Scenario: "BC" },
@@ -206,6 +222,9 @@ describe("T03 — grain facture et source PostgreSQL", () => {
     expect(out.rows).toHaveLength(2);
     expect(out.rows[0].eventId).toBe(out.rows[1].eventId);
     expect(out.collapsed).toBe(1);
+    expect(dedupeDatabaseForecast([{ ...base, Scenario: "WC", "Payment status": null }]).rows).toEqual([]);
+    // Le nom saisi est conservé pour l'affichage ; l'identité reste normalisée.
+    expect(out.rows[0]).toMatchObject({ clientId: "acme", clientLabel: "Acme" });
   });
   it("contrôle les sources historiques, scénarios et doublons", async () => {
     const { databaseSourceCoverage } = await import("./source-mapper");
@@ -220,7 +239,15 @@ describe("T03 — grain facture et source PostgreSQL", () => {
           "Date paid": "2026-01-10",
         },
       ],
-      [{ Source: "Forecast", Scenario: "BC", "End customer": "A", "Invoice date": "2026-11-01" }],
+      [
+        {
+          Source: "Forecast",
+          Scenario: "BC",
+          "End customer": "A",
+          "Invoice date": "2026-11-01",
+          "Payment status": "Unpaid",
+        },
+      ],
     );
     expect(out).toMatchObject({
       historyInvoices: 1,

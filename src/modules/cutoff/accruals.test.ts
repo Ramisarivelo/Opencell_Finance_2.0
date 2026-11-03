@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
+import { addDays } from "@/lib/core/dates";
 import { faeAccrual } from "@/lib/db/schema";
 import { createTestDb } from "@/lib/db/testing";
 import { faeRowsFromLedger, loadFaeLedgerLines } from "@/lib/integrations/pennylane/cutoff-ledger";
@@ -54,12 +55,13 @@ const FACTS: FactRevenueLine[] = [
     revenueSubCategory: "Recurring",
   }),
   fact({ invoiceId: "I0", endCustomer: "Globex France", billableCustomer: "Globex Group", vatRate: "0.2" }),
-  // Paiements : ACME 45 j et 75 j (moyenne 60 j), Initech 10 j. Globex n'a rien payé. Legacy ignoré.
+  // Paiements : ACME 45 j et 75 j, Initech 10 j, Globex 364 j (Legacy inclus).
   fact({
     invoiceId: "P1",
     endCustomer: "ACME SAS",
     invoiceDate: "2026-01-10",
     datePaid: "2026-02-24",
+    paymentStatus: "Paid",
     source: "Pennylane",
   }),
   fact({
@@ -67,6 +69,7 @@ const FACTS: FactRevenueLine[] = [
     endCustomer: "ACME SAS",
     invoiceDate: "2026-02-01",
     datePaid: "2026-04-17",
+    paymentStatus: "Paid",
     source: "Pennylane",
   }),
   fact({
@@ -74,6 +77,7 @@ const FACTS: FactRevenueLine[] = [
     endCustomer: "Initech",
     invoiceDate: "2026-03-01",
     datePaid: "2026-03-11",
+    paymentStatus: "Paid",
     source: "Pennylane",
   }),
   fact({
@@ -81,6 +85,7 @@ const FACTS: FactRevenueLine[] = [
     endCustomer: "Globex France",
     invoiceDate: "2025-01-01",
     datePaid: "2025-12-31",
+    paymentStatus: "Paid",
     source: "Legacy",
   }),
 ];
@@ -112,7 +117,7 @@ const ROWS: Row[] = [
 ];
 
 describe("accruals FAE pour Power BI", () => {
-  it("part des accruals Pennylane : date de facturation = fin du mois suivant, paiement = facturation + délai client", () => {
+  it("part des accruals Pennylane : médiane globale signalée si l'historique client est insuffisant", () => {
     const accruals = buildPowerBiAccruals({ month: MONTH, rows: ROWS, facts: FACTS, today: "2026-10-19" });
     expect(accruals).toHaveLength(2);
     expect(accruals[0]).toMatchObject({
@@ -128,17 +133,55 @@ describe("accruals FAE pour Power BI", () => {
       delayDays: 60,
       invoiceDate: "2026-10-31",
       datePaymentExpected: "2026-12-30",
-      flags: [],
+      flags: ["delayGlobal"],
     });
-    // Globex n'a aucun paiement Pennylane (le paiement Legacy est ignoré) : moyenne globale, signalée.
-    // Moyenne globale : (45 + 75 + 10) / 3 = 43,33 → 43 j.
+    // Globex a moins de cinq paiements et aucune catégorie qualifiée : médiane globale, signalée.
+    // Médiane globale des quatre factures distinctes : (45 + 75) / 2 = 60 j.
     expect(accruals[1]).toMatchObject({
       billableCustomer: "Globex Group",
       amountVat: "0.00",
       amountIncVat: "500.00",
-      delayDays: 43,
-      datePaymentExpected: "2026-12-13",
+      delayDays: 60,
+      datePaymentExpected: "2026-12-30",
       flags: ["delayGlobal"],
+    });
+  });
+
+  it("applique les médianes client puis catégorie sur les factures uniques Pennylane et Legacy", () => {
+    const datedPayments = (client: string, days: number[], source = "Pennylane") =>
+      days.map((delay, index) => {
+        const invoiceDate = "2025-01-01";
+        const datePaid = addDays(invoiceDate, delay);
+        return fact({
+          invoiceId: `${client}-${index}`,
+          invoiceLineId: "1",
+          endCustomer: client,
+          longCode: "SUCLI-FR-XXX",
+          revenueCategory: "Licensing",
+          invoiceDate,
+          datePaid,
+          paymentStatus: "Paid",
+          source,
+        });
+      });
+    const payments = [
+      ...datedPayments("ACME SAS", [10, 20, 30, 40]),
+      ...datedPayments("Autre", [100, 110, 120, 130, 140], "Legacy"),
+      fact({
+        ...datedPayments("Autre", [100], "Legacy")[0],
+        invoiceLineId: "2",
+      }),
+    ];
+    const result = buildPowerBiAccruals({
+      month: MONTH,
+      rows: [ROWS[0]],
+      facts: [...FACTS.slice(0, 2), ...payments],
+      today: "2026-10-19",
+    });
+    expect(result[0]).toMatchObject({
+      delayDays: 100,
+      datePaymentExpected: "2027-02-08",
+      flags: [],
     });
   });
 

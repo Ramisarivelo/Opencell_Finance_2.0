@@ -63,7 +63,7 @@ export type EngineContext = {
   reference: InvoiceReference;
   manual: Record<string, ManualCompletion>;
   allowIncomplete: boolean;
-  /** Délai de paiement : moyenne du client (défaut, repli sur la moyenne globale) ou moyenne globale seule. */
+  /** Délai de paiement : médianes client/catégorie/globale, ou médiane globale seule. */
   paymentDelayMode?: "customer" | "global";
 };
 
@@ -370,12 +370,13 @@ class Builder {
     return { profile, vatRate: rate, billable, issues };
   }
 
-  /** Délai : historique du client (factures payées), saisie, moyenne globale (alerte), sinon vide (alerte). */
+  /** Délai : médiane client, saisie, catégorie, globale (alerte), sinon vide (alerte). */
   paymentDelay(
     names: (string | null)[],
     profile: LineProfile,
+    revenueCategory: string | null,
   ): { days: number | null; source: FieldSource | null; issues: EngineIssue[] } {
-    const { lookup, globalDays } = this.ctx.reference.delays;
+    const { lookup, categoryLookup, globalDays } = this.ctx.reference.delays;
     const label = names[0] ?? "";
     const globalMode = this.ctx.paymentDelayMode === "global";
     const manual = profile.manual?.paymentDelayDays;
@@ -387,7 +388,21 @@ class Builder {
     }
     if (typeof manual === "number" && Number.isFinite(manual))
       return { days: manual, source: "manual", issues: [] };
-    // Mode « moyenne globale » : choix explicite, donc sans alerte.
+    const categoryDays = categoryLookup[norm(revenueCategory)];
+    if (!globalMode && categoryDays !== undefined) {
+      return {
+        days: categoryDays,
+        source: "default",
+        issues: [
+          issue(
+            "DELAY_FROM_CATEGORY",
+            `${label} : moins de cinq paiements client ; médiane de la catégorie utilisée (${categoryDays} j).`,
+            { scenario: this.sc.code, params: { label, days: categoryDays } },
+          ),
+        ],
+      };
+    }
+    // Mode « médiane globale » : choix explicite, donc sans alerte.
     if (globalMode && globalDays !== null) return { days: globalDays, source: "invoice", issues: [] };
     if (globalDays !== null) {
       return {
@@ -396,7 +411,7 @@ class Builder {
         issues: [
           issue(
             "DELAY_FROM_HISTORY",
-            `${label} : aucune facture payée pour ce client, délai moyen global utilisé (${globalDays} j).`,
+            `${label} : moins de cinq paiements client et catégorie insuffisante ; médiane globale utilisée (${globalDays} j).`,
             { scenario: this.sc.code, params: { label, days: Number(globalDays) } },
           ),
         ],
@@ -434,7 +449,13 @@ class Builder {
   }): { status: DecisionStatus; issues: EngineIssue[] } {
     const { cust, start, end, amount } = input;
     const vatAmount = cust.vatRate === null ? null : cents(amount.times(cust.vatRate));
-    const delay = this.paymentDelay([input.fields.endCustomer.value, input.mrrCustomer], cust.profile);
+    const category =
+      input.fields.revenueCategory?.value ?? (input.kind === "licensing" ? "License" : "Services");
+    const delay = this.paymentDelay(
+      [input.fields.endCustomer.value, input.mrrCustomer],
+      cust.profile,
+      category,
+    );
     const all = [...input.issues, ...delay.issues];
     const status: DecisionStatus = all.some((i) => i.blocking)
       ? "BLOCKED"

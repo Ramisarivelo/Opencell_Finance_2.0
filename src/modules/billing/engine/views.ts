@@ -202,7 +202,7 @@ export type CompletionCandidate = {
   mrrMode: string | null;
   hint: CustomerHint | null;
   manual: ManualValues | null;
-  delay: { days: number | null; source: "invoice" | "manual" | "global" | null };
+  delay: { days: number | null; source: "invoice" | "manual" | "category" | "global" | null };
 };
 
 /**
@@ -234,6 +234,10 @@ export function completionCandidates(
       const delayKey = [profile.fields.endCustomer.value, input.customer]
         .map(norm)
         .find((k) => k in reference.delays.lookup);
+      const categoryKey = norm(
+        profile.fields.revenueCategory.value ?? (input.kind === "licensing" ? "License" : "Services"),
+      );
+      const categoryDays = reference.delays.categoryLookup[categoryKey];
       entry = {
         key: profile.key,
         projectCode: input.projectCode,
@@ -251,10 +255,12 @@ export function completionCandidates(
           ? { days: reference.delays.lookup[delayKey], source: "invoice" }
           : typeof profile.manual?.paymentDelayDays === "number"
             ? { days: profile.manual.paymentDelayDays, source: "manual" }
-            : {
-                days: reference.delays.globalDays,
-                source: reference.delays.globalDays === null ? null : "global",
-              },
+            : categoryDays !== undefined
+              ? { days: categoryDays, source: "category" }
+              : {
+                  days: reference.delays.globalDays,
+                  source: reference.delays.globalDays === null ? null : "global",
+                },
       };
       out.set(profile.key, entry);
     }

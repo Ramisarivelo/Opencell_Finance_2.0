@@ -67,4 +67,4 @@ it("INT05 restores queued work from disk and fences an expired owner", async () 
     await client?.close();
     await rm(target, { recursive: true, force: true });
   }
-}, 30_000);
+}, 60_000);

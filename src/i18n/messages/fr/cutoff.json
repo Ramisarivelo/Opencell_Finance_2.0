@@ -463,11 +463,11 @@
     "resetEdits": "Annuler les modifications",
     "noneFound": "Aucun accrual FAE dans le grand livre Pennylane au {month}.",
     "noSnapshot": "Aucun instantané Fact_Revenue : délais de paiement et attributs inconnus. Actualisez Fact_Revenue depuis Données.",
-    "delays": "Délai de paiement : moyenne par client sur les factures Pennylane payées ({customers, plural, one {# client} other {# clients}}), moyenne globale {global} j en repli. Date de paiement prévue = date de facturation + délai.",
+    "delays": "Délai de paiement : médiane par client à partir de cinq factures payées, puis médiane de la catégorie (cinq observations minimum), puis médiane globale sur Pennylane et Legacy. Date de paiement prévue = date de facturation + délai.",
     "global": "global",
-    "globalHint": "Aucune facture payée pour ce client : délai moyen global utilisé.",
+    "globalHint": "Historique client et catégorie insuffisant : médiane globale utilisée.",
     "flags": {
-      "delayGlobal": "{count, plural, one {# ligne sans historique de paiement} other {# lignes sans historique de paiement}} : délai moyen global ({global} j) utilisé.",
+      "delayGlobal": "{count, plural, one {# ligne sans historique suffisant} other {# lignes sans historique suffisant}} : médiane globale ({global} j) utilisée.",
       "delayMissing": "{count, plural, one {# ligne sans délai de paiement connu} other {# lignes sans délai de paiement connu}} : date de paiement prévue à saisir.",
       "noFactMatch": "{count, plural, one {# ligne absente} other {# lignes absentes}} de Fact_Revenue (client facturé, code court et catégories vides).",
       "vatMissing": "{count, plural, one {# ligne} other {# lignes}} sans taux de TVA lisible : TVA à 0."
