@@ -27,10 +27,11 @@ export const EXPORT_DATASETS: Record<string, ExportDataset> = {
   },
   overdue_correction: { view: "overdue_correction_powerbi", orderBy: ["company_id", "invoice_id"] },
   fae_accrual: { view: "fae_accrual_active", orderBy: ["closing_month", "line_no", "id"] },
-  customer: { view: "customer_powerbi", orderBy: ["name", "id"] },
-  customer_billing_line: {
-    view: "customer_billing_line_powerbi",
-    orderBy: ["customer", "kind", "project_code", "product", "id"],
+  end_customer: { view: "end_customer_powerbi", orderBy: ["name", "id"] },
+  billable_customer: { view: "billable_customer_powerbi", orderBy: ["name", "id"] },
+  billing_line: {
+    view: "billing_line_powerbi",
+    orderBy: ["end_customer", "kind", "long_code", "product", "id"],
   },
 };
 

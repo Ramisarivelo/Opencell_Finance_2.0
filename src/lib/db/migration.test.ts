@@ -38,32 +38,49 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
     );
     const active = await client.query("SELECT line_no FROM fae_accrual_active");
     expect(active.rows).toEqual([{ line_no: 1 }]);
-    // Base clients : tables et vues Power BI (client facturé, TVA et délai hérités de la fiche).
+    // Base clients : clients finaux et facturés distincts ; vues Power BI (TVA, délai et client facturé hérités).
     await client.query(
-      `INSERT INTO customer (id, name, name_key, vat_rate, payment_delay_days, created_by, updated_by)
-       VALUES ('00000000-0000-0000-0000-000000000001', 'Acme Holding', 'acme holding', 0.2, 45, 'a@b.c', 'a@b.c')`,
-    );
-    await client.query(
-      `INSERT INTO customer (id, name, name_key, billable_customer_id, created_by, updated_by)
-       VALUES ('00000000-0000-0000-0000-000000000002', 'Acme', 'acme', '00000000-0000-0000-0000-000000000001', 'a@b.c', 'a@b.c')`,
+      `INSERT INTO billable_customer (id, name, name_key, legal_name, pennylane_customer_id, vat_rate, payment_delay_days, created_by, updated_by)
+       VALUES ('00000000-0000-0000-0000-000000000001', 'Worldline', 'worldline', 'WORLDLINE FRANCE SAS', '111936319', 0.2, 60, 'a@b.c', 'a@b.c')`,
     );
     await client.query(
-      `INSERT INTO customer_billing_line (customer_id, kind, project_code, product, line_key, frequency, first_billing_date, created_by, updated_by)
-       VALUES ('00000000-0000-0000-0000-000000000002', 'mrr', 'LIC-1', 'Licence', 'lic 1|licence', 'Quarterly', '2026-01-15', 'a@b.c', 'a@b.c')`,
+      `INSERT INTO end_customer (id, name, name_key, short_code, billable_customer_id, created_by, updated_by)
+       VALUES ('00000000-0000-0000-0000-000000000002', 'IDFm', 'idfm', 'IDF', '00000000-0000-0000-0000-000000000001', 'a@b.c', 'a@b.c'),
+              ('00000000-0000-0000-0000-000000000003', 'Worldline', 'worldline', 'WOR', '00000000-0000-0000-0000-000000000001', 'a@b.c', 'a@b.c')`,
     );
-    const customers = await client.query(
-      "SELECT name, billable_customer FROM customer_powerbi ORDER BY name",
+    await client.query(
+      `INSERT INTO billing_line (end_customer_id, kind, long_code, project_code, product, line_key, frequency, first_billing_date, created_by, updated_by)
+       VALUES ('00000000-0000-0000-0000-000000000002', 'mrr', 'SUIDF-FR-XXX', 'IDF-FR-XXX', 'Licence', 'suidf fr xxx|licence', 'Quarterly', '2026-01-15', 'a@b.c', 'a@b.c')`,
     );
-    expect(customers.rows).toEqual([
-      { name: "Acme", billable_customer: "Acme Holding" },
-      { name: "Acme Holding", billable_customer: null },
+    const ends = await client.query(
+      "SELECT name, short_code, billable_customer FROM end_customer_powerbi ORDER BY name",
+    );
+    expect(ends.rows).toEqual([
+      { name: "IDFm", short_code: "IDF", billable_customer: "Worldline" },
+      { name: "Worldline", short_code: "WOR", billable_customer: "Worldline" },
+    ]);
+    const bills = await client.query(
+      "SELECT name, pennylane_customer_id, payment_delay_days FROM billable_customer_powerbi",
+    );
+    expect(bills.rows).toEqual([
+      { name: "Worldline", pennylane_customer_id: "111936319", payment_delay_days: 60 },
     ]);
     const lines = await client.query(
-      "SELECT customer, project_code, first_billing_date::text FROM customer_billing_line_powerbi",
+      "SELECT end_customer, billable_customer, short_code, long_code, first_billing_date::text, vat_rate::float, payment_delay_days FROM billing_line_powerbi",
     );
     expect(lines.rows).toEqual([
-      { customer: "Acme", project_code: "LIC-1", first_billing_date: "2026-01-15" },
+      {
+        end_customer: "IDFm",
+        billable_customer: "Worldline",
+        short_code: "SUIDF",
+        long_code: "SUIDF-FR-XXX",
+        first_billing_date: "2026-01-15",
+        vat_rate: 0.2,
+        payment_delay_days: 60,
+      },
     ]);
+    // Les vues de la première version ont été remplacées.
+    await expect(client.query("SELECT 1 FROM customer_powerbi")).rejects.toThrow();
   } finally {
     await client.close();
   }

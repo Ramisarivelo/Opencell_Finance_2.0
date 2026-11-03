@@ -1,52 +1,120 @@
-import { type IsoDate, todayParis, toIsoDate } from "@/lib/core/dates";
+import { type IsoDate, toIsoDate } from "@/lib/core/dates";
 import { norm } from "@/lib/core/text";
-import type { ImportProblem, ParsedSheet } from "./excel";
-import type { SeedCustomer, SeedLine } from "./seed";
 
 /**
- * Lecture du classeur de référentiel clients / projets (« Customer_full.xlsx ») : dimensions
- * Power BI maintenues dans Excel. Calcul pur (les feuilles sont lues dans le navigateur).
+ * Lecture du classeur de référentiel clients / projets (« Customer_full.xlsx ») : dimensions maintenues
+ * dans Excel, déjà arbitrées. Calcul pur (les feuilles sont lues dans le navigateur).
  *
- * - `Dim_Customer` : un client final par ligne (code court, groupe, pays, actif, client facturé principal) ;
- * - `Dim_Customer_Full` et `Prospects` : un projet par ligne (code long, nom, dates, client facturé) ;
- * - `billable_customer` : clients de Pennylane (identifiant, conditions de paiement, pays).
+ * - `Dim_Customer` : un client FINAL par ligne (code court, groupe, pays, actif, client facturé principal,
+ *   autres noms) ;
+ * - `Dim_Customer_Full` et `Prospects` : un PROJET par ligne (code de base, codes de facture SU / PS, nom,
+ *   dates, client facturé) ;
+ * - `Dim_Billable` : un client FACTURÉ par ligne, déjà rapproché de Pennylane (identifiant, dénomination légale) ;
+ * - `billable_customer` : clients Pennylane (identifiant, conditions de paiement, pays).
  *
- * Aucune TVA, périodicité ni date de première facturation n'y figure : elles viennent de l'amorçage
- * depuis Fact_Revenue et le MRR. Les valeurs de formules sont lues dans leur dernier résultat calculé.
+ * Aucune TVA ni périodicité n'y figure : elles viennent de Fact_Revenue. Les valeurs de formules sont lues
+ * dans leur dernier résultat calculé. L'historique de 238 000 lignes (`Revenue_database`) n'est pas lu :
+ * la base de la construction est le Fact_Revenue actuel.
  */
 
 type Cell = string | number | boolean | Date | null | undefined;
 export type Sheets = Record<string, Cell[][]>;
+export type ImportProblem = { row: number; message: string };
+
+export type DimensionEnd = {
+  name: string;
+  shortCode: string | null;
+  groupName: string | null;
+  country: string | null;
+  /** Oui / non du classeur ; `null` = non renseigné. */
+  active: boolean | null;
+  mainBillable: string | null;
+  /** Autres orthographes du client final (noms saisis à tort dans Fact_Revenue). */
+  otherNames: string[];
+};
+
+export type DimensionProject = {
+  endCustomer: string;
+  /** Code de base (IDF-FR-XXX). */
+  baseCode: string;
+  /** Code de facture MRR (SUIDF-FR-XXX) et PS (PSIDF-FR-XXX). */
+  suCode: string | null;
+  psCode: string | null;
+  name: string | null;
+  shortCode: string | null;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  active: boolean | null;
+  prospect: boolean;
+  mainBillable: string | null;
+};
+
+export type DimensionBillable = {
+  name: string;
+  legalName: string | null;
+  pennylaneId: string | null;
+  city: string | null;
+  country: string | null;
+};
+
+export type PennylaneCustomer = {
+  id: string;
+  name: string;
+  paymentDays: number | null;
+  city: string | null;
+  country: string | null;
+};
+
+export type DimensionData = {
+  endCustomers: DimensionEnd[];
+  projects: DimensionProject[];
+  billables: DimensionBillable[];
+  pennylane: PennylaneCustomer[];
+};
+
+export const EMPTY_DIMENSION: DimensionData = {
+  endCustomers: [],
+  projects: [],
+  billables: [],
+  pennylane: [],
+};
 
 const SHEETS = {
   customer: "Dim_Customer",
   project: "Dim_Customer_Full",
   prospects: "Prospects",
-  billable: "billable_customer",
+  billable: "Dim_Billable",
+  pennylane: "billable_customer",
 } as const;
 
-/** Le classeur est-il au format « référentiel clients / projets » ? */
+/** Le classeur est-il au format « référentiel clients et projets » ? */
 export function isDimensionWorkbook(sheetNames: string[]): boolean {
   const names = new Set(sheetNames.map((n) => n.trim().toLowerCase()));
-  return names.has(SHEETS.customer.toLowerCase()) || names.has(SHEETS.project.toLowerCase());
+  return [SHEETS.customer, SHEETS.project, SHEETS.billable].some((name) => names.has(name.toLowerCase()));
 }
+
+/** Noms de feuilles à lire (pour ne pas charger les 238 000 lignes de l'historique). */
+export const DIMENSION_SHEET_NAMES: string[] = Object.values(SHEETS);
 
 type Row = Record<string, Cell>;
 
-function table(rows: Cell[][] | undefined): Row[] {
-  if (!rows || rows.length === 0) return [];
+function table(rows: Cell[][] | undefined): { rows: Row[]; first: number } {
+  if (!rows || rows.length === 0) return { rows: [], first: 2 };
   const header = rows[0].map((h) =>
     String(h ?? "")
       .trim()
       .toLowerCase(),
   );
-  return rows.slice(1).map((cells) => {
-    const row: Row = {};
-    header.forEach((h, i) => {
-      if (h !== "" && !(h in row)) row[h] = cells[i];
-    });
-    return row;
-  });
+  return {
+    first: 2,
+    rows: rows.slice(1).map((cells) => {
+      const row: Row = {};
+      header.forEach((h, i) => {
+        if (h !== "" && !(h in row)) row[h] = cells[i];
+      });
+      return row;
+    }),
+  };
 }
 
 function sheet(sheets: Sheets, name: string): Cell[][] | undefined {
@@ -58,7 +126,7 @@ const text = (value: Cell): string | null => {
   if (value === null || value === undefined) return null;
   if (typeof value === "number" && Number.isNaN(value)) return null;
   const out = String(value).trim();
-  return out === "" || out === "0" ? null : out;
+  return out === "" ? null : out;
 };
 
 const COUNTRIES: Record<string, string> = {
@@ -85,6 +153,7 @@ const COUNTRIES: Record<string, string> = {
   tunisia: "TN",
   morocco: "MA",
   madagascar: "MG",
+  croatia: "HR",
 };
 
 /** Code pays ISO à deux lettres si le nom est connu ; texte d'origine sinon ; rien si plusieurs pays. */
@@ -114,6 +183,7 @@ const no = (value: Cell) =>
       .trim()
       .toLowerCase(),
   );
+const flag = (value: Cell): boolean | null => (yes(value) ? true : no(value) ? false : null);
 
 function date(value: Cell): IsoDate | null {
   try {
@@ -123,113 +193,132 @@ function date(value: Cell): IsoDate | null {
   }
 }
 
-export function parseCustomerDimension(sheets: Sheets, today: IsoDate = todayParis()): ParsedSheet {
-  const problems: ImportProblem[] = [];
-  const customers = new Map<string, SeedCustomer>();
-  const prospectOnly = new Map<string, boolean>();
-  let rows = 0;
+/** « Iliade (2056) ; Autre (12) » → [« Iliade », « Autre »] : le nombre entre parenthèses est un volume de lignes. */
+export function splitNames(value: Cell): string[] {
+  const out: string[] = [];
+  for (const part of (text(value) ?? "").split(/[;|]/)) {
+    const name = part.replace(/\s*\(\d+\)\s*$/, "").trim();
+    if (name && !out.some((o) => norm(o) === norm(name))) out.push(name);
+  }
+  return out;
+}
 
-  const customer = (name: string): SeedCustomer => {
+export function parseCustomerDimension(sheets: Sheets): {
+  data: DimensionData;
+  problems: ImportProblem[];
+  /** Feuilles reconnues et lues. */
+  recognized: string[];
+} {
+  const problems: ImportProblem[] = [];
+  const ends = new Map<string, DimensionEnd>();
+  const endOf = (name: string): DimensionEnd => {
     const key = norm(name);
-    let entry = customers.get(key);
+    let entry = ends.get(key);
     if (!entry) {
       entry = {
         name: name.trim(),
-        billableName: null,
-        vatRate: null,
-        paymentDelayDays: null,
-        aliases: [],
-        lines: [],
+        shortCode: null,
+        groupName: null,
+        country: null,
+        active: null,
+        mainBillable: null,
+        otherNames: [],
       };
-      customers.set(key, entry);
+      ends.set(key, entry);
     }
     return entry;
   };
-  const setBillable = (entry: SeedCustomer, billable: string | null) => {
-    if (billable && norm(billable) !== norm(entry.name)) entry.billableName = entry.billableName ?? billable;
+  const mergeEnd = (
+    entry: DimensionEnd,
+    row: Row,
+    fields: { short: string; country: string; active: string },
+  ) => {
+    entry.shortCode ??= text(row[fields.short]);
+    entry.groupName ??= text(row.group);
+    entry.country ??= countryCode(row[fields.country]);
+    entry.active ??= flag(row[fields.active]);
+    entry.mainBillable ??= text(row["main billable customer"]);
+    for (const name of splitNames(row["other names (billing / sources)"]))
+      if (norm(name) !== norm(entry.name) && !entry.otherNames.some((o) => norm(o) === norm(name)))
+        entry.otherNames.push(name);
   };
 
   // 1. Clients finaux.
-  for (const row of table(sheet(sheets, SHEETS.customer))) {
+  for (const row of table(sheet(sheets, SHEETS.customer)).rows) {
     const name = text(row["end customer"]);
-    if (!name) continue;
-    rows++;
-    const entry = customer(name);
-    entry.shortCode = entry.shortCode ?? text(row["short code"]);
-    entry.groupName = entry.groupName ?? text(row.group);
-    entry.country = entry.country ?? countryCode(row.country);
-    if (!entry.status) entry.status = no(row.active) ? "inactive" : "active";
-    setBillable(entry, text(row["main billable customer"]));
+    if (name) mergeEnd(endOf(name), row, { short: "short code", country: "country", active: "active" });
   }
 
-  // 2. Projets (clients inconnus de la première feuille inclus) puis prospects.
-  const seenCodes = new Set<string>();
-  const addProject = (row: Row, prospect: boolean, line: number) => {
+  // 2. Projets (et clients finaux absents de la première feuille), puis prospects.
+  const projects: DimensionProject[] = [];
+  const seen = new Set<string>();
+  const addProject = (row: Row, prospect: boolean, line: number, fields: { short: string }) => {
     const name = text(row["end customer"]);
-    const code = text(row["long code"]);
-    if (!name || !code) {
-      if (name || code)
-        problems.push({ row: line, message: "Projet ignoré : client ou code projet manquant." });
+    const base = text(row["long code"]);
+    if (!name || !base) {
+      if (name || base)
+        problems.push({ row: line, message: "Projet ignoré : client final ou code projet manquant." });
       return;
     }
-    if (seenCodes.has(norm(code))) return;
-    seenCodes.add(norm(code));
-    rows++;
-    const entry = customer(name);
-    entry.shortCode = entry.shortCode ?? text(row["customer short code"]);
-    entry.groupName = entry.groupName ?? text(row.group);
-    entry.country = entry.country ?? countryCode(row["customer country"] ?? row.country);
-    if (!entry.status) entry.status = no(row["customer active"]) ? "inactive" : "active";
-    setBillable(entry, text(row["main billable customer"]));
-    prospectOnly.set(norm(name), (prospectOnly.get(norm(name)) ?? true) && prospect);
-    const end = date(row["end date"]);
-    const ended = end !== null && end < today && !yes(row["project active"]);
-    const seed: SeedLine = {
-      kind: "mrr",
-      projectCode: code,
-      projectName: text(row.project),
-      product: "",
-      frequency: null,
-      vatRate: null,
-      firstBillingDate: null,
-      paymentDelayDays: null,
-      revenueCategory: null,
-      dealStatus: null,
-      status: ended ? "ended" : "active",
-    };
-    entry.lines.push(seed);
+    if (seen.has(norm(base))) return;
+    seen.add(norm(base));
+    const entry = endOf(name);
+    mergeEnd(entry, row, { short: fields.short, country: "customer country", active: "customer active" });
+    if (!entry.country) entry.country = countryCode(row.country);
+    projects.push({
+      endCustomer: entry.name,
+      baseCode: base,
+      suCode: text(row["su code (invoice)"]),
+      psCode: text(row["ps code (invoice)"]),
+      name: text(row.project),
+      shortCode: text(row[fields.short]),
+      start: date(row["start date"]),
+      end: date(row["end date"]),
+      active: flag(row["project active"]),
+      prospect,
+      mainBillable: text(row["main billable customer"]),
+    });
   };
-  const projects = sheet(sheets, SHEETS.project);
-  for (const [i, row] of table(projects).entries()) addProject(row, yes(row["is prospect"]), i + 2);
-  for (const [i, row] of table(sheet(sheets, SHEETS.prospects)).entries()) addProject(row, true, i + 2);
-  for (const [key, onlyProspects] of prospectOnly) {
-    const entry = customers.get(key);
-    if (entry && onlyProspects) entry.status = "prospect";
-  }
+  for (const [i, row] of table(sheet(sheets, SHEETS.project)).rows.entries())
+    addProject(row, yes(row["is prospect"]), i + 2, { short: "customer short code" });
+  for (const [i, row] of table(sheet(sheets, SHEETS.prospects)).rows.entries())
+    addProject(row, true, i + 2, { short: "code prefix" });
 
-  // 3. Clients de Pennylane : identifiant, délai de paiement, pays.
-  let billables = 0;
-  table(sheet(sheets, SHEETS.billable)).forEach((row, i) => {
+  // 3. Clients facturés (rapprochés de Pennylane) et clients Pennylane.
+  const billables: DimensionBillable[] = [];
+  for (const row of table(sheet(sheets, SHEETS.billable)).rows) {
+    const name = text(row["billable customer"]);
+    if (!name) continue;
+    const id = text(row["pennylane id"]);
+    billables.push({
+      name,
+      legalName: text(row["pennylane legal entity"]),
+      pennylaneId: id === null ? null : id.replace(/\.0+$/, ""),
+      city: text(row.city),
+      country: countryCode(row.country),
+    });
+  }
+  const pennylane: PennylaneCustomer[] = [];
+  for (const [i, row] of table(sheet(sheets, SHEETS.pennylane)).rows.entries()) {
     const name = text(row.name) ?? text(row.name2);
-    if (!name) return;
+    if (!name) continue;
     const id = row.id === null || row.id === undefined ? null : String(row.id).replace(/\.0+$/, "");
     if (!id) {
       problems.push({ row: i + 2, message: `Client Pennylane « ${name} » sans identifiant : ignoré.` });
-      return;
+      continue;
     }
-    billables++;
-    const entry = customer(name);
-    entry.pennylaneCustomerId = entry.pennylaneCustomerId ?? id;
-    entry.paymentDelayDays = entry.paymentDelayDays ?? paymentDays(row.payment_conditions);
-    entry.country = entry.country ?? countryCode(row["billing_address.country_alpha2"]);
-    if (!entry.status) entry.status = "active";
-  });
+    pennylane.push({
+      id,
+      name,
+      paymentDays: paymentDays(row.payment_conditions),
+      city: text(row["billing_address.city"]),
+      country: countryCode(row["billing_address.country_alpha2"]),
+    });
+  }
 
   return {
-    batch: { source: "import", customers: [...customers.values()] },
+    data: { endCustomers: [...ends.values()], projects, billables, pennylane },
     problems,
-    rows: rows + billables,
     recognized: Object.values(SHEETS).filter((name) => sheet(sheets, name) !== undefined),
-    format: "dimension",
   };
 }

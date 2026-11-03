@@ -1,26 +1,31 @@
-import type { BillingLine, Customer, Gap } from "./types";
+import type { Gap, LineKind, LineStatus } from "./types";
 
 /**
- * Données manquantes d'une fiche pour que la facturation prévisionnelle n'ait rien à demander :
- * TVA, et pour chaque ligne active : code projet (lignes MRR), périodicité, première facturation.
- * Un client inactif ou prospect n'est pas contrôlé.
+ * Données manquantes d'une ligne pour que la facturation prévisionnelle n'ait rien à demander :
+ * client facturé, TVA, et pour une ligne MRR : périodicité et première facturation. Seules les lignes
+ * actives sont contrôlées ; les Professional Services (facturés au projet) n'ont ni périodicité ni
+ * première facturation à renseigner.
  */
-export function customerGaps(customer: Pick<Customer, "status" | "vatRate" | "lines">): Gap[] {
-  if (customer.status !== "active") return [];
-  const gaps = new Set<Gap>();
-  const active = customer.lines.filter((line) => line.status === "active");
-  if (customer.vatRate === null && (active.length === 0 || active.some((line) => line.vatRate === null)))
-    gaps.add("vat");
-  for (const line of active) for (const gap of lineGaps(line)) gaps.add(gap);
-  return [...gaps];
+export function lineGaps(line: {
+  kind: LineKind;
+  status: LineStatus;
+  hasBillable: boolean;
+  effectiveVatRate: string | null;
+  frequency: string | null;
+  firstBillingDate: string | null;
+}): Gap[] {
+  if (line.status !== "active") return [];
+  const gaps: Gap[] = [];
+  if (!line.hasBillable) gaps.push("billable");
+  if (line.effectiveVatRate === null) gaps.push("vat");
+  if (line.kind === "mrr") {
+    if (!line.frequency) gaps.push("frequency");
+    if (!line.firstBillingDate) gaps.push("firstBilling");
+  }
+  return gaps;
 }
 
-export function lineGaps(
-  line: Pick<BillingLine, "kind" | "projectCode" | "frequency" | "firstBillingDate">,
-): Gap[] {
-  const gaps: Gap[] = [];
-  if (line.kind === "mrr" && line.projectCode === "") gaps.push("projectCode");
-  if (line.kind === "mrr" && line.frequency === null) gaps.push("frequency");
-  if (line.kind === "mrr" && line.firstBillingDate === null) gaps.push("firstBilling");
-  return gaps;
+/** Un client facturé sans TVA bloque toutes ses lignes. */
+export function billableGaps(billable: { vatRate: string | null }): Gap[] {
+  return billable.vatRate === null ? ["vat"] : [];
 }

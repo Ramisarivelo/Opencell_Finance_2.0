@@ -135,8 +135,10 @@ export function resolveLineProfile(
       }
     }
   }
-  // Référentiel clients : les valeurs de niveau client (TVA, client facturé, délai) complètent celles de la ligne.
-  const own = manual[key];
+  // Base clients : le CODE désigne la ligne de façon fiable (le nom du client d'une ligne MRR peut être une
+  // orthographe inconnue) ; les valeurs de niveau client (TVA, client facturé, délai) complètent celles de la ligne.
+  const byCode = code ? manual[completionKey(input.projectCode, null)] : undefined;
+  const own = manual[key] ?? (byCode?.referential ? byCode : undefined);
   const clientLevel = manual[completionKey(null, input.customer)];
   const inherited = clientLevel?.referential ? clientLevel.values : null;
   const values = own || inherited ? { ...(inherited ?? {}), ...(own?.values ?? {}) } : null;
