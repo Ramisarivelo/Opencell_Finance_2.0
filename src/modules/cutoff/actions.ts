@@ -22,6 +22,7 @@ import {
 import type { PreparedPublication } from "@/lib/integrations/pennylane/cutoff-publishing";
 import { loadFactRevenue } from "@/lib/integrations/powerbi/fact-revenue";
 import { requireEditor, requireUser } from "@/lib/server/session";
+import { loadReferentialVat } from "@/modules/clients/server/repository";
 import {
   type ActiveFaeValidation,
   accrualInsertRows,
@@ -34,7 +35,7 @@ import {
 } from "./accruals";
 import { checkBalance } from "./core/journal";
 import type { ActionCode, Row } from "./core/types";
-import { buildVatReferential } from "./core/vat";
+import { buildVatReferential, withReferentialVat } from "./core/vat";
 import { engines } from "./engines";
 import {
   checkEntry,
@@ -68,7 +69,9 @@ function pennylane(): { client: PennylaneClient; error: null } | { client: null;
 async function vatFor(db: Awaited<ReturnType<typeof getDb>>, action: ActionCode) {
   if (action === "PCA") return { vat: {}, snapshot: null, lines: [] };
   const facts = await loadFactRevenue(db);
-  return { vat: buildVatReferential(facts.lines), snapshot: facts.snapshot, lines: facts.lines };
+  // Factures d'abord ; la base clients ne comble que les clients sans facture (nouveaux clients).
+  const vat = withReferentialVat(buildVatReferential(facts.lines), await loadReferentialVat(db));
+  return { vat, snapshot: facts.snapshot, lines: facts.lines };
 }
 
 export async function cutoffState(action: ActionCode, month: string) {
@@ -352,11 +355,13 @@ async function faeAccrualsFromPennylane(
   const closingDate = lastDay(month);
   const { lines, requests } = await loadFaeLedgerLines(client, closingDate);
   const { rows, issues } = faeRowsFromLedger(lines);
-  const facts = await loadFactRevenue(await getDb());
+  const db = await getDb();
+  const facts = await loadFactRevenue(db);
   const accruals = buildPowerBiAccruals({
     month,
     rows,
     facts: facts.lines,
+    referentialVat: await loadReferentialVat(db),
     invoiceDate: options.invoiceDate,
     overrides: options.overrides,
   });

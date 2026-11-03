@@ -1,0 +1,269 @@
+{
+  "metaTitle": "Customer database",
+  "description": "Customers, VAT, payment terms and reference billing lines: the single source for MRR, PS and the billing base.",
+  "actions": {
+    "newCustomer": "New customer"
+  },
+  "kpi": {
+    "active": "Active customers",
+    "activeContext": "{total} records in total",
+    "incomplete": "To complete",
+    "incompleteContext": "VAT, frequency or first billing missing",
+    "duplicates": "Likely duplicates",
+    "duplicatesContext": "Groups of similar names to review",
+    "unmatched": "MRR customers without a record",
+    "unmatchedContext": "To create or to attach"
+  },
+  "tabs": {
+    "list": "Customers",
+    "cleanup": "Matching",
+    "import": "Import and seeding",
+    "history": "History"
+  },
+  "list": {
+    "search": "Search a customer, an alias or a project code…",
+    "statusAll": "All statuses",
+    "onlyIncomplete": "To complete only",
+    "count": "{count, plural, =0 {No customers} one {# customer} other {# customers}}",
+    "empty": "No customers yet.",
+    "emptyHint": "Seed the database from Fact_Revenue and the MRR, import an Excel workbook or create a customer.",
+    "noMatch": "No customer matches these criteria.",
+    "goImport": "Seed the database",
+    "columns": {
+      "name": "Customer",
+      "status": "Status",
+      "billable": "Billed to",
+      "vat": "VAT",
+      "delay": "Terms (d)",
+      "lines": "Lines",
+      "nextBilling": "First billing",
+      "gaps": "To complete"
+    },
+    "lines": "{mrr} MRR · {ps} PS",
+    "complete": "Complete"
+  },
+  "status": {
+    "prospect": "Prospect",
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "gaps": {
+    "vat": "VAT",
+    "firstBilling": "First billing",
+    "frequency": "Frequency",
+    "projectCode": "Project code"
+  },
+  "regimes": {
+    "standard": "Standard",
+    "export": "Export (non-EU)",
+    "intra_eu": "Intra-EU",
+    "reverse_charge": "Reverse charge",
+    "exempt": "Exempt"
+  },
+  "frequencies": {
+    "Monthly": "Monthly",
+    "Quarterly": "Quarterly",
+    "Semi-annual": "Semi-annual",
+    "Annual": "Annual"
+  },
+  "kinds": {
+    "mrr": "MRR",
+    "ps": "PS"
+  },
+  "lineStatus": {
+    "active": "Active",
+    "ended": "Ended"
+  },
+  "sheet": {
+    "titleNew": "New customer",
+    "description": "One record per end customer. Fill in the billed customer only if it differs.",
+    "loading": "Loading the record…",
+    "readOnly": "Your access is read-only: changes are disabled.",
+    "fields": {
+      "name": "Customer name",
+      "status": "Status",
+      "billable": "Billed customer",
+      "billableNone": "Same as the customer",
+      "country": "Country",
+      "shortCode": "Short code",
+      "shortCodeHelp": "Prefix of project codes (e.g. ACT for ACT-FR-COM).",
+      "groupName": "Group",
+      "currency": "Currency",
+      "vat": "VAT rate (%)",
+      "vatHelp": "Enter 20, 20% or 0.2. Empty = unknown.",
+      "vatRegime": "VAT regime",
+      "regimeNone": "Not set",
+      "delay": "Payment terms (days)",
+      "pennylane": "Pennylane ID",
+      "notes": "Notes"
+    },
+    "vatHint": "Latest invoice ({date}): {rate}%",
+    "vatDiffers": "Differs from the latest invoice",
+    "vatMatches": "Same as the latest invoice",
+    "save": "Save",
+    "saving": "Saving…",
+    "create": "Create customer",
+    "created": "Customer “{name}” created.",
+    "saved": "Record saved.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "deleteTitle": "Delete this customer?",
+    "deleteBody": "The record “{name}”, its aliases and its reference billing lines will be deleted. MRR versions and invoices are not changed. Prefer the “Inactive” status to keep the history.",
+    "deleted": "Customer deleted.",
+    "aliases": {
+      "title": "Other names (aliases)",
+      "help": "Spellings of this customer in Fact_Revenue, MRR workbooks or Pennylane. They are recognised as this customer.",
+      "placeholder": "Add a name…",
+      "add": "Add",
+      "empty": "No aliases.",
+      "remove": "Remove alias {alias}",
+      "sourceLabel": "Origin: {source}"
+    },
+    "lines": {
+      "title": "Reference billing lines",
+      "help": "They prefill MRR and PS lines and feed the billing base: frequency, VAT and planned first billing.",
+      "add": "Add a line",
+      "empty": "No billing lines.",
+      "edit": "Edit",
+      "remove": "Delete",
+      "removed": "Line deleted.",
+      "saved": "Line saved.",
+      "columns": {
+        "kind": "Type",
+        "project": "Project code",
+        "product": "Product",
+        "frequency": "Frequency",
+        "vat": "VAT",
+        "firstBilling": "1st billing",
+        "status": "Status"
+      },
+      "dialog": {
+        "titleNew": "New billing line",
+        "titleEdit": "Edit the line",
+        "description": "The project code is the “Long code” of Fact_Revenue invoices.",
+        "kind": "Line type",
+        "projectCode": "Project code (Long code)",
+        "projectName": "Project name",
+        "product": "Product",
+        "frequency": "Frequency",
+        "frequencyNone": "Not set",
+        "vat": "Line VAT (%)",
+        "vatHelp": "Empty = the customer's VAT.",
+        "firstBilling": "Planned first billing",
+        "delay": "Payment terms (days)",
+        "delayHelp": "Empty = the customer's terms.",
+        "revenueCategory": "Revenue category",
+        "dealStatus": "Deal status",
+        "status": "Line status",
+        "notes": "Notes",
+        "save": "Save the line"
+      }
+    }
+  },
+  "cleanup": {
+    "duplicates": {
+      "title": "Likely duplicates",
+      "description": "Records whose names differ only by legal form, case or punctuation. Nothing is merged automatically.",
+      "none": "No likely duplicates.",
+      "keep": "Keep",
+      "mergeInto": "Merge into “{name}”",
+      "confirmTitle": "Merge these two records?",
+      "confirmBody": "“{from}” will be merged into “{into}”: its lines, aliases and its name (now an alias) are carried over, then the record disappears. This cannot be undone.",
+      "confirm": "Merge",
+      "merged": "Records merged."
+    },
+    "unmatched": {
+      "title": "MRR customers without a record",
+      "description": "These names appear in MRR versions but no record recognises them.",
+      "none": "Every MRR customer has a record.",
+      "create": "Create the record",
+      "attach": "Attach",
+      "attachPlaceholder": "Attach to a customer…",
+      "attached": "“{name}” attached as an alias.",
+      "createdFrom": "Record “{name}” created."
+    }
+  },
+  "import": {
+    "seed": {
+      "title": "Seed the database",
+      "description": "Creates records from existing data. A value that is already entered is never overwritten: you can safely run it again.",
+      "sources": {
+        "billing": "Billing completions entered so far",
+        "billingHelp": "Entries from “Items to complete” (VAT, frequency, anchor date).",
+        "facts": "Fact_Revenue invoices",
+        "factsHelp": "One customer per End customer: billed customer, VAT, median payment time, lines per project code and observed first billing.",
+        "mrr": "MRR version lines",
+        "mrrHelp": "Customers, licence and service lines, VAT and start date."
+      },
+      "preview": "Preview",
+      "previewing": "Computing the preview…",
+      "apply": "Apply seeding",
+      "applying": "Seeding…",
+      "none": "Tick at least one source.",
+      "result": "{customers, plural, =0 {No customers created} one {# customer created} other {# customers created}}, {updated, plural, =0 {none completed} one {# completed} other {# completed}}, {lines, plural, =0 {no lines created} one {# line created} other {# lines created}}, {aliases, plural, =0 {no aliases} one {# alias} other {# aliases}}.",
+      "done": "Seeding finished.",
+      "conflicts": "{count, plural, one {# alias already assigned to another record (ignored)} other {# aliases already assigned to other records (ignored)}}: {names}"
+    },
+    "excel": {
+      "title": "Excel workbook",
+      "description": "Import your existing customer database. Headers are recognised in French or English; only the “Client” column is required. The file is read in your browser.",
+      "choose": "Choose a workbook…",
+      "template": "Download the template",
+      "export": "Export the database",
+      "exported": "Database exported: {count, plural, one {# customer} other {# customers}}.",
+      "reading": "Reading the workbook…",
+      "readError": "This workbook cannot be read: {message}",
+      "recognized": "Recognised columns: {columns}.",
+      "recognizedSheets": "“Customers and projects reference” format recognised. Sheets read: {columns}.",
+      "dimensionHelp": "This workbook provides customers, groups, project codes, billed customers, Pennylane IDs and payment terms. VAT, frequency and first billing come from seeding (Fact_Revenue and MRR).",
+      "summary": "{customers, plural, one {# customer} other {# customers}} and {lines, plural, =0 {no billing lines} one {# billing line} other {# billing lines}} read ({rows, plural, one {# workbook row} other {# workbook rows}}).",
+      "problems": "{count, plural, one {# point to check} other {# points to check}}",
+      "problemRow": "Row {row}: {message}",
+      "moreProblems": "… and {count} more.",
+      "overwrite": "Replace values already entered",
+      "overwriteHelp": "Off: only empty cells are filled. On: the workbook is authoritative.",
+      "preview": "Preview",
+      "apply": "Import",
+      "applying": "Importing…",
+      "done": "Import finished.",
+      "noCustomers": "No customers to import.",
+      "sheetName": "Customers"
+    }
+  },
+  "history": {
+    "title": "Change history",
+    "empty": "No changes recorded.",
+    "seedDetail": "{customers} customer(s) created, {updated} completed, {lines} line(s) created",
+    "columns": {
+      "date": "Date",
+      "actor": "Author",
+      "action": "Action",
+      "detail": "Detail"
+    },
+    "actions": {
+      "customer_create": "Customer created",
+      "customer_update": "Customer updated",
+      "customer_delete": "Customer deleted",
+      "customer_merge": "Customers merged",
+      "alias_add": "Alias added",
+      "alias_remove": "Alias removed",
+      "line_create": "Line added",
+      "line_update": "Line updated",
+      "line_delete": "Line deleted",
+      "completion_save": "Billing completion",
+      "seed_apply": "Seeding or import"
+    }
+  },
+  "errors": {
+    "NAME_REQUIRED": "The customer name is required.",
+    "NAME_EXISTS": "A customer named “{name}” already exists (or this name is another customer's alias).",
+    "ALIAS_EXISTS": "“{alias}” already designates another customer.",
+    "NOT_FOUND": "Record not found: it may have been deleted. Refresh the page.",
+    "SELF_BILLABLE": "A customer cannot be its own billed customer.",
+    "VAT_INVALID": "Unreadable VAT rate: “{value}” (enter for example 20, 20% or 0.2).",
+    "STALE": "This record was changed by someone else. Close it and reopen it to see the latest version.",
+    "LINE_EXISTS": "This customer already has a line of the same type with this project code and product.",
+    "MERGE_SELF": "Choose two different records.",
+    "INVALID": "Some values are invalid: check the fields."
+  }
+}

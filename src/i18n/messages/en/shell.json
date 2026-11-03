@@ -38,6 +38,10 @@
         "title": "Payment delay prediction",
         "summary": "Statistical estimate of payment dates."
       },
+      "clients": {
+        "title": "Customer database",
+        "summary": "Customers, VAT, first billing and reference lines for MRR, PS and billing."
+      },
       "data": {
         "title": "Data sources",
         "summary": "Power BI and Pennylane connections, Fact_Revenue export."

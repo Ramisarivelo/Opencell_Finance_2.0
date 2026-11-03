@@ -54,6 +54,8 @@ describe("pagination de l'export", () => {
       "overdue_payment_date",
       "overdue_correction",
       "fae_accrual",
+      "customer",
+      "customer_billing_line",
     ]);
     for (const dataset of Object.values(EXPORT_DATASETS)) expect(dataset.orderBy.length).toBeGreaterThan(0);
   });

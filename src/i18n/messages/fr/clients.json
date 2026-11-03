@@ -1,0 +1,269 @@
+{
+  "metaTitle": "Base clients",
+  "description": "Clients, TVA, délais de paiement et lignes de facturation de référence : la source unique pour le MRR, les PS et la Base de facturation.",
+  "actions": {
+    "newCustomer": "Nouveau client"
+  },
+  "kpi": {
+    "active": "Clients actifs",
+    "activeContext": "{total} fiches au total",
+    "incomplete": "À compléter",
+    "incompleteContext": "TVA, périodicité ou première facturation manquante",
+    "duplicates": "Doublons probables",
+    "duplicatesContext": "Groupes de noms proches à relire",
+    "unmatched": "Clients du MRR sans fiche",
+    "unmatchedContext": "À créer ou à rattacher"
+  },
+  "tabs": {
+    "list": "Clients",
+    "cleanup": "Rapprochement",
+    "import": "Import et amorçage",
+    "history": "Historique"
+  },
+  "list": {
+    "search": "Rechercher un client, un alias ou un code projet…",
+    "statusAll": "Tous les statuts",
+    "onlyIncomplete": "À compléter seulement",
+    "count": "{count, plural, =0 {Aucun client} one {# client} other {# clients}}",
+    "empty": "Aucun client pour l'instant.",
+    "emptyHint": "Amorcez la base depuis Fact_Revenue et le MRR, importez un classeur Excel ou créez un client.",
+    "noMatch": "Aucun client ne correspond à ces critères.",
+    "goImport": "Amorcer la base",
+    "columns": {
+      "name": "Client",
+      "status": "Statut",
+      "billable": "Facturé à",
+      "vat": "TVA",
+      "delay": "Délai (j)",
+      "lines": "Lignes",
+      "nextBilling": "Première facturation",
+      "gaps": "À compléter"
+    },
+    "lines": "{mrr} MRR · {ps} PS",
+    "complete": "Complet"
+  },
+  "status": {
+    "prospect": "Prospect",
+    "active": "Actif",
+    "inactive": "Inactif"
+  },
+  "gaps": {
+    "vat": "TVA",
+    "firstBilling": "Première facturation",
+    "frequency": "Périodicité",
+    "projectCode": "Code projet"
+  },
+  "regimes": {
+    "standard": "Standard",
+    "export": "Export (hors UE)",
+    "intra_eu": "Intracommunautaire",
+    "reverse_charge": "Autoliquidation",
+    "exempt": "Exonéré"
+  },
+  "frequencies": {
+    "Monthly": "Mensuelle",
+    "Quarterly": "Trimestrielle",
+    "Semi-annual": "Semestrielle",
+    "Annual": "Annuelle"
+  },
+  "kinds": {
+    "mrr": "MRR",
+    "ps": "PS"
+  },
+  "lineStatus": {
+    "active": "Active",
+    "ended": "Terminée"
+  },
+  "sheet": {
+    "titleNew": "Nouveau client",
+    "description": "Une fiche par client final. Le client facturé n'est à renseigner que s'il diffère.",
+    "loading": "Chargement de la fiche…",
+    "readOnly": "Votre accès est en lecture seule : les modifications sont désactivées.",
+    "fields": {
+      "name": "Nom du client",
+      "status": "Statut",
+      "billable": "Client facturé",
+      "billableNone": "Identique au client",
+      "country": "Pays",
+      "shortCode": "Code court",
+      "shortCodeHelp": "Préfixe des codes projet (ex. ACT pour ACT-FR-COM).",
+      "groupName": "Groupe",
+      "currency": "Devise",
+      "vat": "Taux de TVA (%)",
+      "vatHelp": "Saisissez 20, 20 % ou 0,2. Vide = inconnu.",
+      "vatRegime": "Régime de TVA",
+      "regimeNone": "Non renseigné",
+      "delay": "Délai de paiement (jours)",
+      "pennylane": "Identifiant Pennylane",
+      "notes": "Notes"
+    },
+    "vatHint": "Dernière facture ({date}) : {rate} %",
+    "vatDiffers": "Écart avec la dernière facture",
+    "vatMatches": "Identique à la dernière facture",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "create": "Créer le client",
+    "created": "Client « {name} » créé.",
+    "saved": "Fiche enregistrée.",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "deleteTitle": "Supprimer ce client ?",
+    "deleteBody": "La fiche « {name} », ses alias et ses lignes de facturation de référence seront supprimés. Les versions MRR et les factures ne sont pas modifiées. Préférez le statut « Inactif » pour conserver l'historique.",
+    "deleted": "Client supprimé.",
+    "aliases": {
+      "title": "Autres noms (alias)",
+      "help": "Orthographes de ce client dans Fact_Revenue, les classeurs MRR ou Pennylane. Elles sont reconnues comme ce client.",
+      "placeholder": "Ajouter un nom…",
+      "add": "Ajouter",
+      "empty": "Aucun alias.",
+      "remove": "Retirer l'alias {alias}",
+      "sourceLabel": "Origine : {source}"
+    },
+    "lines": {
+      "title": "Lignes de facturation de référence",
+      "help": "Elles préremplissent les lignes MRR et PS et alimentent la Base de facturation : périodicité, TVA et première facturation prévue.",
+      "add": "Ajouter une ligne",
+      "empty": "Aucune ligne de facturation.",
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "removed": "Ligne supprimée.",
+      "saved": "Ligne enregistrée.",
+      "columns": {
+        "kind": "Type",
+        "project": "Code projet",
+        "product": "Produit",
+        "frequency": "Périodicité",
+        "vat": "TVA",
+        "firstBilling": "1re facturation",
+        "status": "Statut"
+      },
+      "dialog": {
+        "titleNew": "Nouvelle ligne de facturation",
+        "titleEdit": "Modifier la ligne",
+        "description": "Le code projet est le « Long code » des factures Fact_Revenue.",
+        "kind": "Type de ligne",
+        "projectCode": "Code projet (Long code)",
+        "projectName": "Nom du projet",
+        "product": "Produit",
+        "frequency": "Périodicité",
+        "frequencyNone": "Non renseignée",
+        "vat": "TVA de la ligne (%)",
+        "vatHelp": "Vide = TVA du client.",
+        "firstBilling": "Première facturation prévue",
+        "delay": "Délai de paiement (jours)",
+        "delayHelp": "Vide = délai du client.",
+        "revenueCategory": "Catégorie de revenu",
+        "dealStatus": "Deal status",
+        "status": "Statut de la ligne",
+        "notes": "Notes",
+        "save": "Enregistrer la ligne"
+      }
+    }
+  },
+  "cleanup": {
+    "duplicates": {
+      "title": "Doublons probables",
+      "description": "Fiches dont le nom ne diffère que par la forme juridique, la casse ou la ponctuation. Aucune fusion n'est automatique.",
+      "none": "Aucun doublon probable.",
+      "keep": "Conserver",
+      "mergeInto": "Fusionner dans « {name} »",
+      "confirmTitle": "Fusionner ces deux fiches ?",
+      "confirmBody": "« {from} » sera fusionnée dans « {into} » : ses lignes, ses alias et son nom (devenu alias) sont repris, puis la fiche disparaît. Cette action est irréversible.",
+      "confirm": "Fusionner",
+      "merged": "Fiches fusionnées."
+    },
+    "unmatched": {
+      "title": "Clients du MRR sans fiche",
+      "description": "Ces noms figurent dans des versions MRR mais aucune fiche ne les reconnaît.",
+      "none": "Tous les clients du MRR ont une fiche.",
+      "create": "Créer la fiche",
+      "attach": "Rattacher",
+      "attachPlaceholder": "Rattacher à un client…",
+      "attached": "« {name} » rattaché comme alias.",
+      "createdFrom": "Fiche « {name} » créée."
+    }
+  },
+  "import": {
+    "seed": {
+      "title": "Amorcer la base",
+      "description": "Crée les fiches depuis les données existantes. Une valeur déjà saisie n'est jamais écrasée : vous pouvez relancer sans risque.",
+      "sources": {
+        "billing": "Compléments de facturation saisis jusqu'ici",
+        "billingHelp": "Les saisies de « Points à compléter » (TVA, périodicité, ancrage).",
+        "facts": "Factures Fact_Revenue",
+        "factsHelp": "Un client par End customer : client facturé, TVA, délai médian, lignes par code projet et première facturation observée.",
+        "mrr": "Lignes des versions MRR",
+        "mrrHelp": "Clients, lignes de licences et de services, TVA et date de début."
+      },
+      "preview": "Aperçu",
+      "previewing": "Calcul de l'aperçu…",
+      "apply": "Appliquer l'amorçage",
+      "applying": "Amorçage en cours…",
+      "none": "Cochez au moins une source.",
+      "result": "{customers, plural, =0 {Aucun client créé} one {# client créé} other {# clients créés}}, {updated, plural, =0 {aucun complété} one {# complété} other {# complétés}}, {lines, plural, =0 {aucune ligne créée} one {# ligne créée} other {# lignes créées}}, {aliases, plural, =0 {aucun alias} one {# alias} other {# alias}}.",
+      "done": "Amorçage terminé.",
+      "conflicts": "{count, plural, one {# alias déjà attribué à une autre fiche (ignoré)} other {# alias déjà attribués à d'autres fiches (ignorés)}} : {names}"
+    },
+    "excel": {
+      "title": "Classeur Excel",
+      "description": "Importez votre base clients existante. Les en-têtes sont reconnus en français ou en anglais ; seule la colonne « Client » est obligatoire. Le fichier est lu dans votre navigateur.",
+      "choose": "Choisir un classeur…",
+      "template": "Télécharger le modèle",
+      "export": "Exporter la base",
+      "exported": "Base exportée : {count, plural, one {# client} other {# clients}}.",
+      "reading": "Lecture du classeur…",
+      "readError": "Impossible de lire ce classeur : {message}",
+      "recognized": "Colonnes reconnues : {columns}.",
+      "recognizedSheets": "Format « référentiel clients et projets » reconnu. Feuilles lues : {columns}.",
+      "dimensionHelp": "Ce classeur apporte les clients, groupes, codes projet, clients facturés, identifiants Pennylane et délais de paiement. La TVA, la périodicité et la première facturation viennent de l'amorçage (Fact_Revenue et MRR).",
+      "summary": "{customers, plural, one {# client} other {# clients}} et {lines, plural, =0 {aucune ligne de facturation} one {# ligne de facturation} other {# lignes de facturation}} lus ({rows, plural, one {# ligne} other {# lignes}} du classeur).",
+      "problems": "{count, plural, one {# point à vérifier} other {# points à vérifier}}",
+      "problemRow": "Ligne {row} : {message}",
+      "moreProblems": "… et {count} autres.",
+      "overwrite": "Remplacer les valeurs déjà saisies",
+      "overwriteHelp": "Désactivé : seules les cases vides sont complétées. Activé : le classeur fait foi.",
+      "preview": "Aperçu",
+      "apply": "Importer",
+      "applying": "Import en cours…",
+      "done": "Import terminé.",
+      "noCustomers": "Aucun client à importer.",
+      "sheetName": "Clients"
+    }
+  },
+  "history": {
+    "title": "Historique des modifications",
+    "empty": "Aucune modification enregistrée.",
+    "seedDetail": "{customers} client(s) créé(s), {updated} complété(s), {lines} ligne(s) créée(s)",
+    "columns": {
+      "date": "Date",
+      "actor": "Auteur",
+      "action": "Action",
+      "detail": "Détail"
+    },
+    "actions": {
+      "customer_create": "Client créé",
+      "customer_update": "Client modifié",
+      "customer_delete": "Client supprimé",
+      "customer_merge": "Clients fusionnés",
+      "alias_add": "Alias ajouté",
+      "alias_remove": "Alias retiré",
+      "line_create": "Ligne ajoutée",
+      "line_update": "Ligne modifiée",
+      "line_delete": "Ligne supprimée",
+      "completion_save": "Complément de facturation",
+      "seed_apply": "Amorçage ou import"
+    }
+  },
+  "errors": {
+    "NAME_REQUIRED": "Le nom du client est obligatoire.",
+    "NAME_EXISTS": "Un client nommé « {name} » existe déjà (ou ce nom est un alias d'un autre client).",
+    "ALIAS_EXISTS": "« {alias} » désigne déjà un autre client.",
+    "NOT_FOUND": "Fiche introuvable : elle a peut-être été supprimée. Actualisez la page.",
+    "SELF_BILLABLE": "Un client ne peut pas être son propre client facturé.",
+    "VAT_INVALID": "Taux de TVA illisible : « {value} » (saisissez par exemple 20, 20 % ou 0,2).",
+    "STALE": "Cette fiche a été modifiée par quelqu'un d'autre. Fermez-la puis rouvrez-la pour voir la dernière version.",
+    "LINE_EXISTS": "Ce client a déjà une ligne du même type avec ce code projet et ce produit.",
+    "MERGE_SELF": "Choisissez deux fiches différentes.",
+    "INVALID": "Certaines valeurs sont invalides : vérifiez les champs saisis."
+  }
+}

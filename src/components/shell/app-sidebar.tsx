@@ -11,6 +11,7 @@ import {
   ReceiptText,
   ShieldCheck,
   Sparkles,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +31,7 @@ const ICONS: Record<ModuleEntry["icon"], LucideIcon> = {
   "clock-alert": ClockAlert,
   sparkles: Sparkles,
   database: Database,
+  users: Users,
   "shield-check": ShieldCheck,
 };
 

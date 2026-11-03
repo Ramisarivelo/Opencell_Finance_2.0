@@ -1,6 +1,7 @@
 import type { Locale } from "./config";
 import enAccess from "./messages/en/access.json";
 import enBilling from "./messages/en/billing.json";
+import enClients from "./messages/en/clients.json";
 import enCutoff from "./messages/en/cutoff.json";
 import enMrr from "./messages/en/mrr.json";
 import enOverdue from "./messages/en/overdue.json";
@@ -8,6 +9,7 @@ import enPrediction from "./messages/en/prediction.json";
 import enShell from "./messages/en/shell.json";
 import frAccess from "./messages/fr/access.json";
 import frBilling from "./messages/fr/billing.json";
+import frClients from "./messages/fr/clients.json";
 import frCutoff from "./messages/fr/cutoff.json";
 import frMrr from "./messages/fr/mrr.json";
 import frOverdue from "./messages/fr/overdue.json";
@@ -26,6 +28,7 @@ export const MESSAGES = {
     access: enAccess,
     mrr: enMrr,
     billing: enBilling,
+    clients: enClients,
     cutoff: enCutoff,
     overdue: enOverdue,
   },
@@ -35,6 +38,7 @@ export const MESSAGES = {
     access: frAccess,
     mrr: frMrr,
     billing: frBilling,
+    clients: frClients,
     cutoff: frCutoff,
     overdue: frOverdue,
   },

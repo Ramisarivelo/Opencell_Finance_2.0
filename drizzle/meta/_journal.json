@@ -113,6 +113,20 @@
       "when": 1793109640240,
       "tag": "0015_lively_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793712834271,
+      "tag": "0016_clients_referentiel",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793713119713,
+      "tag": "0017_clients_powerbi_views",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { auditLog, faeAccrual } from "@/lib/db/schema";
 import { computePaymentDelays } from "@/modules/billing/engine/reference/invoice-reference";
 import { accountText, cleanText, isBlank, parseDate, roundMoney, toDec } from "./core/parsing";
 import type { Row } from "./core/types";
-import { buildVatReferential } from "./core/vat";
+import { buildVatReferential, type ReferentialVat, withReferentialVat } from "./core/vat";
 import { type AccrualOverride, defaultInvoiceDate, resolveAccrualDates } from "./fae/accrual-dates";
 import { computeFaeRow } from "./fae/calc";
 
@@ -110,13 +110,15 @@ export function buildPowerBiAccruals(input: {
   month: IsoMonth;
   rows: Row[];
   facts: FactRevenueLine[];
+  /** TVA de la base clients : comble uniquement les clients sans facture. */
+  referentialVat?: ReferentialVat[];
   /** Date de facturation de toutes les lignes sans saisie propre ; défaut : fin du mois suivant. */
   invoiceDate?: IsoDate | null;
   overrides?: Record<string, AccrualOverride>;
   today?: IsoDate;
 }): PowerBiAccrual[] {
   const lookup = factAttributesIndex(input.facts);
-  const referential = buildVatReferential(input.facts);
+  const referential = withReferentialVat(buildVatReferential(input.facts), input.referentialVat ?? []);
   const delays = paymentDelaysFor(input.facts, input.today);
   const fallbackDate = input.invoiceDate ?? defaultInvoiceDate(input.month);
   return input.rows.map((row, index) => {

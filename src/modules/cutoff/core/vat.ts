@@ -83,3 +83,22 @@ export function vatEntryFor(client: unknown, referential: VatReferential | undef
   if (!referential) return null;
   return referential[norm(client)] ?? null;
 }
+
+/** Taux du référentiel clients pour un nom (nom exact ou alias) : ratio exact « 0.2 ». */
+export type ReferentialVat = { name: string; rate: string };
+
+/**
+ * Complète le référentiel issu des factures avec celui de la base clients : seuls les clients SANS
+ * facture (nouveaux clients) sont ajoutés. Une facture existante l'emporte toujours sur la fiche.
+ */
+export function withReferentialVat(vat: VatReferential, entries: ReferentialVat[]): VatReferential {
+  const out: VatReferential = { ...vat };
+  for (const entry of entries) {
+    const key = norm(entry.name);
+    if (!key || out[key]) continue;
+    const ratio = ratioFromRate(entry.rate);
+    if (ratio === null) continue;
+    out[key] = { rate: ratio.toFixed(), name: entry.name, invoiceDate: null, invoiceId: null };
+  }
+  return out;
+}

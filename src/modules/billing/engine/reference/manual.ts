@@ -38,6 +38,8 @@ export type ManualCompletion = {
   values: ManualValues;
   updatedAt: string;
   updatedBy: string;
+  /** Vrai si l'entrée vient du référentiel clients (module « Clients ») : une clé « |client » vaut alors pour tout le client. */
+  referential?: boolean;
 };
 
 export const MANUAL_LABELS: Record<ManualField, string> = {

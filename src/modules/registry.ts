@@ -16,6 +16,7 @@ export type ModuleEntry = {
     | "clock-alert"
     | "sparkles"
     | "database"
+    | "users"
     | "shield-check";
   status: ModuleStatus;
   /** Visible et accessible aux administrateurs seulement. */
@@ -45,7 +46,10 @@ export const SECTIONS: ModuleSection[] = [
   },
   {
     id: "data",
-    modules: [{ key: "data", href: "/donnees", icon: "database", status: "live" }],
+    modules: [
+      { key: "clients", href: "/clients", icon: "users", status: "live" },
+      { key: "data", href: "/donnees", icon: "database", status: "live" },
+    ],
   },
   {
     id: "admin",
