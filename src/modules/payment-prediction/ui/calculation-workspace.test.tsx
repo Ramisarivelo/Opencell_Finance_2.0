@@ -11,6 +11,7 @@ const report: PaymentDelayClientReport = {
   rows: [
     {
       clientId: "acme",
+      clientLabel: "ACME SA",
       category: "Software",
       delayDays: 20,
       lowerDays: 10,
@@ -55,7 +56,7 @@ it("rend les trois KPI et le tableau client utilisés pour l'export", () => {
   expect(html).toContain("Répartition par méthode");
   expect(html).toContain("Délai médian global");
   expect(html).toContain('aria-label="Résultats des délais par client et catégorie"');
-  expect(html).toContain("acme");
+  expect(html).toContain("ACME SA");
   expect(html).toContain("Software");
   expect(html).toContain("20,0");
   expect(html).toContain("10,0");

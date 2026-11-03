@@ -214,6 +214,7 @@ export function CalculationReportView({
           value={`${f.number(counts.CLIENT_MEDIAN, 0)} · ${f.number(counts.COX, 0)} · ${f.number(counts.CATEGORY_MEDIAN, 0)} · ${f.number(counts.GLOBAL_MEDIAN, 0)}`}
           context={t("methodContext", {
             client: methods.CLIENT_MEDIAN,
+            cox: methods.COX,
             category: methods.CATEGORY_MEDIAN,
             global: methods.GLOBAL_MEDIAN,
           })}
@@ -257,7 +258,7 @@ export function CalculationReportView({
             <TableBody>
               {report.rows.map((row) => (
                 <TableRow key={`${row.clientId}\u0000${row.category ?? ""}`}>
-                  <TableCell className="font-medium text-ink">{row.clientId}</TableCell>
+                  <TableCell className="font-medium text-ink">{row.clientLabel}</TableCell>
                   <TableCell>{row.category ?? t("emptyValue")}</TableCell>
                   <TableCell className="figure text-right">{f.number(row.delayDays, 1)}</TableCell>
                   <TableCell className="figure text-right">{f.number(row.lowerDays, 1)}</TableCell>

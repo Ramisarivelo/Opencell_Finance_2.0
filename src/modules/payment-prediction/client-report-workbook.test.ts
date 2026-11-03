@@ -6,6 +6,7 @@ import { buildClientReportWorkbook } from "./export/client-report-workbook";
 const rows: ClientEstimateRow[] = [
   {
     clientId: "acme",
+    clientLabel: "ACME SA",
     category: "Software",
     delayDays: 20,
     lowerDays: 10,
@@ -17,6 +18,7 @@ const rows: ClientEstimateRow[] = [
   },
   {
     clientId: "beta",
+    clientLabel: "Beta & Fils",
     category: null,
     delayDays: 45,
     lowerDays: 35,
@@ -68,7 +70,7 @@ it("exports the same ordered client rows and visible columns", async () => {
   ]);
   expect(sheet?.getRow(2).values).toEqual([
     undefined,
-    "acme",
+    "ACME SA",
     "Software",
     20,
     10,
@@ -77,5 +79,15 @@ it("exports the same ordered client rows and visible columns", async () => {
     2,
     "Repli catégorie.",
   ]);
-  expect(sheet?.getRow(3).values).toEqual([undefined, "beta", "—", 45, 35, 55, "Médiane globale", 0, "—"]);
+  expect(sheet?.getRow(3).values).toEqual([
+    undefined,
+    "Beta & Fils",
+    "—",
+    45,
+    35,
+    55,
+    "Médiane globale",
+    0,
+    "—",
+  ]);
 });

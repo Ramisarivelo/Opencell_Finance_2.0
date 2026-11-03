@@ -38,7 +38,7 @@ export async function buildClientReportWorkbook(
   ]);
   for (const row of rows) {
     sheet.addRow([
-      safeCellText(row.clientId),
+      safeCellText(row.clientLabel),
       safeCellText(row.category ?? labels.empty),
       row.delayDays,
       row.lowerDays,

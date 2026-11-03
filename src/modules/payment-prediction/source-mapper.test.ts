@@ -223,6 +223,8 @@ describe("T03 — grain facture et source PostgreSQL", () => {
     expect(out.rows[0].eventId).toBe(out.rows[1].eventId);
     expect(out.collapsed).toBe(1);
     expect(dedupeDatabaseForecast([{ ...base, Scenario: "WC", "Payment status": null }]).rows).toEqual([]);
+    // Le nom saisi est conservé pour l'affichage ; l'identité reste normalisée.
+    expect(out.rows[0]).toMatchObject({ clientId: "acme", clientLabel: "Acme" });
   });
   it("contrôle les sources historiques, scénarios et doublons", async () => {
     const { databaseSourceCoverage } = await import("./source-mapper");

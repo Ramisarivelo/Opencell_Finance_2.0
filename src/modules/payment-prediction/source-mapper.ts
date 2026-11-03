@@ -431,6 +431,8 @@ export type DatabaseHistoryInvoice = {
   lineCount: number;
 };
 export type DatabaseForecastEvent = {
+  /** Nom du client tel que saisi (End customer), pour l'affichage. */
+  clientLabel?: string;
   eventId: string;
   scenario: string;
   clientId: string;
@@ -511,6 +513,7 @@ export function dedupeDatabaseForecast(rows: RawRow[]): { rows: DatabaseForecast
       eventId,
       scenario,
       clientId,
+      clientLabel: databaseText(row["End customer"]) ?? clientId,
       invoiceId: databaseText(row["Invoice ID"]),
       invoiceDate,
       revenueCategory: databaseText(row["Revenue category"]),

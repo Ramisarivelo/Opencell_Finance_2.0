@@ -7,6 +7,7 @@ vi.mock("@/modules/payment-prediction/database-source", () => ({
 }));
 
 import { maxDuration, POST } from "@/app/api/prediction/calculate/route";
+import { PredictionSourceError } from "@/modules/payment-prediction/errors";
 
 const editor = { email: "editor@synthetic.example", role: "editor" };
 const origin = "https://bios.synthetic.invalid";
@@ -125,4 +126,20 @@ it("masque les détails techniques des erreurs de base", async () => {
   expect(await response.json()).toEqual({
     error: "Le calcul n'a pas pu être effectué. Réessayez plus tard.",
   });
+});
+
+it.each([
+  ["FACT_REVENUE_MISSING", 422, "Aucun instantané Fact_Revenue"],
+  ["FORECAST_NOT_PUBLISHED", 422, "Aucune facturation prévisionnelle"],
+  ["SOURCE_CHANGED", 409, "actualisé pendant la lecture"],
+])("explique en français l'état des données (%s) sans code technique", async (code, status, text) => {
+  mocks.source.mockRejectedValueOnce(
+    new PredictionSourceError(code, "Message interne.", "Relancer l'action."),
+  );
+  const response = await POST(post());
+  expect(response.status).toBe(status);
+  const body = (await response.json()) as { error: string };
+  expect(body.error).toContain(text);
+  expect(body.error).toContain("Relancer l'action.");
+  expect(body.error).not.toContain(code);
 });

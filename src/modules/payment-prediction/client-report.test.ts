@@ -7,6 +7,7 @@ const prediction = (patch: Partial<PaymentDelayPrediction> = {}): PaymentDelayPr
   scenario: "BC",
   invoiceId: "forecast-1",
   clientId: "acme",
+  clientLabel: "ACME SA",
   revenueCategory: "Software",
   delayDays: 20,
   interval: { lowerDays: 10, upperDays: 30, level: 0.5 },
@@ -66,5 +67,38 @@ describe("rapport client de prévision", () => {
         prediction({ scenario: "SF", delayDays: 21 }),
       ]),
     ).toThrow("Les scénarios d'un même événement ont des estimations différentes.");
+  });
+
+  it("rapporte la médiane des estimations Cox d'un même client sans lever d'erreur", () => {
+    const cox = (eventId: string, delayDays: number, lowerDays: number, upperDays: number) =>
+      prediction({
+        eventId,
+        method: "COX",
+        delayDays,
+        interval: { lowerDays, upperDays, level: 0.5 },
+        reason: "Comportement client en évolution ; estimation Cox.",
+      });
+    const report = buildPaymentDelayReport([
+      cox("jan", 40, 28, 56),
+      cox("feb", 49, 35, 63),
+      cox("mar", 56, 42, 70),
+    ]);
+    expect(report.rows).toHaveLength(1);
+    expect(report.rows[0]).toMatchObject({
+      method: "COX",
+      delayDays: 49,
+      lowerDays: 35,
+      upperDays: 63,
+      eventCount: 3,
+    });
+    expect(report.summary.methodCounts.COX).toBe(1);
+  });
+
+  it("sépare les méthodes d'un même client et d'une même catégorie", () => {
+    const report = buildPaymentDelayReport([
+      prediction({ eventId: "a", method: "COX", delayDays: 40 }),
+      prediction({ eventId: "b", method: "CATEGORY_MEDIAN", delayDays: 20 }),
+    ]);
+    expect(report.rows.map((row) => row.method).sort()).toEqual(["CATEGORY_MEDIAN", "COX"]);
   });
 });

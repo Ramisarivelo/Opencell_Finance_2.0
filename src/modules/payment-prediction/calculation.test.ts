@@ -58,7 +58,7 @@ describe("calcul pur des délais de paiement", () => {
     expect(result[0].interval).not.toBeNull();
   });
 
-  it("n'utilise pas Cox et ignore les conditions de paiement dans le repli catégorie", () => {
+  it("ignore les conditions de paiement dans le repli catégorie", () => {
     const historical = [...sample("acme", [10, 20, 30, 40]), ...sample("other", [15, 25, 35, 45, 55])];
     const result = estimate(historical, [
       forecast({ paymentTerms: "30 jours" }),
@@ -137,16 +137,44 @@ describe("calcul pur des délais de paiement", () => {
     }
   });
 
-  it("sélectionne Cox uniquement pour un client sous le seuil avec évolution", () => {
+  it("sélectionne Cox pour un client sous le seuil dont le délai récent évolue d'au moins 7 jours", () => {
     const historical = [
-      history("old", "acme", 10),
-      history("recent-1", "acme", 10),
+      history("old", "acme", 10, CATEGORY, { invoiceDate: "2024-01-01", datePaid: "2024-01-11" }),
+      history("recent-1", "acme", 30),
       history("recent-2", "acme", 50),
       history("recent-3", "acme", 50),
+      ...sample("other", [15, 25, 35, 45, 55]),
     ];
     const result = estimate(historical);
     expect(result[0].method).toBe("COX");
+    expect(result[0].paymentCount).toBe(4);
     expect(result[0].interval.lowerDays).toBeLessThanOrEqual(result[0].delayDays);
     expect(result[0].delayDays).toBeLessThanOrEqual(result[0].interval.upperDays);
+  });
+
+  it("n'utilise pas Cox sans évolution ni avec moins de trois paiements récents", () => {
+    const stable = [...sample("acme", [10, 10, 50, 50]), ...sample("other", [15, 25, 35, 45, 55])];
+    expect(estimate(stable)[0].method).toBe("CATEGORY_MEDIAN");
+    const fewRecent = [
+      history("old-1", "acme", 10, CATEGORY, { invoiceDate: "2024-01-01", datePaid: "2024-01-11" }),
+      history("old-2", "acme", 10, CATEGORY, { invoiceDate: "2024-02-01", datePaid: "2024-02-11" }),
+      history("recent-1", "acme", 80),
+      history("recent-2", "acme", 80),
+      ...sample("other", [15, 25, 35, 45, 55]),
+    ];
+    expect(estimate(fewRecent)[0].method).toBe("CATEGORY_MEDIAN");
+  });
+
+  it("repli global quand la catégorie du prévisionnel est absente, même avec évolution", () => {
+    const historical = [
+      history("old", "acme", 10, CATEGORY, { invoiceDate: "2024-01-01", datePaid: "2024-01-11" }),
+      history("recent-1", "acme", 30),
+      history("recent-2", "acme", 50),
+      history("recent-3", "acme", 50),
+      ...sample("other", [15, 25, 35, 45, 55]),
+    ];
+    const result = estimate(historical, [forecast({ revenueCategory: null })]);
+    expect(result[0].method).toBe("GLOBAL_MEDIAN");
+    expect(result[0].reason).toContain("Catégorie");
   });
 });

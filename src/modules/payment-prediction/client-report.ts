@@ -4,6 +4,7 @@ import type { PaymentDelayPrediction } from "./calculation";
 
 export type ClientEstimateRow = {
   clientId: string;
+  clientLabel: string;
   category: string | null;
   delayDays: number;
   lowerDays: number;
@@ -30,6 +31,7 @@ export const PaymentDelayClientReportSchema = z.object({
   rows: z.array(
     z.strictObject({
       clientId: z.string().min(1),
+      clientLabel: z.string().min(1),
       category: z.string().nullable(),
       delayDays: z.number().finite().nonnegative(),
       lowerDays: z.number().finite().nonnegative(),
@@ -86,40 +88,42 @@ export function buildPaymentDelayReport(predictions: readonly PaymentDelayPredic
     if (!existing) events.set(prediction.eventId, prediction);
   }
 
-  const groups = new Map<string, ClientEstimateRow>();
+  // Une ligne par client, catégorie et méthode. Les médianes et le repli sont identiques pour toutes
+  // les factures d'un groupe ; Cox dépend de la date de la facture, on en rapporte alors la médiane.
+  const grouped = new Map<string, PaymentDelayPrediction[]>();
   for (const prediction of events.values()) {
-    const categoryKey = norm(prediction.revenueCategory);
-    const key = JSON.stringify([prediction.clientId, categoryKey]);
-    const existing = groups.get(key);
-    if (existing) {
-      if (
-        existing.delayDays !== prediction.delayDays ||
-        existing.lowerDays !== prediction.interval.lowerDays ||
-        existing.upperDays !== prediction.interval.upperDays ||
-        existing.method !== prediction.method ||
-        existing.paymentCount !== prediction.paymentCount ||
-        existing.reason !== prediction.reason
-      )
-        throw new Error("Les estimations d'un même client et d'une même catégorie sont incohérentes.");
-      existing.eventCount += 1;
-      continue;
-    }
+    const key = JSON.stringify([prediction.clientId, norm(prediction.revenueCategory), prediction.method]);
+    grouped.set(key, [...(grouped.get(key) ?? []), prediction]);
+  }
+  const groups = new Map<string, ClientEstimateRow>();
+  for (const [key, members] of grouped) {
+    const first = members[0];
+    if (first.method !== "COX" && members.some((member) => signature(member) !== signature(first)))
+      throw new Error("Les estimations d'un même client et d'une même catégorie sont incohérentes.");
     groups.set(key, {
-      clientId: prediction.clientId,
-      category: prediction.revenueCategory,
-      delayDays: prediction.delayDays,
-      lowerDays: prediction.interval.lowerDays,
-      upperDays: prediction.interval.upperDays,
-      method: prediction.method,
-      paymentCount: prediction.paymentCount,
-      reason: prediction.reason,
-      eventCount: 1,
+      clientId: first.clientId,
+      clientLabel: first.clientLabel,
+      category: first.revenueCategory,
+      delayDays: first.method === "COX" ? (median(members.map((m) => m.delayDays)) ?? 0) : first.delayDays,
+      lowerDays:
+        first.method === "COX"
+          ? (median(members.map((m) => m.interval.lowerDays)) ?? 0)
+          : first.interval.lowerDays,
+      upperDays:
+        first.method === "COX"
+          ? (median(members.map((m) => m.interval.upperDays)) ?? 0)
+          : first.interval.upperDays,
+      method: first.method,
+      paymentCount: first.paymentCount,
+      reason: first.reason,
+      eventCount: members.length,
     });
   }
 
   const rows = [...groups.values()].sort(
     (a, b) =>
-      a.clientId.localeCompare(b.clientId, "fr") || (a.category ?? "").localeCompare(b.category ?? "", "fr"),
+      a.clientLabel.localeCompare(b.clientLabel, "fr") ||
+      (a.category ?? "").localeCompare(b.category ?? "", "fr"),
   );
   const methodCounts = {
     CLIENT_MEDIAN: 0,

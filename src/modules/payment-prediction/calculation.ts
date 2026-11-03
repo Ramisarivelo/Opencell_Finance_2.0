@@ -6,6 +6,9 @@ import type { DatabaseForecastEvent, DatabaseHistoryInvoice } from "./source-map
 export const PAYMENT_DELAY_RULES = {
   minClientPayments: 5,
   minCategoryPayments: 5,
+  /** Évolution : au moins trois paiements dans les 365 jours précédant l'arrêté. */
+  minRecentPaymentsForEvolution: 3,
+  evolutionThresholdDays: 7,
   intervalLevel: 0.5,
 } as const;
 
@@ -22,6 +25,7 @@ export type PaymentDelayPrediction = {
   scenario: string;
   invoiceId: string | null;
   clientId: string;
+  clientLabel: string;
   revenueCategory: string | null;
   delayDays: number;
   interval: PaymentDelayInterval;
@@ -49,7 +53,7 @@ export type PaymentDelayReference = {
   byCategory: Record<string, PaymentDelayDistribution>;
 };
 
-type EligibleInvoice = {
+export type EligibleInvoice = {
   clientId: string;
   invoiceId: string;
   invoiceDate: string;
@@ -136,13 +140,12 @@ function distribution(values: readonly number[]): PaymentDelayDistribution {
 }
 
 /** Référentiel partagé par billing, cut-off et la prédiction à la demande. */
-export function buildPaymentDelayReference({
-  closingDate,
-  historicalInvoices,
-}: HistoryInput): PaymentDelayReference {
-  if (!isIsoDate(closingDate)) throw new Error("La date d'arrêté est invalide.");
+export function buildPaymentDelayReference(input: HistoryInput): PaymentDelayReference {
+  if (!isIsoDate(input.closingDate)) throw new Error("La date d'arrêté est invalide.");
+  return referenceFromInvoices(uniquePaidInvoices(input));
+}
 
-  const invoices = uniquePaidInvoices({ closingDate, historicalInvoices });
+function referenceFromInvoices(invoices: readonly EligibleInvoice[]): PaymentDelayReference {
   const globalValues = invoices.map((invoice) => invoice.delayDays);
   const byClientValues = new Map<string, number[]>();
   const byCategoryValues = new Map<string, number[]>();
@@ -182,7 +185,8 @@ export function calculatePaymentDelays({
   );
   if (forecasts.length === 0) return { closingDate, predictions: [] };
 
-  const reference = buildPaymentDelayReference({ closingDate, historicalInvoices });
+  const paidInvoices = uniquePaidInvoices({ closingDate, historicalInvoices });
+  const reference = referenceFromInvoices(paidInvoices);
   const globalDistribution = reference.global;
   if (!globalDistribution) throw new Error("Aucun paiement historique qualifié à la date d'arrêté.");
 
@@ -196,17 +200,11 @@ export function calculatePaymentDelays({
     let confidence: PaymentDelayPrediction["confidence"];
     let reason: string | null;
 
-    const coxProfile = coxFeatures(
-      historicalInvoices,
-      clientId,
-      event.revenueCategory,
-      event.invoiceDate,
-      closingDate,
-    );
+    const coxProfile = coxFeatures(paidInvoices, clientId, category || null, event.invoiceDate, closingDate);
     const coxEligible =
       (client?.paymentCount ?? 0) < PAYMENT_DELAY_RULES.minClientPayments &&
-      coxProfile.client_n_prior_observed >= 3 &&
-      Math.abs(coxProfile.client_prior_delay_trend) >= 7;
+      coxProfile.client_recent_n_observed >= PAYMENT_DELAY_RULES.minRecentPaymentsForEvolution &&
+      Math.abs(coxProfile.client_prior_delay_trend) >= PAYMENT_DELAY_RULES.evolutionThresholdDays;
     const cox = coxEligible ? predictCox(coxProfile) : null;
     if (cox) {
       method = "COX";
@@ -245,6 +243,7 @@ export function calculatePaymentDelays({
       scenario: event.scenario,
       invoiceId: event.invoiceId,
       clientId,
+      clientLabel: event.clientLabel?.trim() || clientId,
       revenueCategory: event.revenueCategory,
       delayDays: estimate.delayDays,
       interval: {

@@ -52,7 +52,7 @@ Les conditions de paiement ne participent pas au regroupement. Les replis sont, 
 2. médiane `Revenue category` si la catégorie atteint 5 factures payées ;
 3. médiane globale si la catégorie est absente ou sous le seuil.
 
-Le quantile est linéaire, équivalent à `numpy.quantile(..., method="linear")` : la position est `(n - 1) × p`, avec interpolation entre les observations voisines. P25, médiane et P75 utilisent la même population historique. Cox n’est pas utilisé dans la mise en service initiale ; son usage reste conditionné aux validations décrites en T04/T05.
+Le quantile est linéaire, équivalent à `numpy.quantile(..., method="linear")` : la position est `(n - 1) × p`, avec interpolation entre les observations voisines. P25, médiane et P75 utilisent la même population historique. Cox est actif pour le périmètre décrit en §2.2 (moins de cinq paiements, évolution d’au moins 7 jours, au moins trois paiements récents) ; ailleurs, les médianes s’appliquent.
 
 ### 2.4 Scénarios
 
@@ -143,9 +143,9 @@ Produire un JSON versionné contenant les coefficients, la survie de base, les v
 
 ### T06 — Sélecteur hybride et replis
 
-Pour la mise en service initiale, router vers la médiane client dès cinq paiements ; sinon, utiliser la catégorie de revenu seule si elle a au moins cinq observations, puis la médiane globale. Normaliser le client avec `norm(endCustomer)` et ne pas dépendre d’un annuaire JSON. Les conditions de paiement et le segment détaillé ne modifient pas le repli. Cox n’est pas appelé tant que T05 n’a pas établi une cohorte évaluable, une comparaison contre le repli et la parité d’un artefact réel ; toute activation ultérieure exige une approbation séparée.
+Pour la mise en service initiale, router vers la médiane client dès cinq paiements ; sinon, utiliser la catégorie de revenu seule si elle a au moins cinq observations, puis la médiane globale. Normaliser le client avec `norm(endCustomer)` et ne pas dépendre d’un annuaire JSON. Les conditions de paiement et le segment détaillé ne modifient pas le repli. Cox est appelé pour le seul périmètre de §2.2, avec l’artefact `src/modules/payment-prediction/artifacts/cox-serving.json` ; si Cox ne peut pas calculer (variable manquante, courbe sans passage sous 0,5), le routage retombe sur la catégorie puis le global. La décision de l’activer est celle du responsable produit (30/10/2026) ; la mesure de Cox contre le repli sur son périmètre reste à archiver (T04) et doit être suivie chaque mois (T10).
 
-**Validation :** tests des seuils client/catégorie, du repli global, de l’absence de Cox, de la normalisation client, du dédoublonnage des factures et de l’égalité entre scénarios. Le routage de production et le helper de configuration appliquent les mêmes règles client → catégorie seule → global ; le helper ne peut plus sélectionner Cox. La partie Cox reste bloquée par T05.
+**Validation :** tests des seuils client/catégorie, du repli global, de l’absence de Cox, de la normalisation client, du dédoublonnage des factures et de l’égalité entre scénarios. Le routage de production applique client → Cox (périmètre §2.2) → catégorie seule → global. Pour un même client, la ligne de synthèse d’une méthode Cox rapporte la médiane des estimations de ses factures, car Cox dépend de la date de facture.
 
 ### T07 — Fourchette P25–P75 et persistance
 
