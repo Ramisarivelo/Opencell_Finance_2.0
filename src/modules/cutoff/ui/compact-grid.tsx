@@ -15,10 +15,12 @@ import { localizeSource } from "./localize";
 const PAGE_SIZE = 100;
 const NUMERIC = new Set(["money", "rate", "percentage", "integer", "ratio"]);
 
-const DOT: Record<string, string> = {
-  valide: "bg-success",
-  valide_avertissement: "bg-warning",
-  invalide: "bg-destructive",
+/** Liseré gauche de la ligne : rien quand tout va bien, la couleur du problème sinon. */
+const EDGE: Record<string, string | undefined> = {
+  valide_avertissement: "var(--warning)",
+  invalide: "var(--destructive)",
+  exclue: "var(--muted-foreground)",
+  sans_pca: "var(--muted-foreground)",
 };
 
 /** Une ligne affichée : le moteur dont elle relève, ses valeurs saisies et calculées, ses actions. */
@@ -47,8 +49,8 @@ export type GridColumn = {
 };
 
 /**
- * Grille de saisie qui tient dans la largeur du cadre : colonnes à largeur proportionnelle,
- * dates superposées, et le reste (compte, raisons, source…) dans un détail repliable par ligne.
+ * Grille de saisie façon tableur, qui tient dans la largeur du cadre : champs transparents jusqu'au
+ * survol, dates superposées, et le reste (compte, raisons, source…) dans un détail repliable par ligne.
  */
 export function CompactGrid({
   items,
@@ -70,69 +72,81 @@ export function CompactGrid({
   const visible = items.slice(start, start + PAGE_SIZE);
   const inGrid = new Set(columns.flatMap((c) => c.keys));
   const collapsed = new Set(columns.filter((c) => c.collapseBelow).flatMap((c) => c.keys));
-  const span = columns.length + 2 + (showType ? 1 : 0);
-
-  function cell(item: GridItem, key: string, compact: boolean) {
-    const def = item.engine.columns.find((c) => c.key === key);
-    if (!def) return null;
-    return <Value key={key} item={item} def={def} compact={compact} disabled={disabled} f={f} t={t} />;
-  }
+  const span = columns.length + 1 + (showType ? 1 : 0);
 
   return (
     <div>
-      <div className="max-h-[62vh] overflow-y-auto overflow-x-hidden">
-        <table className="w-full table-fixed border-collapse text-sm">
-          <thead className="sticky top-0 z-10 bg-card text-left text-xs text-muted-foreground">
-            <tr className="border-b border-ink/15">
-              <th className="w-9 px-2 py-2" />
-              {showType && <th className="w-14 px-1 py-2 font-medium">{t("closing.grid.type")}</th>}
-              {columns.map((c) => (
+      <div data-scroll="" className="max-h-[64vh] overflow-y-auto overflow-x-clip">
+        <table className="data-table table-fixed">
+          <thead>
+            <tr>
+              {showType && <th className="w-16 pl-4">{t("closing.grid.type")}</th>}
+              {columns.map((c, n) => (
                 <th
                   key={c.id}
                   style={c.width ? { width: c.width } : undefined}
                   className={cn(
-                    "px-1 py-2 font-medium",
                     NUMERIC.has(firstKind(items, c.keys[0])) && "text-right",
                     c.collapseBelow && "hidden xl:table-cell",
+                    n === 0 && !showType && "pl-4",
                   )}
                 >
                   {c.labelKey ? t(c.labelKey) : columnLabel(t, c.keys[0])}
                 </th>
               ))}
-              <th className="w-[72px] px-1 py-2" />
+              <th className="w-[76px]">
+                <span className="sr-only">{t("columns.actions")}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {visible.map((item) => {
+            {visible.map((item, offset) => {
               const expanded = open === item.id;
-              const status = DOT[item.status] ? item.status : "vide";
+              const edge = EDGE[item.status];
+              const statusLabel = t(
+                `grid.statuses.${EDGE[item.status] || item.status === "valide" ? item.status : "vide"}`,
+              );
               const detail = item.engine.columns.filter((c) => !inGrid.has(c.key) || collapsed.has(c.key));
               return (
                 <Fragment key={item.id}>
-                  <tr className={cn("border-b border-border align-top", expanded && "bg-muted/40")}>
-                    <td className="px-2 pt-3.5">
-                      <span
-                        role="img"
-                        aria-label={t(`grid.statuses.${status}`)}
-                        title={t(`grid.statuses.${status}`)}
-                        className={cn("block size-2.5 rounded-full", DOT[status] ?? "bg-muted-foreground/40")}
-                      />
-                    </td>
+                  <tr aria-expanded={expanded} title={statusLabel}>
                     {showType && (
-                      <td className="px-1 pt-2.5">
+                      <td className="pl-4" style={edge ? { boxShadow: `inset 3px 0 0 ${edge}` } : undefined}>
                         <Badge variant={item.type === "AAE" ? "warning" : "brand"}>{item.type}</Badge>
+                        <span className="sr-only">{statusLabel}</span>
                       </td>
                     )}
-                    {columns.map((c) => (
+                    {columns.map((c, n) => (
                       <td
                         key={c.id}
-                        className={cn("space-y-1 px-1 py-1.5", c.collapseBelow && "hidden xl:table-cell")}
+                        style={
+                          n === 0 && !showType && edge ? { boxShadow: `inset 3px 0 0 ${edge}` } : undefined
+                        }
+                        className={cn(
+                          "px-1 py-1",
+                          c.keys.length > 1 && "space-y-0.5",
+                          c.collapseBelow && "hidden xl:table-cell",
+                          n === 0 && !showType && "pl-3",
+                        )}
                       >
-                        {c.keys.map((key) => cell(item, key, c.keys.length > 1))}
+                        {c.keys.map((key) => {
+                          const def = item.engine.columns.find((d) => d.key === key);
+                          return def ? (
+                            <Value
+                              key={key}
+                              item={item}
+                              def={def}
+                              stacked={c.keys.length > 1}
+                              disabled={disabled}
+                              f={f}
+                              t={t}
+                            />
+                          ) : null;
+                        })}
                       </td>
                     ))}
-                    <td className="px-1 pt-1.5">
-                      <div className="flex justify-end gap-0.5">
+                    <td className="px-1 py-1">
+                      <div className="flex justify-end gap-0.5 pr-2">
                         <Button
                           variant="ghost"
                           size="icon-sm"
@@ -149,7 +163,8 @@ export function CompactGrid({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={t("grid.delete", { line: start + visible.indexOf(item) + 1 })}
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={t("grid.delete", { line: start + offset + 1 })}
                           title={t("closing.grid.remove")}
                           disabled={disabled}
                           onClick={item.onDelete}
@@ -160,9 +175,9 @@ export function CompactGrid({
                     </td>
                   </tr>
                   {expanded && (
-                    <tr className="border-b border-border bg-muted/40">
-                      <td colSpan={span} className="px-4 pb-4 pt-2">
-                        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <tr aria-expanded>
+                      <td colSpan={span} className="px-4 pt-1 pb-4">
+                        <div className="grid gap-x-4 gap-y-3 rounded-lg border border-border p-3 sm:grid-cols-2 lg:grid-cols-4">
                           {detail.map((def) => (
                             <div
                               key={def.key}
@@ -173,7 +188,7 @@ export function CompactGrid({
                               title={def.help}
                             >
                               {columnLabel(t, def.key)}
-                              <Value item={item} def={def} compact={false} disabled={disabled} f={f} t={t} />
+                              <Value item={item} def={def} stacked={false} disabled={disabled} f={f} t={t} />
                             </div>
                           ))}
                         </div>
@@ -219,46 +234,51 @@ function firstKind(items: GridItem[], key: string): string {
 function Value({
   item,
   def,
-  compact,
+  stacked,
   disabled,
   f,
   t,
 }: {
   item: GridItem;
   def: ColumnDef;
-  compact: boolean;
+  stacked: boolean;
   disabled: boolean;
   f: ReturnType<typeof useFormat>;
   t: ReturnType<typeof useTranslations>;
 }) {
   const numeric = NUMERIC.has(def.kind);
-  const label = columnLabel(t as never, def.key);
   if (def.calculated || def.readOnly) {
     const value = item.computed[def.key];
     return (
       <span
         title={value ?? undefined}
         className={cn(
-          "block truncate px-2 py-1.5",
+          "block truncate px-2",
+          stacked ? "py-0.5 text-xs" : "py-1.5",
           numeric ? "figure text-right" : "text-muted-foreground",
-          def.key === "TTC" && "font-semibold text-foreground",
+          def.key === "TTC" || def.key === "PCA bilan" ? "font-semibold text-ink" : numeric && "text-ink-2",
         )}
       >
         {def.kind === "money"
           ? f.number(value)
           : def.key === "Source"
-            ? localizeSource(t as never, value)
+            ? localizeSource(t, value)
             : (value ?? "—")}
       </span>
     );
   }
   return (
     <Input
-      aria-label={`${label} · ${item.type ?? ""} ${item.id}`.replace(/\s+/g, " ").trim()}
-      className={cn("h-8 px-2 text-[13px]", numeric && "figure text-right", compact && "h-7 text-xs")}
+      aria-label={columnLabel(t, def.key)}
+      className={cn(
+        "px-2 text-[13px]",
+        stacked ? "h-6 text-xs" : "h-8",
+        numeric && "figure text-right",
+        def.key === "Client" && "font-medium",
+      )}
       disabled={disabled}
       value={item.row[def.key] ?? ""}
-      placeholder={def.kind === "date" ? "AAAA-MM-JJ" : def.placeholder}
+      placeholder={def.kind === "date" ? t("closing.grid.datePlaceholder") : def.placeholder}
       onChange={(e) => item.onEdit(def.key, e.target.value)}
     />
   );

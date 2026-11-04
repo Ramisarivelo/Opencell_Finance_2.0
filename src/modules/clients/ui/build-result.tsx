@@ -42,29 +42,27 @@ export function StatsView({ stats }: { stats: ApplyStats }) {
   ] as const;
   return (
     <div className="space-y-2">
-      <table className="w-full max-w-lg text-sm">
+      <table className="data-table max-w-lg">
         <caption className="sr-only">{t("build.stats.caption")}</caption>
         <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
-            <th scope="col" className="py-1 pr-3 font-medium">
+          <tr>
+            <th scope="col">
               <span className="sr-only">{t("build.stats.what")}</span>
             </th>
-            <th scope="col" className="px-3 py-1 text-right font-medium">
+            <th scope="col" className="text-right">
               {t("build.stats.created")}
             </th>
-            <th scope="col" className="py-1 pl-3 text-right font-medium">
+            <th scope="col" className="text-right">
               {t("build.stats.updated")}
             </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key} className="border-b border-border/50 last:border-0">
-              <th scope="row" className="py-1 pr-3 text-left font-normal text-ink">
-                {t(`build.stats.${row.key}`)}
-              </th>
-              <td className="figure px-3 py-1 text-right">{f.number(row.created, 0)}</td>
-              <td className="figure py-1 pl-3 text-right">{f.number(row.updated, 0)}</td>
+            <tr key={row.key}>
+              <td className="text-ink">{t(`build.stats.${row.key}`)}</td>
+              <td className="figure text-right">{f.number(row.created, 0)}</td>
+              <td className="figure text-right">{f.number(row.updated, 0)}</td>
             </tr>
           ))}
         </tbody>

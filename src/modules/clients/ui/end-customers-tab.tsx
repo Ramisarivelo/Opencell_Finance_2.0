@@ -12,7 +12,7 @@ import { norm } from "@/lib/core/text";
 import { cn } from "@/lib/utils";
 import { END_STATUSES, type EndCustomerStatus, type EndCustomerSummary } from "../core/types";
 import { END_STATUS_VARIANT, FIELD } from "./shared";
-import { STICKY_HEAD, StickyTable } from "./sticky-table";
+import { StickyTable } from "./sticky-table";
 
 const MAX_PILLS = 4;
 
@@ -135,18 +135,21 @@ export function EndCustomersTab({
       ) : rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("endCustomers.noMatch")}</p>
       ) : (
-        <StickyTable caption={t("endCustomers.caption")} tableClassName="min-w-[1100px]">
+        <StickyTable caption={t("endCustomers.caption")} tableClassName="table-fixed">
           <TableHeader>
-            <TableRow className="border-b-0 hover:bg-transparent">
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.name")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.status")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.shortCode")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.group")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.country")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.billable")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.codes")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.lines")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("endCustomers.columns.gaps")}</TableHead>
+            <TableRow>
+              <TableHead className="w-[22%]">{t("endCustomers.columns.name")}</TableHead>
+              <TableHead className="w-[10%]">{t("endCustomers.columns.status")}</TableHead>
+              <TableHead className="w-[12%]">
+                {t("endCustomers.columns.shortCode")} / {t("endCustomers.columns.group")}
+              </TableHead>
+              <TableHead className="hidden w-[7%] lg:table-cell">
+                {t("endCustomers.columns.country")}
+              </TableHead>
+              <TableHead className="w-[16%]">{t("endCustomers.columns.billable")}</TableHead>
+              <TableHead>{t("endCustomers.columns.codes")}</TableHead>
+              <TableHead className="w-[10%]">{t("endCustomers.columns.lines")}</TableHead>
+              <TableHead className="w-[10%]">{t("endCustomers.columns.gaps")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -155,7 +158,7 @@ export function EndCustomersTab({
                 <TableCell>
                   <button
                     type="button"
-                    className="block max-w-[260px] truncate text-left font-medium text-ink hover:underline"
+                    className="block max-w-full truncate text-left font-medium text-ink hover:underline"
                     onClick={(event) => {
                       event.stopPropagation();
                       onOpen(customer.id);
@@ -165,7 +168,7 @@ export function EndCustomersTab({
                   </button>
                   {customer.aliasNames.length > 0 && (
                     <div
-                      className="max-w-[260px] truncate text-xs text-muted-foreground"
+                      className="max-w-full truncate text-xs text-muted-foreground"
                       title={customer.aliasNames.join(", ")}
                     >
                       {customer.aliasNames.join(", ")}
@@ -177,10 +180,20 @@ export function EndCustomersTab({
                     {t(`status.${customer.status}`)}
                   </Badge>
                 </TableCell>
-                <TableCell className="figure">{customer.shortCode ?? "—"}</TableCell>
-                <TableCell>{customer.groupName ?? "—"}</TableCell>
-                <TableCell>{customer.country ?? "—"}</TableCell>
-                <TableCell>{customer.billableName ?? "—"}</TableCell>
+                <TableCell>
+                  <div className="figure">{customer.shortCode ?? "—"}</div>
+                  {customer.groupName && (
+                    <div className="truncate text-xs text-muted-foreground" title={customer.groupName}>
+                      {customer.groupName}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="hidden lg:table-cell">{customer.country ?? "—"}</TableCell>
+                <TableCell>
+                  <span className="line-clamp-2" title={customer.billableName ?? undefined}>
+                    {customer.billableName ?? "—"}
+                  </span>
+                </TableCell>
                 <TableCell>
                   <CodePills codes={customer.codes} />
                 </TableCell>

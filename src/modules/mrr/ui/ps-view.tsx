@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -23,6 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
@@ -272,26 +279,27 @@ export function PsView({
           />
         </div>
       )}
-      <div className="overflow-x-auto">
-        <Table className="min-w-[1180px]">
+      <div className="overflow-hidden rounded-lg border border-[var(--table-line)]">
+        {/* Client, projet et sous-catégorie superposés : les douze mois tiennent dans la largeur. */}
+        <Table className="table-fixed [&_.figure]:text-[11.5px] [&_td]:px-1.5 [&_th]:px-1.5">
           <TableHeader>
             <TableRow>
-              <TableHead className="sticky left-0 z-10 min-w-40 bg-card">{t("ps.client")}</TableHead>
-              <TableHead className="min-w-36">{t("ps.project")}</TableHead>
-              <TableHead className="min-w-36">{t("ps.subCategory")}</TableHead>
+              <TableHead className="w-[20%]">
+                {t("ps.client")}
+                <span className="block font-normal">
+                  {t("ps.project")} · {t("ps.subCategory")}
+                </span>
+              </TableHead>
               {months.map((month) => (
                 <TableHead
                   key={month}
-                  className={cn(
-                    "w-[72px] text-right whitespace-nowrap",
-                    month <= closing && "text-muted-foreground",
-                  )}
+                  className={cn("text-right", month <= closing && "text-muted-foreground")}
                 >
                   {shortMonth(month)}
                 </TableHead>
               ))}
-              <TableHead className="w-24 text-right">{t("ps.total", { year })}</TableHead>
-              <TableHead className="w-28 text-right">
+              <TableHead className="w-[7%] text-right">{t("ps.total", { year })}</TableHead>
+              <TableHead className="w-10 text-right">
                 <span className="sr-only">{t("ps.actions")}</span>
               </TableHead>
             </TableRow>
@@ -301,13 +309,16 @@ export function PsView({
               const total = months.reduce((acc, month) => acc.plus(group.cells.get(month) ?? ZERO), ZERO);
               return (
                 <TableRow key={group.key}>
-                  <TableCell className="sticky left-0 z-10 bg-card font-medium text-ink">
-                    {group.identity.client}
+                  <TableCell>
+                    <span className="block truncate font-medium text-ink" title={group.identity.client}>
+                      {group.identity.client}
+                    </span>
+                    <span className="block truncate text-xs text-ink-2">
+                      <ProjectText code={group.identity.projectCode} name={group.identity.projectName} />
+                      {" · "}
+                      {group.identity.product || "—"}
+                    </span>
                   </TableCell>
-                  <TableCell className="text-xs">
-                    <ProjectText code={group.identity.projectCode} name={group.identity.projectName} />
-                  </TableCell>
-                  <TableCell className="text-xs text-ink-2">{group.identity.product || "—"}</TableCell>
                   {months.map((month) => {
                     const value = group.cells.get(month);
                     const locked = month <= closing;
@@ -327,7 +338,7 @@ export function PsView({
                             autoFocus
                             inputMode="decimal"
                             aria-label={`${group.identity.client} · ${f.month(month, true)}`}
-                            className="figure h-8 w-full rounded border border-ring bg-background px-1.5 text-right text-sm outline-none"
+                            className="figure h-8 w-full rounded border border-ring bg-[var(--cell-field)] px-1 text-right text-[11.5px] outline-none"
                             value={editing.value}
                             onChange={(e) =>
                               setEditing({ ...editing, value: e.target.value.replace(",", ".") })
@@ -339,14 +350,14 @@ export function PsView({
                             }}
                           />
                         ) : locked || !canWrite ? (
-                          <span className="block px-1.5 py-1">
+                          <span className="block px-1 py-1">
                             {value && !value.isZero() ? int(value) : "—"}
                           </span>
                         ) : (
                           <button
                             type="button"
                             aria-label={`${group.identity.client} · ${f.month(month, true)} : ${value ? int(value) : "—"}`}
-                            className="block h-8 w-full rounded px-1.5 text-right hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                            className="block h-8 w-full rounded px-1 text-right hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                             onClick={() => setEditing({ key: group.key, month, value: plain(value) })}
                           >
                             {value && !value.isZero() ? int(value) : "—"}
@@ -359,39 +370,41 @@ export function PsView({
                     {total.isZero() ? "—" : int(total)}
                   </TableCell>
                   <TableCell className="text-right">
-                    <span className="inline-flex gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("ps.duplicate")}
-                        title={t("ps.duplicate")}
-                        disabled={!editable || busy}
-                        onClick={() => openDraft("duplicate", group)}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`${t("ps.actions")} · ${group.identity.client}`}
+                          />
+                        }
                       >
-                        <Copy aria-hidden />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("shared.edit")}
-                        title={t("shared.edit")}
-                        disabled={!editable || busy}
-                        onClick={() => openDraft("edit", group)}
-                      >
-                        <Pencil aria-hidden />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-destructive hover:text-destructive"
-                        aria-label={t("shared.delete")}
-                        title={t("shared.delete")}
-                        disabled={!canWrite}
-                        onClick={() => setRemoving(group)}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </span>
+                        <MoreHorizontal aria-hidden />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem
+                          disabled={!editable || busy}
+                          onClick={() => openDraft("edit", group)}
+                        >
+                          <Pencil aria-hidden /> {t("shared.edit")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!editable || busy}
+                          onClick={() => openDraft("duplicate", group)}
+                        >
+                          <Copy aria-hidden /> {t("ps.duplicate")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant="destructive"
+                          disabled={!canWrite}
+                          onClick={() => setRemoving(group)}
+                        >
+                          <Trash2 aria-hidden /> {t("shared.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               );
@@ -399,7 +412,7 @@ export function PsView({
             {groups.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={months.length + 5}
+                  colSpan={months.length + 3}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
                   {t("ps.empty")}

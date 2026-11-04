@@ -13,7 +13,7 @@ import { norm } from "@/lib/core/text";
 import { cn } from "@/lib/utils";
 import { BILLABLE_STATUSES, type BillableStatus, type BillableSummary } from "../core/types";
 import { BILLABLE_STATUS_VARIANT, FIELD, vatLabel } from "./shared";
-import { STICKY_HEAD, StickyTable } from "./sticky-table";
+import { StickyTable } from "./sticky-table";
 
 const MAX_PILLS = 3;
 
@@ -135,18 +135,17 @@ export function BillablesTab({
       ) : rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("billables.noMatch")}</p>
       ) : (
-        <StickyTable caption={t("billables.caption")} tableClassName="min-w-[1200px]">
+        <StickyTable caption={t("billables.caption")} tableClassName="table-fixed">
           <TableHeader>
-            <TableRow className="border-b-0 hover:bg-transparent">
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.name")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.status")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.pennylane")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.country")}</TableHead>
-              <TableHead className={cn(STICKY_HEAD, "text-right")}>{t("billables.columns.vat")}</TableHead>
-              <TableHead className={cn(STICKY_HEAD, "text-right")}>{t("billables.columns.delay")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.ends")}</TableHead>
-              <TableHead className={cn(STICKY_HEAD, "text-right")}>{t("billables.columns.lines")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("billables.columns.gaps")}</TableHead>
+            <TableRow>
+              <TableHead className="w-[25%]">{t("billables.columns.name")}</TableHead>
+              <TableHead className="w-[11%]">{t("billables.columns.status")}</TableHead>
+              <TableHead className="hidden w-[7%] lg:table-cell">{t("billables.columns.country")}</TableHead>
+              <TableHead className="w-[9%] text-right">{t("billables.columns.vat")}</TableHead>
+              <TableHead className="w-[7%] text-right">{t("billables.columns.delay")}</TableHead>
+              <TableHead>{t("billables.columns.ends")}</TableHead>
+              <TableHead className="w-[7%] text-right">{t("billables.columns.lines")}</TableHead>
+              <TableHead className="w-[16%]">{t("billables.columns.gaps")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -162,7 +161,7 @@ export function BillablesTab({
                   <TableCell>
                     <button
                       type="button"
-                      className="block max-w-[260px] truncate text-left font-medium text-ink hover:underline"
+                      className="block max-w-full truncate text-left font-medium text-ink hover:underline"
                       onClick={(event) => {
                         event.stopPropagation();
                         onOpen(billable.id);
@@ -171,8 +170,13 @@ export function BillablesTab({
                       {billable.name}
                     </button>
                     {sub !== "" && (
-                      <div className="max-w-[260px] truncate text-xs text-muted-foreground" title={sub}>
+                      <div className="max-w-full truncate text-xs text-muted-foreground" title={sub}>
                         {sub}
+                      </div>
+                    )}
+                    {billable.pennylaneCustomerId && (
+                      <div className="figure truncate text-[11px] text-muted-foreground">
+                        {t("billables.columns.pennylane")} {billable.pennylaneCustomerId}
                       </div>
                     )}
                   </TableCell>
@@ -181,8 +185,7 @@ export function BillablesTab({
                       {t(`status.${billable.status}`)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="figure text-xs">{billable.pennylaneCustomerId ?? "—"}</TableCell>
-                  <TableCell>{billable.country ?? "—"}</TableCell>
+                  <TableCell className="hidden lg:table-cell">{billable.country ?? "—"}</TableCell>
                   <TableCell className="text-right">
                     <span className="figure">{vatLabel(billable.vatRate, f)}</span>
                     {billable.vatRegime && (

@@ -16,6 +16,12 @@ export const CELL_FIELD =
 /** Liseré d'une cellule dont la donnée manque. */
 export const GAP_BORDER = "border-warning/60";
 
+/**
+ * Même signal dans un tableau : les champs y sont transparents (bordure comprise, voir globals.css),
+ * le liseré est donc porté par une enveloppe autour du champ.
+ */
+export const GAP_RING = "rounded-md bg-warning-tint/60 ring-1 ring-inset ring-warning/50";
+
 export const END_STATUS_VARIANT: Record<EndCustomerStatus, "success" | "info" | "secondary"> = {
   active: "success",
   prospect: "info",

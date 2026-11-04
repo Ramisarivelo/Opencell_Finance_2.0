@@ -180,7 +180,8 @@
       "title": "Supprimer cette ligne ?",
       "body": "La ligne « {line} » sera supprimée de la base. Les factures et les versions MRR ne sont pas modifiées. Préférez le statut « Terminée » pour conserver l'historique.",
       "done": "Ligne supprimée."
-    }
+    },
+    "gapsHint": "Points à compléter : {gaps}"
   },
   "lineDialog": {
     "titleNew": "Nouvelle ligne de facturation",

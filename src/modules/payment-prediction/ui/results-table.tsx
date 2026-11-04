@@ -37,9 +37,9 @@ function Explanation({ row, data }: { row: ResultViewRow; data: ResultsPage }) {
     </div>
   );
   return (
-    <details>
+    <details className="relative">
       <summary className="cursor-pointer text-xs font-medium text-brand-text">{t("explain")}</summary>
-      <div className="mt-3 max-w-2xl whitespace-normal rounded-md border border-border bg-secondary p-4 text-xs">
+      <div className="absolute top-full right-0 z-20 mt-2 max-h-[70vh] w-[min(42rem,85vw)] overflow-y-auto rounded-md border border-border bg-popover p-4 text-left text-xs shadow-lg backdrop-blur-xl">
         <p>{row.method ? t(`explanations.${row.method}`) : t("noEstimate")}</p>
         <ul className="my-3 list-disc space-y-1 pl-4">
           {[...new Set(row.reasonCodes)].map((code) => (
@@ -113,46 +113,60 @@ export function ResultsTable({ data }: { data: ResultsPage }) {
       </p>
     );
   return (
+    // Valeurs regroupées deux à deux (client / projet, code / scénario, dates, statut / méthode,
+    // montant / devise) : le tableau tient dans la largeur sans défilement horizontal.
     <Table
       tabIndex={0}
       aria-label={t("tableLabel")}
-      className="min-w-[1120px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <TableCaption className="sr-only">{t("tableCaption")}</TableCaption>
       <TableHeader>
         <TableRow>
-          {[
-            "customer",
-            "project",
-            "code",
-            "scenario",
-            "invoiceDate",
-            "predictedDate",
-            "status",
-            "method",
-            "support",
-            "amount",
-            "currency",
-            "details",
-          ].map((column) => (
-            <TableHead key={column} scope="col">
-              {t(column)}
-            </TableHead>
-          ))}
+          <TableHead scope="col">
+            {t("customer")}
+            <span className="block font-normal">{t("project")}</span>
+          </TableHead>
+          <TableHead scope="col">
+            {t("code")}
+            <span className="block font-normal">{t("scenario")}</span>
+          </TableHead>
+          <TableHead scope="col">
+            {t("predictedDate")}
+            <span className="block font-normal">{t("invoiceDate")}</span>
+          </TableHead>
+          <TableHead scope="col">
+            {t("status")}
+            <span className="block font-normal">{t("method")}</span>
+          </TableHead>
+          <TableHead scope="col" className="hidden text-right xl:table-cell">
+            {t("support")}
+          </TableHead>
+          <TableHead scope="col" className="text-right">
+            {t("amount")}
+            <span className="block font-normal">{t("currency")}</span>
+          </TableHead>
+          <TableHead scope="col" className="w-24">
+            <span className="sr-only">{t("details")}</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {data.rows.map((row) => (
           <TableRow key={JSON.stringify([row.eventId, row.scenario])}>
-            <TableCell className="max-w-44 whitespace-normal break-words font-medium">
-              {row.customer ?? row.clientId}
+            <TableCell>
+              <span className="block font-medium text-ink">{row.customer ?? row.clientId}</span>
+              <span className="block text-xs text-muted-foreground">{row.project ?? "—"}</span>
             </TableCell>
-            <TableCell className="max-w-40 whitespace-normal break-words">{row.project ?? "—"}</TableCell>
-            <TableCell className="figure">{row.longCode ?? row.shortCode ?? "—"}</TableCell>
-            <TableCell>{row.scenario}</TableCell>
-            <TableCell className="figure">{f.date(row.invoiceDate)}</TableCell>
-            <TableCell className="figure font-semibold text-brand-text">
-              {row.predictedDatePaymentExpected ? f.date(row.predictedDatePaymentExpected) : "—"}
+            <TableCell>
+              <span className="figure block text-xs">{row.longCode ?? row.shortCode ?? "—"}</span>
+              <span className="block text-xs text-muted-foreground">{row.scenario}</span>
+            </TableCell>
+            <TableCell>
+              <span className="figure block font-semibold text-brand-text">
+                {row.predictedDatePaymentExpected ? f.date(row.predictedDatePaymentExpected) : "—"}
+              </span>
+              <span className="figure block text-xs text-muted-foreground">{f.date(row.invoiceDate)}</span>
             </TableCell>
             <TableCell>
               <Badge
@@ -162,14 +176,22 @@ export function ResultsTable({ data }: { data: ResultsPage }) {
               >
                 {t(`statuses.${row.status}`)}
               </Badge>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {row.method ? t(`methods.${row.method}`) : "—"}
+              </span>
             </TableCell>
-            <TableCell>{row.method ? t(`methods.${row.method}`) : "—"}</TableCell>
-            <TableCell className="figure">{f.number(row.historyInvoiceCount, 0)}</TableCell>
-            <TableCell className="figure text-right">
-              {row.baseAmountExVat === null ? "—" : f.number(row.baseAmountExVat, 2)}
+            <TableCell className="figure hidden text-right xl:table-cell">
+              {f.number(row.historyInvoiceCount, 0)}
             </TableCell>
-            <TableCell>{row.currency ?? t("unknownCurrency")}</TableCell>
-            <TableCell>
+            <TableCell className="text-right">
+              <span className="figure block">
+                {row.baseAmountExVat === null ? "—" : f.number(row.baseAmountExVat, 2)}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {row.currency ?? t("unknownCurrency")}
+              </span>
+            </TableCell>
+            <TableCell className="text-right">
               <Explanation row={row} data={data} />
             </TableCell>
           </TableRow>

@@ -342,17 +342,17 @@ function BridgeTable({
           </span>
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <Table className="min-w-[860px]">
+      <div>
+        <Table className="[&_.figure]:text-xs">
           <TableHeader>
             <TableRow>
               <TableHead>{t("dashboard.bridge.month")}</TableHead>
               <TableHead className="text-right">{t("shared.opening")}</TableHead>
               {MOVEMENT_ROWS.map((row) => (
                 <TableHead key={row.type} className="text-right">
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center justify-end gap-1.5">
                     <span
-                      className="size-2 rounded-full"
+                      className="size-2 shrink-0 rounded-full"
                       style={{ background: MOVEMENT_DOT[row.type] }}
                       aria-hidden
                     />
@@ -368,8 +368,8 @@ function BridgeTable({
               const isClosing = bridge.month === closing;
               return (
                 <TableRow key={bridge.month} className={cn(isClosing && "bg-brand-tint/40")}>
-                  <TableCell className="whitespace-nowrap">
-                    <span className="inline-flex items-center gap-2">
+                  <TableCell>
+                    <span className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium text-ink">{f.month(bridge.month)}</span>
                       {bridge.actual ? (
                         <Badge variant="info">

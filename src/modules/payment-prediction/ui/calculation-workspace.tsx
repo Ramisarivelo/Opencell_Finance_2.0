@@ -240,46 +240,59 @@ export function CalculationReportView({
             {t(exporting ? "exporting" : "export")}
           </Button>
         </div>
-        <div className="max-h-[65vh] overflow-auto rounded-md border">
-          <Table className="min-w-[900px]" aria-label={t("tableAria")}>
-            <TableCaption className="sr-only">{t("tableCaption")}</TableCaption>
-            <TableHeader className="sticky top-0 z-10">
-              <TableRow>
-                <TableHead>{t("columns.client")}</TableHead>
-                <TableHead>{t("columns.category")}</TableHead>
-                <TableHead className="text-right">{t("columns.delay")}</TableHead>
-                <TableHead className="text-right">{t("columns.lower")}</TableHead>
-                <TableHead className="text-right">{t("columns.upper")}</TableHead>
-                <TableHead>{t("columns.method")}</TableHead>
-                <TableHead className="text-right">{t("columns.payments")}</TableHead>
-                <TableHead>{t("columns.reason")}</TableHead>
+        {/* Client et catégorie, bornes basse et haute, méthode et paiements : regroupés pour tenir sans défilement. */}
+        <Table maxHeight="65vh" aria-label={t("tableAria")}>
+          <TableCaption className="sr-only">{t("tableCaption")}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>
+                {t("columns.client")}
+                <span className="block font-normal">{t("columns.category")}</span>
+              </TableHead>
+              <TableHead className="text-right">{t("columns.delay")}</TableHead>
+              <TableHead className="text-right">
+                {t("columns.lower")} – {t("columns.upper")}
+              </TableHead>
+              <TableHead>
+                {t("columns.method")}
+                <span className="block font-normal">{t("columns.payments")}</span>
+              </TableHead>
+              <TableHead className="hidden lg:table-cell">{t("columns.reason")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.rows.map((row) => (
+              <TableRow key={`${row.clientId}\u0000${row.category ?? ""}`}>
+                <TableCell>
+                  <span className="block font-medium text-ink">{row.clientLabel}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {row.category ?? t("emptyValue")}
+                  </span>
+                </TableCell>
+                <TableCell className="figure text-right">{f.number(row.delayDays, 1)}</TableCell>
+                <TableCell className="figure text-right text-muted-foreground">
+                  {f.number(row.lowerDays, 1)} – {f.number(row.upperDays, 1)}
+                </TableCell>
+                <TableCell>
+                  <span className="block">{methods[row.method]}</span>
+                  <span className="figure block text-xs text-muted-foreground">
+                    {f.number(row.paymentCount, 0)}
+                  </span>
+                </TableCell>
+                <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
+                  {row.reason ?? t("emptyValue")}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {report.rows.map((row) => (
-                <TableRow key={`${row.clientId}\u0000${row.category ?? ""}`}>
-                  <TableCell className="font-medium text-ink">{row.clientLabel}</TableCell>
-                  <TableCell>{row.category ?? t("emptyValue")}</TableCell>
-                  <TableCell className="figure text-right">{f.number(row.delayDays, 1)}</TableCell>
-                  <TableCell className="figure text-right">{f.number(row.lowerDays, 1)}</TableCell>
-                  <TableCell className="figure text-right">{f.number(row.upperDays, 1)}</TableCell>
-                  <TableCell>{methods[row.method]}</TableCell>
-                  <TableCell className="figure text-right">{f.number(row.paymentCount, 0)}</TableCell>
-                  <TableCell className="max-w-80 whitespace-normal text-muted-foreground">
-                    {row.reason ?? t("emptyValue")}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {report.rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                    {t("noRows")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {report.rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  {t("noRows")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
         <p className="text-xs text-muted-foreground">{t("tableCaption")}</p>
       </section>
     </div>

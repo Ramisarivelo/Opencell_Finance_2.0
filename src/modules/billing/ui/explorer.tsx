@@ -41,7 +41,7 @@ const DEFAULT_COLUMNS: ColumnKey[] = [
 const MONEY_TOTALS: ColumnKey[] = ["baseAmountExVat", "amountVat", "amountIncVat"];
 
 const field =
-  "h-8 rounded-lg border border-input bg-background/70 px-2 text-sm text-ink outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-8 rounded-lg border border-input bg-secondary px-2 text-sm text-ink outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 type Props = {
   forecasts: Record<string, ForecastRow[]>;
@@ -216,19 +216,22 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
         </p>
       )}
 
-      <div className="max-h-[32rem] overflow-auto rounded-lg border border-border">
-        <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
+      {/* Largeur fixe : les colonnes choisies se partagent la largeur, le texte long est tronqué (infobulle). */}
+      <div data-scroll="" className="max-h-[32rem] overflow-y-auto overflow-x-clip">
+        <table className="data-table table-fixed">
+          <colgroup>
+            <col className="w-9" />
+            <col className="w-28" />
+            {visible.map((c) => (
+              <col key={c.key} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
-              <th
-                className="sticky top-0 left-0 z-20 w-9 border-b bg-background px-2 py-2 backdrop-blur"
-                aria-label={t("explorer.row")}
-              />
-              <th className="sticky top-0 z-10 border-b bg-background px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
-                {t("explorer.scenario")}
-              </th>
-              <th className="sticky top-0 z-10 border-b bg-background px-3 py-2 text-left text-xs font-semibold text-muted-foreground backdrop-blur">
+              <th aria-label={t("explorer.row")} />
+              <th>
                 {t("explorer.statusCol")}
+                <span className="block font-normal">{t("explorer.scenario")}</span>
               </th>
               {visible.map((c) => {
                 const active = sort?.key === c.key;
@@ -237,10 +240,10 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                   <th
                     key={c.key}
                     aria-sort={active ? (sort?.dir === "asc" ? "ascending" : "descending") : "none"}
-                    className="sticky top-0 z-10 border-b bg-background px-3 py-2 backdrop-blur"
                   >
                     <button
                       type="button"
+                      title={c.header}
                       onClick={() =>
                         setSort(
                           !active
@@ -251,16 +254,16 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                         )
                       }
                       className={cn(
-                        "flex w-full items-center gap-1 text-xs font-semibold whitespace-nowrap text-muted-foreground outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50",
-                        numeric && "justify-end",
+                        "flex w-full items-end gap-1 text-left text-[11.5px] font-semibold text-muted-foreground outline-none hover:text-ink focus-visible:ring-3 focus-visible:ring-ring/50",
+                        numeric && "justify-end text-right",
                       )}
                     >
-                      {c.header}
+                      <span className="line-clamp-2">{c.header}</span>
                       {active &&
                         (sort?.dir === "asc" ? (
-                          <ArrowUp className="size-3" />
+                          <ArrowUp className="size-3 shrink-0" />
                         ) : (
-                          <ArrowDown className="size-3" />
+                          <ArrowDown className="size-3 shrink-0" />
                         ))}
                     </button>
                   </th>
@@ -272,8 +275,8 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
             {shown.map((item) => {
               const rowEdits = edits[item.id];
               return (
-                <tr key={item.id} className="group/row hover:bg-accent/40">
-                  <td className="sticky left-0 z-10 border-b bg-background px-2 py-1.5">
+                <tr key={item.id} className="group/row">
+                  <td className="px-1.5">
                     {rowEdits && (
                       <button
                         type="button"
@@ -286,10 +289,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                       </button>
                     )}
                   </td>
-                  <td className="figure border-b px-3 py-1.5 text-xs text-muted-foreground">
-                    {item.scenario}
-                  </td>
-                  <td className="border-b px-3 py-1.5">
+                  <td>
                     <Badge
                       variant={
                         item.row.status === "READY"
@@ -301,18 +301,25 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                     >
                       {t(`status.${item.row.status}`)}
                     </Badge>
+                    <span
+                      className="figure mt-0.5 block truncate text-[11px] text-muted-foreground"
+                      title={item.scenario}
+                    >
+                      {item.scenario}
+                    </span>
                   </td>
                   {visible.map((c) => {
                     const numeric = c.type === "money" || c.type === "rate";
                     const editable = c.key in EDITABLE;
                     const edited = isCellEdited(rowEdits, c.key);
                     const isEditing = editing?.id === item.id && editing.key === c.key;
+                    const text = display(item.row, c.key, c.type);
                     return (
                       <td
                         key={c.key}
                         className={cn(
-                          "border-b px-3 py-1.5 whitespace-nowrap",
-                          numeric && "figure text-right",
+                          "px-2",
+                          numeric && "figure text-right text-xs",
                           edited && "bg-brand-tint/70",
                         )}
                       >
@@ -344,34 +351,36 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                             }}
                             className={cn(
                               field,
-                              "w-36",
+                              "w-full min-w-0",
                               numeric && "text-right",
                               error && "border-destructive",
                             )}
                           />
                         ) : (
-                          <span className={cn("inline-flex items-center gap-1.5", numeric && "justify-end")}>
+                          <span className={cn("flex min-w-0 items-center gap-1", numeric && "justify-end")}>
                             {edited && (
                               <>
-                                <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+                                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />
                                 <span className="sr-only">{t("explorer.edited")}</span>
                               </>
                             )}
                             {editable ? (
                               <button
                                 type="button"
-                                title={t("explorer.edit")}
+                                title={`${t("explorer.edit")} · ${text}`}
                                 onClick={() => {
                                   setEditing({ id: item.id, key: c.key });
                                   setDraft(String(item.row[c.key] ?? ""));
                                   setError(null);
                                 }}
-                                className="max-w-64 truncate rounded px-1 text-inherit outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+                                className="min-w-0 truncate rounded px-1 text-inherit outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
                               >
-                                {display(item.row, c.key, c.type)}
+                                {text}
                               </button>
                             ) : (
-                              <span className="max-w-64 truncate">{display(item.row, c.key, c.type)}</span>
+                              <span className="min-w-0 truncate" title={text}>
+                                {text}
+                              </span>
                             )}
                             {edited && c.key in edits[item.id] && (
                               <button
@@ -379,7 +388,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
                                 title={t("explorer.resetCell")}
                                 aria-label={t("explorer.resetCell")}
                                 onClick={() => onEdits(resetCell(edits, item.id, c.key))}
-                                className="grid size-5 place-items-center rounded text-brand-text outline-none hover:bg-brand-tint focus-visible:ring-3 focus-visible:ring-ring/50"
+                                className="grid size-5 shrink-0 place-items-center rounded text-brand-text outline-none hover:bg-brand-tint focus-visible:ring-3 focus-visible:ring-ring/50"
                               >
                                 <Undo2 className="size-3" strokeWidth={1.8} />
                               </button>
@@ -394,7 +403,7 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
             })}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={visible.length + 3} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={visible.length + 2} className="py-8 text-center text-muted-foreground">
                   {t("explorer.empty")}
                 </td>
               </tr>
@@ -402,20 +411,16 @@ export function Explorer({ forecasts, edits, onEdits, scenarioLabels }: Props) {
           </tbody>
           <tfoot>
             <tr>
-              <td className="sticky bottom-0 left-0 z-20 border-t bg-background" />
               <td
                 colSpan={2}
-                className="sticky bottom-0 z-10 border-t bg-background px-3 py-2 text-xs font-semibold text-muted-foreground"
+                className="sticky bottom-0 z-10 text-xs font-semibold text-muted-foreground backdrop-blur-md"
               >
                 {t("explorer.totals")}
               </td>
               {visible.map((c) => (
                 <td
                   key={c.key}
-                  className={cn(
-                    "sticky bottom-0 z-10 border-t bg-background px-3 py-2 text-right text-sm font-semibold text-ink",
-                    "figure",
-                  )}
+                  className="figure sticky bottom-0 z-10 px-2 text-right text-xs font-semibold text-ink backdrop-blur-md"
                 >
                   {c.key === "baseAmountExVat"
                     ? f.number(totalExVat(rows), 2)

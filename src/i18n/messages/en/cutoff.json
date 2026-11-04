@@ -541,7 +541,8 @@
       "period": "Period",
       "prorata": "Days / prorata",
       "details": "Line details",
-      "remove": "Remove line"
+      "remove": "Remove line",
+      "datePlaceholder": "YYYY-MM-DD"
     },
     "toast": {
       "removed": "{type} line removed.",
@@ -553,18 +554,19 @@
       "show": "Show details"
     },
     "steps": {
-      "entryFae": "Pennylane entry · FAE",
+      "entryFae": "Pennylane FAE entry",
       "entryFaeHint": "Check what exists, generate and publish",
-      "entryPca": "Pennylane entry · PCA",
+      "entryPca": "Pennylane PCA entry",
       "entryPcaHint": "Check what exists, generate and publish",
       "powerBi": "Power BI base",
       "powerBiHint": "FAE accruals read by Power BI",
       "preview": "Entry preview",
       "previewHint": "Accounting lines produced by the draft",
-      "ledger": "Start from the Pennylane ledger",
+      "ledger": "Pennylane ledger",
       "ledgerHint": "FAE published in Pennylane",
-      "extract": "Refresh from Pennylane",
-      "extractHint": "Extract the closing's customer invoices"
+      "extract": "Pennylane extraction",
+      "extractHint": "Extract the closing's customer invoices",
+      "title": "Next steps"
     },
     "accruals": {
       "title": "Accruals",
@@ -584,12 +586,23 @@
       "emptyWithPrevious": "No lines for the closing of {date}. Start from {previous}: remove lines that have since been invoiced and adjust the rest.",
       "carry": "Carry over the lines of {month}",
       "startBlank": "Start from scratch",
-      "carried": "{count, plural, one {# line carried over} other {# lines carried over}} from {month}. Remove what has been invoiced, adjust the rest."
+      "carried": "{count, plural, one {# line carried over} other {# lines carried over}} from {month}. Remove what has been invoiced, adjust the rest.",
+      "addFae": "FAE",
+      "addAae": "AAE",
+      "emptyTitle": "No accruals at {date}"
     },
     "pca": {
       "title": "Deferred revenue",
       "subtitle": "Prepaid income (PCA)",
-      "empty": "No PCA lines for the closing of {date}. Extract the invoices from Pennylane or add a line."
+      "empty": "No PCA lines for the closing of {date}. Extract the invoices from Pennylane or add a line.",
+      "emptyTitle": "No PCA at {date}",
+      "kpi": {
+        "ht": "Invoices kept · {count, plural, one {# line} other {# lines}}",
+        "caContext": "Share of revenue earned at closing",
+        "pcaContext": "Deferred income on the balance sheet",
+        "coherent": "Total excl. VAT = P&L revenue + PCA",
+        "incoherent": "Gap: Total excl. VAT ≠ P&L revenue + PCA"
+      }
     }
   }
 }

@@ -150,7 +150,7 @@ export function OverdueTable({
     <div className="glass overflow-hidden">
       <Table>
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
+          <TableRow>
             <TableHead className="w-10 pl-4">
               <Checkbox
                 aria-label={t("grid.selectAll")}
@@ -161,8 +161,10 @@ export function OverdueTable({
             </TableHead>
             <TableHead>{t("grid.invoice")}</TableHead>
             <TableHead>{t("grid.customer")}</TableHead>
-            <TableHead>{t("grid.dueDate")}</TableHead>
-            <TableHead className="text-right">{t("grid.daysLate")}</TableHead>
+            <TableHead className="text-right">
+              {t("grid.dueDate")}
+              <span className="block text-[11px] font-normal">{t("grid.daysLate")}</span>
+            </TableHead>
             <TableHead className="text-right">{t("grid.balance")}</TableHead>
             <TableHead className="text-right">
               {t("grid.expected")}
@@ -212,14 +214,16 @@ export function OverdueTable({
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="max-w-56 truncate" title={row.customer}>
-                  {row.customer}
+                <TableCell title={row.customer}>
+                  <span className="line-clamp-2">{row.customer}</span>
                 </TableCell>
-                <TableCell className="figure text-[13px] whitespace-nowrap">{f.date(row.dueDate)}</TableCell>
-                <TableCell className="text-right whitespace-nowrap">
-                  <span className="figure text-[13px]">{t("grid.days", { count: row.daysPastDue })}</span>
+                <TableCell className="text-right">
+                  <span className="figure block text-[13px]">{f.date(row.dueDate)}</span>
+                  <span className="figure block text-[11px] text-muted-foreground">
+                    {t("grid.days", { count: row.daysPastDue })}
+                  </span>
                 </TableCell>
-                <TableCell className="figure text-right text-[13px] whitespace-nowrap">
+                <TableCell className="figure text-right text-[13px]">
                   {money(row.remaining, row.currency, f)}
                 </TableCell>
                 <TableCell className="text-right">

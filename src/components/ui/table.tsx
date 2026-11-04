@@ -3,15 +3,32 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+/**
+ * Tableau de la charte (classe `data-table`, voir globals.css) : en-tête en verre dépoli, cellules qui
+ * passent à la ligne plutôt que de déborder, champs de saisie transparents jusqu'au survol.
+ * `maxHeight` : défilement vertical seulement, en-tête collant. Pas de défilement horizontal : un tableau
+ * trop large se corrige en regroupant ou en repliant des colonnes, pas en élargissant le conteneur.
+ */
+function Table({
+  className,
+  maxHeight,
+  containerClassName,
+  ...props
+}: React.ComponentProps<"table"> & { maxHeight?: string; containerClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      data-scroll={maxHeight ? "" : undefined}
+      style={maxHeight ? { maxHeight } : undefined}
+      className={cn(
+        "relative w-full overflow-x-clip",
+        maxHeight && "overflow-y-auto",
+        containerClassName
+      )}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("data-table caption-bottom", className)}
         {...props}
       />
     </div>
@@ -22,7 +39,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b [&_tr]:border-ink/15", className)}
+      className={className}
       {...props}
     />
   )
@@ -32,7 +49,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={className}
       {...props}
     />
   )
@@ -43,7 +60,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+        "font-medium",
         className
       )}
       {...props}
@@ -56,7 +73,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "transition-colors data-[state=selected]:bg-muted",
         className
       )}
       {...props}
@@ -69,7 +86,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 bg-muted px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        "[&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +99,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "h-11 px-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "[&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

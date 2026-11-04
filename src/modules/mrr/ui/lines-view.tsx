@@ -129,11 +129,12 @@ export function LinesView({
           </Button>
         </div>
       </div>
-      <div className="max-h-[70vh] overflow-auto rounded-lg border">
-        <Table className="min-w-[960px]">
-          <TableHeader className="sticky top-0 z-10 bg-popover">
+      <div className="overflow-hidden rounded-lg border border-[var(--table-line)]">
+        {/* Douze mois dans la largeur : colonnes fixes, chiffres 11,5 px, marges réduites. */}
+        <Table maxHeight="70vh" className="table-fixed [&_.figure]:text-[11.5px] [&_td]:px-1.5 [&_th]:px-1.5">
+          <TableHeader>
             <TableRow>
-              <TableHead className="sticky left-0 z-20 min-w-64 bg-popover">{t("colIdentity")}</TableHead>
+              <TableHead className="w-[22%]">{t("colIdentity")}</TableHead>
               {months.map((m) => (
                 <TableHead key={m} className="text-right">
                   <span className="block">{shortMonth(m)}</span>
@@ -145,8 +146,8 @@ export function LinesView({
           <TableBody>
             {groups.map((c) => (
               <Fragment key={c.key}>
-                <TableRow className="bg-muted/50 hover:bg-muted/70">
-                  <TableCell className="sticky left-0 z-10 min-w-64 bg-popover/95 p-0">
+                <TableRow className="bg-muted/50">
+                  <TableCell className="p-0">
                     <GroupToggle
                       open={isOpen(c.key)}
                       onToggle={() => toggle(c.key)}
@@ -165,7 +166,7 @@ export function LinesView({
                   c.projects.map((p) => (
                     <Fragment key={p.key}>
                       <TableRow className="bg-muted/20">
-                        <TableCell className="sticky left-0 z-10 min-w-64 bg-popover/95 p-0 pl-5">
+                        <TableCell className="p-0 pl-4">
                           <GroupToggle
                             open={isOpen(p.key)}
                             onToggle={() => toggle(p.key)}
@@ -183,8 +184,8 @@ export function LinesView({
                       {isOpen(p.key) &&
                         p.lines.map((l) => (
                           <TableRow key={l.id}>
-                            <TableCell className="sticky left-0 z-10 min-w-64 bg-popover/95 pl-12">
-                              <div className="truncate text-sm text-ink">
+                            <TableCell className="pl-9">
+                              <div className="truncate text-sm text-ink" title={l.product}>
                                 {l.product} ·{" "}
                                 <span className="text-xs text-muted-foreground">
                                   {t(`frequency.${l.frequency}`)}
@@ -205,7 +206,7 @@ export function LinesView({
                               return (
                                 <TableCell key={m} className="p-0 text-right">
                                   {m <= data.closingMonth || !editable ? (
-                                    <span className="figure block px-2 py-2 text-muted-foreground">
+                                    <span className="figure block px-1.5 py-2 text-muted-foreground">
                                       {text}
                                     </span>
                                   ) : (
@@ -214,7 +215,7 @@ export function LinesView({
                                       disabled={busy}
                                       onClick={() => setLevel({ line: l, month: m })}
                                       title={t("editMonth", { month: f.month(m) })}
-                                      className="figure block w-full px-2 py-2 text-right transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none"
+                                      className="figure block w-full px-1.5 py-2 text-right transition-colors hover:bg-brand-tint focus-visible:bg-brand-tint focus-visible:outline-none"
                                     >
                                       {text}
                                     </button>
@@ -347,7 +348,7 @@ function GroupToggle({
         strokeWidth={1.8}
         aria-hidden
       />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
       <span className="ml-auto shrink-0 pl-2 text-xs font-normal text-muted-foreground">{meta}</span>
     </button>
   );

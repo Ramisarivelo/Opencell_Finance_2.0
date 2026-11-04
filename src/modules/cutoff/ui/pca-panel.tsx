@@ -232,25 +232,28 @@ function PcaSummary({
               </li>
             ))}
           </ul>
-          <div className="mt-3 max-h-64 overflow-auto">
-            <table className="w-full text-xs">
+          <div
+            data-scroll=""
+            className="mt-3 max-h-64 overflow-y-auto overflow-x-clip rounded-lg border border-border"
+          >
+            <table className="data-table table-fixed text-xs">
               <thead>
-                <tr className="text-left text-muted-foreground">
-                  <th className="p-1">{t("pca.invoice")}</th>
-                  <th className="p-1">{t("pca.label")}</th>
-                  <th className="p-1 text-right">{t("pca.amount")}</th>
-                  <th className="p-1">{t("pca.reason")}</th>
+                <tr>
+                  <th className="w-[18%]">{t("pca.invoice")}</th>
+                  <th>{t("pca.label")}</th>
+                  <th className="w-[14%] text-right">{t("pca.amount")}</th>
+                  <th className="w-[28%]">{t("pca.reason")}</th>
                 </tr>
               </thead>
               <tbody>
                 {summary.quarantine.map((q) => (
-                  <tr key={`${q.Source}-${q["N° facture"]}-${q.Libellé}`} className="border-t border-border">
-                    <td className="p-1">{q["N° facture"]}</td>
-                    <td className="max-w-80 truncate p-1" title={q.Libellé}>
+                  <tr key={`${q.Source}-${q["N° facture"]}-${q.Libellé}`}>
+                    <td className="figure">{q["N° facture"]}</td>
+                    <td className="truncate" title={q.Libellé}>
                       {q.Libellé}
                     </td>
-                    <td className="figure p-1 text-right">{q["Montant HT"] || "—"}</td>
-                    <td className="p-1">{localizeReason(t, q.Motif ?? "")}</td>
+                    <td className="figure text-right">{q["Montant HT"] || "—"}</td>
+                    <td>{localizeReason(t, q.Motif ?? "")}</td>
                   </tr>
                 ))}
               </tbody>

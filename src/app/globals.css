@@ -128,6 +128,18 @@
   --halo-2: rgb(25 51 87 / 0.13);
   --halo-3: rgb(14 124 112 / 0.1);
   --grid-line: rgb(20 32 29 / 0.035);
+  /* Reflet du verre : lumière en haut de carte, qui s'éteint vers le bas. */
+  --glass-sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.55) 0%,
+    rgb(255 255 255 / 0.12) 38%,
+    rgb(255 255 255 / 0) 70%
+  );
+  /* Tableaux : en-tête dépoli, filets fins, survol lumineux. */
+  --table-head: rgb(248 249 247 / 0.7);
+  --table-line: rgb(20 32 29 / 0.07);
+  --table-hover: rgb(255 255 255 / 0.5);
+  --cell-field: rgb(255 255 255 / 0.9);
 }
 
 .dark {
@@ -173,6 +185,16 @@
   --halo-2: rgb(70 110 170 / 0.12);
   --halo-3: rgb(14 124 112 / 0.1);
   --grid-line: rgb(255 255 255 / 0.03);
+  --glass-sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.06) 0%,
+    rgb(255 255 255 / 0.015) 38%,
+    rgb(255 255 255 / 0) 70%
+  );
+  --table-head: rgb(30 41 38 / 0.78);
+  --table-line: rgb(255 255 255 / 0.06);
+  --table-hover: rgb(255 255 255 / 0.035);
+  --cell-field: rgb(255 255 255 / 0.07);
 }
 
 @layer base {
@@ -214,7 +236,7 @@
 @layer components {
   /* Carte en verre dépoli : 62 % blanc, flou 20 px, liseré blanc + filet encre. */
   .glass {
-    background: var(--card);
+    background: var(--glass-sheen), var(--card);
     border: 1px solid var(--glass-edge);
     border-radius: 10px;
     box-shadow: var(--glass-shadow);
@@ -228,9 +250,97 @@
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
+  /*
+   * Tableau de la charte (composant Table, grilles de saisie) : posé sur le verre, sans fond propre.
+   * Les cellules passent à la ligne pour tenir dans la largeur ; seuls les chiffres restent sur une ligne.
+   */
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+  }
+  .data-table > thead > tr > th {
+    height: 36px;
+    padding: 6px 10px;
+    background: var(--table-head);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    border-bottom: 1px solid var(--table-line);
+    color: var(--muted-foreground);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
+    vertical-align: bottom;
+  }
+  [data-scroll] > .data-table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .data-table > tbody > tr > td,
+  .data-table > tfoot > tr > td {
+    height: 40px;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--table-line);
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  .data-table > tbody > tr:last-child > td {
+    border-bottom: 0;
+  }
+  .data-table > tbody > tr:hover > td,
+  .data-table > tbody > tr[aria-expanded="true"] > td {
+    background: var(--table-hover);
+  }
+  .data-table > tfoot > tr > td {
+    border-top: 1px solid var(--table-line);
+    border-bottom: 0;
+    background: var(--table-head);
+  }
+  .data-table .figure {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
   /* Chiffres : IBM Plex Mono, alignés à droite dans les tableaux. */
   .figure {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+}
+
+/*
+ * Champs dans un tableau : transparents (le verre reste visible), filet au survol, plein à l'édition.
+ * Hors couche pour l'emporter sur les utilitaires des primitives (fond « secondary », bordure « input »),
+ * sauf sur un champ qui signale un état (bordure d'anomalie posée par le module, aria-invalid).
+ */
+.data-table
+:is([data-slot="input"], [data-slot="select-trigger"], select, textarea):not(
+  [aria-invalid="true"],
+  [class*="border-warning"],
+  [class*="border-destructive"],
+  [class*="border-brand"],
+  [class*="border-info"],
+  [class*="border-success"]
+) {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.data-table
+  :is([data-slot="input"], [data-slot="select-trigger"], select, textarea):not(
+    [aria-invalid="true"],
+    [class*="border-warning"],
+    [class*="border-destructive"],
+    [class*="border-brand"],
+    [class*="border-info"],
+    [class*="border-success"]
+  ):hover {
+  border-color: var(--input);
+}
+.data-table :is([data-slot="input"], [data-slot="select-trigger"], select, textarea):focus-visible,
+.data-table [data-slot="select-trigger"][data-popup-open] {
+  background-color: var(--cell-field);
+  border-color: var(--ring);
 }

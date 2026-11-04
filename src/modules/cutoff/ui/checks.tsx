@@ -27,7 +27,7 @@ export function ChecksBar({ runs }: { runs: CheckedRun[] }) {
 
   return (
     <details className="group border-t border-border">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 text-sm outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
         {ok ? (
           <CircleCheck className="size-4 text-success" strokeWidth={1.8} />
         ) : (
@@ -50,7 +50,7 @@ export function ChecksBar({ runs }: { runs: CheckedRun[] }) {
           {t("closing.checks.show")}
         </span>
       </summary>
-      <div className="space-y-2 px-4 pb-4">
+      <div className="space-y-2 px-5 pb-4">
         {active.map((r) => (
           <p key={r.type} className="figure text-xs text-muted-foreground">
             {multiple ? `${r.type} · ` : ""}
@@ -112,30 +112,33 @@ export function JournalPreview({ type, run }: { type: ActionCode; run: EngineRun
         {type} · {t("preview.summary", { count: lines.length })}
       </p>
       {lines.length > 0 && (
-        <div className="max-h-72 overflow-y-auto overflow-x-hidden">
-          <table className="w-full table-fixed text-sm">
-            <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+        <div
+          data-scroll=""
+          className="max-h-80 overflow-y-auto overflow-x-clip rounded-lg border border-border"
+        >
+          <table className="data-table table-fixed">
+            <thead>
               <tr>
-                <th className="w-24 p-2 font-medium">{t("preview.date")}</th>
-                <th className="w-20 p-2 font-medium">{t("preview.account")}</th>
-                <th className="p-2 font-medium">{t("preview.label")}</th>
-                <th className="w-28 p-2 text-right font-medium">{t("preview.debit")}</th>
-                <th className="w-28 p-2 text-right font-medium">{t("preview.credit")}</th>
-                <th className="hidden w-32 p-2 font-medium xl:table-cell">{t("preview.analytic")}</th>
+                <th className="w-24">{t("preview.date")}</th>
+                <th className="w-20">{t("preview.account")}</th>
+                <th>{t("preview.label")}</th>
+                <th className="w-28 text-right">{t("preview.debit")}</th>
+                <th className="w-28 text-right">{t("preview.credit")}</th>
+                <th className="hidden w-36 xl:table-cell">{t("preview.analytic")}</th>
               </tr>
             </thead>
             <tbody>
               {lines.map((l, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: lignes d'aperçu en lecture seule, sans identifiant propre.
-                <tr key={i} className="border-t border-border">
-                  <td className="p-2">{f.date(l.date)}</td>
-                  <td className="p-2">{l.account}</td>
-                  <td className="truncate p-2" title={l.lineLabel}>
+                <tr key={i}>
+                  <td className="figure text-xs">{f.date(l.date)}</td>
+                  <td className="figure text-xs">{l.account}</td>
+                  <td className="truncate" title={l.lineLabel}>
                     {l.lineLabel}
                   </td>
-                  <td className="figure p-2 text-right">{f.money(l.debit)}</td>
-                  <td className="figure p-2 text-right">{f.money(l.credit)}</td>
-                  <td className="hidden truncate p-2 xl:table-cell">{l.category ?? "—"}</td>
+                  <td className="figure text-right">{l.debit ? f.money(l.debit) : "—"}</td>
+                  <td className="figure text-right">{l.credit ? f.money(l.credit) : "—"}</td>
+                  <td className="hidden truncate text-muted-foreground xl:table-cell">{l.category ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

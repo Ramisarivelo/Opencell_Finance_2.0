@@ -292,7 +292,7 @@ function BlockedAlert({ check }: { check: EntryCheck }) {
           ))}
         </ul>
         {check.existing.length > 0 && (
-          <div className="mt-3 overflow-auto rounded-md border border-border bg-card text-foreground">
+          <div className="mt-3 overflow-hidden rounded-lg border border-border text-foreground">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -387,9 +387,9 @@ function PreviewBody({ prepared }: { prepared: Extract<EntryPreparation, { statu
           ))}
         </ul>
       )}
-      <div className="max-h-72 overflow-auto rounded-md border border-border">
-        <Table>
-          <TableHeader className="sticky top-0 bg-card">
+      <div className="overflow-hidden rounded-lg border border-border">
+        <Table maxHeight="18rem">
+          <TableHeader>
             <TableRow>
               <TableHead>{t("entry.preview.account")}</TableHead>
               <TableHead>{t("entry.preview.label")}</TableHead>

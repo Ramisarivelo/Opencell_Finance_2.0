@@ -180,7 +180,8 @@
       "title": "Delete this line?",
       "body": "The line “{line}” will be deleted from the database. Invoices and MRR versions are not changed. Prefer the “Ended” status to keep the history.",
       "done": "Line deleted."
-    }
+    },
+    "gapsHint": "To complete: {gaps}"
   },
   "lineDialog": {
     "titleNew": "New billing line",
