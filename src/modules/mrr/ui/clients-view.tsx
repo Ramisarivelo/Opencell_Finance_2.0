@@ -80,18 +80,18 @@ export function ClientsView({
           {clients.length === 0 ? t("empty") : t("emptySearch")}
         </p>
       ) : (
-        <div className="max-h-[70vh] overflow-auto rounded-lg border">
-          <Table className="min-w-[900px]">
-            <TableHeader className="sticky top-0 z-10 bg-popover">
+        <div className="overflow-hidden rounded-lg border border-[var(--table-line)]">
+          <Table maxHeight="70vh" className="table-fixed [&_.figure]:text-xs">
+            <TableHeader>
               <TableRow>
-                <TableHead className="sticky left-0 z-20 min-w-56 bg-popover">{t("client")}</TableHead>
-                <TableHead className="text-right">{t("lines")}</TableHead>
+                <TableHead className="w-[22%]">{t("client")}</TableHead>
+                <TableHead className="w-[6%] text-right">{t("lines")}</TableHead>
                 <TableHead className="text-right">{t("opening", { year })}</TableHead>
                 {MOVEMENTS.map((key) => (
                   <TableHead key={key} className="text-right">
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex items-center justify-end gap-1.5">
                       <span
-                        className="size-2 rounded-full"
+                        className="size-2 shrink-0 rounded-full"
                         style={{ background: MOVEMENT_DOT[MOVEMENT_TYPE[key]] }}
                         aria-hidden
                       />
@@ -105,8 +105,10 @@ export function ClientsView({
             <TableBody>
               {shown.map((c) => (
                 <TableRow key={c.key}>
-                  <TableCell className="sticky left-0 z-10 min-w-56 bg-popover/95 font-medium text-ink">
-                    <span className="block truncate">{c.client}</span>
+                  <TableCell className="font-medium text-ink">
+                    <span className="block truncate" title={c.client}>
+                      {c.client}
+                    </span>
                   </TableCell>
                   <TableCell className="figure text-right text-muted-foreground">{c.lines}</TableCell>
                   <TableCell className="figure text-right text-muted-foreground">{cell(c.opening)}</TableCell>
@@ -121,9 +123,7 @@ export function ClientsView({
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableCell className="sticky left-0 z-10 bg-popover/95 font-medium text-ink">
-                  {t("total", { count: shown.length })}
-                </TableCell>
+                <TableCell className="font-medium text-ink">{t("total", { count: shown.length })}</TableCell>
                 <TableCell className="figure text-right text-muted-foreground">
                   {shown.reduce((acc, c) => acc + c.lines, 0)}
                 </TableCell>

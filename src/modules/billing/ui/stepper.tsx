@@ -184,7 +184,7 @@ export function Stepper({ steps }: { steps: StepDef[] }) {
     <div ref={rootRef} className="relative pb-24">
       <nav
         aria-label={t("steps.nav")}
-        className="glass sticky top-[3.75rem] z-20 mb-2 overflow-hidden bg-background/[0.985]"
+        className="glass sticky top-[3.75rem] z-20 mb-2 overflow-hidden bg-background/75"
       >
         <ol className="grid grid-cols-4">
           {steps.map((step, index) => {

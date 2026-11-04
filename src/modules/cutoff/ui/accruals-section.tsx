@@ -1,10 +1,8 @@
 "use client";
-import { Download, FileSpreadsheet, History, Plus } from "lucide-react";
+import { Download, FileSpreadsheet, History, Plus, ReceiptText } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { KpiCard } from "@/components/shell/kpi-card";
-import { SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,12 +26,12 @@ import type { ActionCode, Row } from "../core/types";
 import type { VatReferential } from "../core/vat";
 import { engines } from "../engines";
 import { ChecksBar, JournalPreview } from "./checks";
-import { ClosingHero } from "./closing-hero";
+import { SectionHeader } from "./closing-hero";
 import { CompactGrid, type GridColumn, type GridItem } from "./compact-grid";
-import { Disclosure } from "./disclosure";
 import { EntryPanel } from "./entry-panel";
 import { FaeAccrualsCard } from "./fae-accruals";
 import { FaePanel } from "./fae-panel";
+import { EmptyState, StatStrip, WorkflowCard } from "./layout";
 import { localizeMessage } from "./localize";
 import { type EngineRun, runEngine } from "./run-engine";
 import { combineStatus, previousClosing, totalOf } from "./section-helpers";
@@ -44,13 +42,13 @@ type Filter = "all" | AccrualType;
 
 /** Colonnes affichées : tout tient dans le cadre, le reste est dans le détail de la ligne. */
 const COLUMNS: GridColumn[] = [
-  { id: "client", keys: ["Client"], width: "14%" },
+  { id: "client", keys: ["Client"], width: "15%" },
   { id: "label", keys: ["Libellé facture"] },
-  { id: "period", keys: ["Date début", "Date fin"], labelKey: "closing.grid.period", width: "11%" },
-  { id: "ht", keys: ["Montant HT"], width: "11%" },
+  { id: "period", keys: ["Date début", "Date fin"], labelKey: "closing.grid.period", width: "12%" },
+  { id: "ht", keys: ["Montant HT"], width: "12%" },
   { id: "vatRate", keys: ["TVA %"], width: "7%" },
-  { id: "ttc", keys: ["TTC"], width: "10%" },
-  { id: "analytic", keys: ["Code analytique"], width: "11%", collapseBelow: "xl" },
+  { id: "ttc", keys: ["TTC"], width: "11%" },
+  { id: "analytic", keys: ["Code analytique"], width: "12%", collapseBelow: "xl" },
 ];
 
 /**
@@ -78,7 +76,7 @@ export function AccrualsSection({
   const dirty = fae.dirty || aae.dirty;
   const total = fae.rows.length + aae.rows.length;
   const closingMonths = [...closings.FAE, ...closings.AAE].map((c) => c.month);
-  const snapshotLatest = closingMonths.sort().at(-1) ?? null;
+  const snapshotLatest = [...closingMonths].sort().at(-1) ?? null;
   const latestMonth = total > 0 && (!snapshotLatest || month > snapshotLatest) ? month : snapshotLatest;
   const previous = previousClosing(closingMonths, month);
   const edited = [...closings.FAE, ...closings.AAE]
@@ -178,23 +176,18 @@ export function AccrualsSection({
     return [...(filter === "AAE" ? [] : build("FAE")), ...(filter === "FAE" ? [] : build("AAE"))];
   })();
 
-  const net = new D(totalOf(runs.FAE, "ht") || 0).minus(new D(totalOf(runs.AAE, "ht") || 0));
+  const net = new D(totalOf(runs.FAE, "ht")).minus(new D(totalOf(runs.AAE, "ht")));
   const errors = [fae.error, aae.error, actionError, runs.FAE.calculationError, runs.AAE.calculationError]
     .filter(Boolean)
     .filter((message, index, all) => all.indexOf(message) === index);
   const faeHint = runs.FAE.hintKey ?? ((fae.state?.revision ?? 0) === 0 ? "saveFirst" : null);
 
   return (
-    <Card size="sm" className="gap-0 py-0">
-      <ClosingHero
-        eyebrow={
-          <>
-            {t("closing.accruals.title")}
-            <span className="ml-2 font-normal normal-case tracking-normal text-muted-foreground">
-              {t("closing.accruals.subtitle")}
-            </span>
-          </>
-        }
+    <section className="space-y-4" aria-labelledby="accruals-title">
+      <SectionHeader
+        step="1"
+        title={<span id="accruals-title">{t("closing.accruals.title")}</span>}
+        subtitle={t("closing.accruals.subtitle")}
         month={month}
         latestMonth={latestMonth}
         disabled={busy}
@@ -202,20 +195,19 @@ export function AccrualsSection({
         status={combineStatus(fae.status, aae.status)}
         savedAt={fae.savedAt ?? aae.savedAt}
         summary={
-          total > 0 || edited ? (
-            <>
-              {t("closing.accruals.counts", { fae: fae.rows.length, aae: aae.rows.length })}
-              {edited &&
-                ` · ${t("closing.hero.editedBy", { user: edited.updatedBy, date: f.date(edited.updatedAt.slice(0, 10)) })}`}
-            </>
-          ) : null
+          edited
+            ? t("closing.hero.editedBy", {
+                user: edited.updatedBy,
+                date: f.date(edited.updatedAt.slice(0, 10)),
+              })
+            : null
         }
       />
 
       {errors.length > 0 && (
         <div
           role="alert"
-          className="mx-4 mb-3 flex flex-wrap items-center gap-3 rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+          className="flex flex-wrap items-center gap-3 rounded-lg bg-danger-tint px-4 py-3 text-sm text-destructive"
         >
           <span className="min-w-0 flex-1">{errors.join(" · ")}</span>
           {(fae.status === "error" || aae.status === "error") && (
@@ -226,74 +218,75 @@ export function AccrualsSection({
         </div>
       )}
 
-      <div className="grid gap-3 px-4 pb-4 md:grid-cols-3">
-        <KpiCard
-          label={t("closing.accruals.kpi.fae", { count: fae.rows.length })}
-          value={f.money(totalOf(runs.FAE, "ht"))}
-          context={t("closing.accruals.kpi.context", {
-            vat: f.money(totalOf(runs.FAE, "vat")),
-            ttc: f.money(totalOf(runs.FAE, "ttc")),
-          })}
+      <Card size="sm" className="gap-0 overflow-hidden py-0">
+        <StatStrip
+          stats={[
+            {
+              label: t("closing.accruals.kpi.fae", { count: fae.rows.length }),
+              value: f.money(totalOf(runs.FAE, "ht")),
+              context: t("closing.accruals.kpi.context", {
+                vat: f.money(totalOf(runs.FAE, "vat")),
+                ttc: f.money(totalOf(runs.FAE, "ttc")),
+              }),
+            },
+            {
+              label: t("closing.accruals.kpi.aae", { count: aae.rows.length }),
+              value: f.money(totalOf(runs.AAE, "ht")),
+              context: t("closing.accruals.kpi.context", {
+                vat: f.money(totalOf(runs.AAE, "vat")),
+                ttc: f.money(totalOf(runs.AAE, "ttc")),
+              }),
+            },
+            {
+              label: t("closing.accruals.kpi.net"),
+              value: f.money(net.toFixed(2)),
+              context: t("closing.accruals.kpi.netContext"),
+              tone: net.isNegative() ? "negative" : "brand",
+            },
+          ]}
         />
-        <KpiCard
-          label={t("closing.accruals.kpi.aae", { count: aae.rows.length })}
-          value={f.money(totalOf(runs.AAE, "ht"))}
-          context={t("closing.accruals.kpi.context", {
-            vat: f.money(totalOf(runs.AAE, "vat")),
-            ttc: f.money(totalOf(runs.AAE, "ttc")),
-          })}
-        />
-        <KpiCard
-          label={t("closing.accruals.kpi.net")}
-          value={f.money(net.toFixed(2))}
-          context={t("closing.accruals.kpi.netContext")}
-          tone={net.isNegative() ? "negative" : "neutral"}
-        />
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
-        <div className="flex items-center gap-3">
-          <SectionTitle>{t("closing.accruals.lines")}</SectionTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
           <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)}>
             <TabsList aria-label={t("closing.accruals.filter")}>
-              <TabsTrigger value="all">
-                {t("closing.accruals.all")} <span className="figure ml-1">{total}</span>
-              </TabsTrigger>
-              <TabsTrigger value="FAE">
-                FAE <span className="figure ml-1">{fae.rows.length}</span>
-              </TabsTrigger>
-              <TabsTrigger value="AAE">
-                AAE <span className="figure ml-1">{aae.rows.length}</span>
-              </TabsTrigger>
+              {(["all", "FAE", "AAE"] as const).map((value) => (
+                <TabsTrigger key={value} value={value} className="px-3">
+                  {value === "all" ? t("closing.accruals.all") : value}
+                  <span className="figure text-xs text-muted-foreground">
+                    {value === "all" ? total : drafts[value].rows.length}
+                  </span>
+                </TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" disabled={busy || loading} onClick={() => addRow("FAE")}>
+              <Plus strokeWidth={1.8} />
+              {t("closing.accruals.addFae")}
+            </Button>
+            <Button variant="outline" size="sm" disabled={busy || loading} onClick={() => addRow("AAE")}>
+              <Plus strokeWidth={1.8} />
+              {t("closing.accruals.addAae")}
+            </Button>
+            <ExportMenu runs={runs} busy={busy || dirty} onExport={exportBook} onSimulate={simulate} />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" disabled={busy || loading} onClick={() => addRow("FAE")}>
-            <Plus strokeWidth={1.8} />
-            FAE
-          </Button>
-          <Button variant="outline" disabled={busy || loading} onClick={() => addRow("AAE")}>
-            <Plus strokeWidth={1.8} />
-            AAE
-          </Button>
-          <ExportMenu runs={runs} busy={busy || dirty} onExport={exportBook} onSimulate={simulate} />
-        </div>
-      </div>
 
-      {loading ? (
-        <p className="p-10 text-center text-muted-foreground">{t("page.loading")}</p>
-      ) : total === 0 ? (
-        <div className="space-y-4 border-t border-border p-10 text-center">
-          <p className="text-muted-foreground">
-            {previous
-              ? t("closing.accruals.emptyWithPrevious", {
-                  date: f.date(lastDay(month)),
-                  previous: f.month(previous, true),
-                })
-              : t("closing.accruals.empty", { date: f.date(lastDay(month)) })}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
+        {loading ? (
+          <p className="border-t border-border p-12 text-center text-muted-foreground">{t("page.loading")}</p>
+        ) : total === 0 ? (
+          <EmptyState
+            icon={<ReceiptText className="size-5" strokeWidth={1.8} />}
+            title={t("closing.accruals.emptyTitle", { date: f.date(lastDay(month)) })}
+            body={
+              previous
+                ? t("closing.accruals.emptyWithPrevious", {
+                    date: f.date(lastDay(month)),
+                    previous: f.month(previous, true),
+                  })
+                : t("closing.accruals.empty", { date: f.date(lastDay(month)) })
+            }
+          >
             {previous && (
               <Button disabled={busy} onClick={() => carry(previous)}>
                 <History strokeWidth={1.8} />
@@ -304,59 +297,73 @@ export function AccrualsSection({
               <Plus strokeWidth={1.8} />
               {t("closing.accruals.startBlank")}
             </Button>
+          </EmptyState>
+        ) : (
+          <div className="border-t border-border">
+            <CompactGrid items={items} columns={COLUMNS} disabled={busy} />
           </div>
-        </div>
-      ) : (
-        <div className="border-t border-border">
-          <CompactGrid items={items} columns={COLUMNS} disabled={busy} />
-        </div>
-      )}
+        )}
 
-      <ChecksBar
-        runs={[
-          { type: "FAE", lines: fae.rows.length, run: runs.FAE },
-          { type: "AAE", lines: aae.rows.length, run: runs.AAE },
+        <ChecksBar
+          runs={[
+            { type: "FAE", lines: fae.rows.length, run: runs.FAE },
+            { type: "AAE", lines: aae.rows.length, run: runs.AAE },
+          ]}
+        />
+      </Card>
+
+      <WorkflowCard
+        title={t("closing.steps.title")}
+        tabs={[
+          {
+            id: "entry",
+            label: t("closing.steps.entryFae"),
+            content: (
+              <EntryPanel
+                type="FAE"
+                month={month}
+                dirty={fae.dirty}
+                canGenerate={runs.FAE.canGenerate && (fae.state?.revision ?? 0) > 0}
+                generateHint={faeHint ? t(`hints.${faeHint}`) : null}
+              />
+            ),
+          },
+          {
+            id: "powerbi",
+            label: t("closing.steps.powerBi"),
+            content: fae.state ? (
+              <FaeAccrualsCard key={`accruals-${month}`} month={month} current={fae.state.faeValidation} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("page.loading")}</p>
+            ),
+          },
+          {
+            id: "preview",
+            label: t("closing.steps.preview"),
+            content: (
+              <div className="space-y-6">
+                <JournalPreview type="FAE" run={runs.FAE} />
+                <JournalPreview type="AAE" run={runs.AAE} />
+              </div>
+            ),
+          },
+          {
+            id: "ledger",
+            label: t("closing.steps.ledger"),
+            content: (
+              <FaePanel
+                key={month}
+                month={month}
+                hasRows={fae.rows.length > 0}
+                disabled={busy || dirty || !fae.state}
+                onStart={(rows: Row[]) => fae.update(rows)}
+                onClear={() => fae.update([engines.FAE.newRow()])}
+              />
+            ),
+          },
         ]}
       />
-      <Disclosure
-        title={t("closing.steps.entryFae")}
-        hint={t("closing.steps.entryFaeHint")}
-        badge={<Badge variant="secondary">FAE</Badge>}
-      >
-        <EntryPanel
-          type="FAE"
-          month={month}
-          dirty={fae.dirty}
-          canGenerate={runs.FAE.canGenerate && (fae.state?.revision ?? 0) > 0}
-          generateHint={faeHint ? t(`hints.${faeHint}`) : null}
-        />
-      </Disclosure>
-      <Disclosure title={t("closing.steps.powerBi")} hint={t("closing.steps.powerBiHint")}>
-        {fae.state && (
-          <FaeAccrualsCard key={`accruals-${month}`} month={month} current={fae.state.faeValidation} />
-        )}
-      </Disclosure>
-      <Disclosure title={t("closing.steps.preview")} hint={t("closing.steps.previewHint")}>
-        <div className="space-y-6">
-          <JournalPreview type="FAE" run={runs.FAE} />
-          <JournalPreview type="AAE" run={runs.AAE} />
-        </div>
-      </Disclosure>
-      <Disclosure
-        title={t("closing.steps.ledger")}
-        hint={t("closing.steps.ledgerHint")}
-        defaultOpen={!loading && total === 0 && !previous}
-      >
-        <FaePanel
-          key={month}
-          month={month}
-          hasRows={fae.rows.length > 0}
-          disabled={busy || dirty || !fae.state}
-          onStart={(rows: Row[]) => fae.update(rows)}
-          onClear={() => fae.update([engines.FAE.newRow()])}
-        />
-      </Disclosure>
-    </Card>
+    </section>
   );
 }
 
@@ -384,7 +391,7 @@ function ExportMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="outline">
+          <Button variant="outline" size="sm">
             <Download strokeWidth={1.8} />
             {t("closing.export")}
           </Button>
@@ -395,7 +402,9 @@ function ExportMenu({
           <div key={type}>
             {n > 0 && <DropdownMenuSeparator />}
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-xs text-muted-foreground">{type}</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                <Badge variant={type === "AAE" ? "warning" : "brand"}>{type}</Badge>
+              </DropdownMenuLabel>
               <DropdownMenuItem onClick={() => onExport(type, "input")}>
                 <FileSpreadsheet className="size-4" strokeWidth={1.8} />
                 {t("lines.exportInput")}

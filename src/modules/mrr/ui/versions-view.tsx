@@ -120,17 +120,19 @@ export function VersionsView({
           </label>
         )}
       </div>
-      <div className="overflow-x-auto">
-        <Table className="min-w-[860px]">
+      <div>
+        <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t("versions.columns.version")}</TableHead>
               <TableHead>{t("versions.columns.status")}</TableHead>
               <TableHead className="text-right">{t("versions.columns.closingMrr")}</TableHead>
               <TableHead className="text-right">{t("versions.columns.yearEndMrr")}</TableHead>
-              <TableHead>{t("versions.columns.content")}</TableHead>
-              <TableHead>{t("versions.columns.author")}</TableHead>
-              <TableHead>{t("versions.columns.modified")}</TableHead>
+              <TableHead className="hidden xl:table-cell">{t("versions.columns.content")}</TableHead>
+              <TableHead>
+                {t("versions.columns.modified")}
+                <span className="block font-normal">{t("versions.columns.author")}</span>
+              </TableHead>
               <TableHead className="w-10">
                 <span className="sr-only">{t("versions.columns.actions")}</span>
               </TableHead>
@@ -141,7 +143,7 @@ export function VersionsView({
               <Fragment key={month}>
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableCell
-                    colSpan={8}
+                    colSpan={7}
                     className="py-1.5 text-xs font-semibold tracking-wide text-ink-2 uppercase"
                   >
                     {t("shared.closingMonth", { month: f.month(month, true) })}
@@ -179,13 +181,15 @@ export function VersionsView({
                           {f.month(v.yearEndMonth)}
                         </span>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="hidden text-xs text-muted-foreground xl:table-cell">
                         {t("versions.content", { scenarios: v.scenarioCount, lines: v.lineCount })}
                       </TableCell>
-                      <TableCell className="max-w-40 truncate text-xs text-ink-2" title={v.updatedBy}>
-                        {v.updatedBy}
+                      <TableCell className="text-xs text-ink-2">
+                        <span className="figure block">{f.date(v.updatedAt.slice(0, 10))}</span>
+                        <span className="block max-w-48 truncate text-muted-foreground" title={v.updatedBy}>
+                          {v.updatedBy}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-xs text-ink-2">{f.date(v.updatedAt.slice(0, 10))}</TableCell>
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger

@@ -281,26 +281,33 @@ export function T15Panel({
                   ))}
                 </ul>
               </details>
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left text-xs">
-                  <caption className="p-3 text-left text-muted-foreground">{t("tableCaption")}</caption>
-                  <thead className="bg-secondary">
+              {/* Événement / client et facture / méthode regroupés : le tableau tient dans la largeur. */}
+              <div className="overflow-x-clip">
+                <table className="data-table text-xs">
+                  <caption className="pb-2 text-left text-muted-foreground">{t("tableCaption")}</caption>
+                  <thead>
                     <tr>
-                      {["event", "client", "status", "invoice", "estimated", "observed", "method"].map(
-                        (h) => (
-                          <th className="whitespace-nowrap p-3" key={h}>
-                            {t(`columns.${h}`)}
-                          </th>
-                        ),
-                      )}
+                      <th>
+                        {t("columns.event")}
+                        <span className="block font-normal">{t("columns.client")}</span>
+                      </th>
+                      <th>{t("columns.status")}</th>
+                      <th>
+                        {t("columns.invoice")}
+                        <span className="block font-normal">{t("columns.method")}</span>
+                      </th>
+                      <th className="text-right">{t("columns.estimated")}</th>
+                      <th className="text-right">{t("columns.observed")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.rows.map((r) => (
-                      <tr key={r.eventId} className="border-t border-border">
-                        <td className="max-w-64 break-all p-3">{r.eventId}</td>
-                        <td className="p-3">{r.clientId}</td>
-                        <td className="p-3">
+                      <tr key={r.eventId}>
+                        <td>
+                          <span className="figure block break-all">{r.eventId}</span>
+                          <span className="block text-muted-foreground">{r.clientId}</span>
+                        </td>
+                        <td>
                           {t(`statuses.${r.status}`)}
                           <details>
                             <summary className="cursor-pointer">{t("details")}</summary>
@@ -312,12 +319,14 @@ export function T15Panel({
                             {r.linkReason && <p>{r.linkReason}</p>}
                           </details>
                         </td>
-                        <td className="p-3">{r.matchedInvoiceId ?? t("missing")}</td>
-                        <td className="whitespace-nowrap p-3">
+                        <td>
+                          <span className="block">{r.matchedInvoiceId ?? t("missing")}</span>
+                          <span className="block text-muted-foreground">{r.matchMethod ?? t("missing")}</span>
+                        </td>
+                        <td className="figure text-right">
                           {r.predictedDatePaymentExpected ?? t("missing")}
                         </td>
-                        <td className="whitespace-nowrap p-3">{r.observedPaidDate ?? t("missing")}</td>
-                        <td className="p-3">{r.matchMethod ?? t("missing")}</td>
+                        <td className="figure text-right">{r.observedPaidDate ?? t("missing")}</td>
                       </tr>
                     ))}
                   </tbody>

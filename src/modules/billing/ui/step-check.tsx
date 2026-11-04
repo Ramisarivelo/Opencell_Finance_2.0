@@ -121,7 +121,7 @@ export function StepCheck({ source, closing, result, computationError, candidate
               />
             ))}
           </div>
-          <div className="glass overflow-x-auto p-1" data-float>
+          <div className="glass p-1" data-float>
             <Table>
               <TableHeader>
                 <TableRow>

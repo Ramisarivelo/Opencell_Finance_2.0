@@ -192,25 +192,25 @@ export function ResultsWorkspace({
             <summary className="cursor-pointer font-medium">{t("monthlyTitle")}</summary>
             <p className="my-3 text-xs text-muted-foreground">{t("monthlyHint")}</p>
             {data.summary.monthlyReceipts.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-xs">
+              <div className="overflow-x-clip">
+                <table className="data-table text-xs">
                   <thead>
-                    <tr className="border-b border-border">
-                      <th className="p-2">{t("month")}</th>
-                      <th className="p-2">{t("scenario")}</th>
-                      <th className="p-2">{t("currency")}</th>
-                      <th className="p-2 text-right">{t("rows")}</th>
-                      <th className="p-2 text-right">{t("amount")}</th>
+                    <tr>
+                      <th>{t("month")}</th>
+                      <th>{t("scenario")}</th>
+                      <th>{t("currency")}</th>
+                      <th className="text-right">{t("rows")}</th>
+                      <th className="text-right">{t("amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.summary.monthlyReceipts.map((group) => (
-                      <tr key={JSON.stringify(group)} className="border-b border-border/60">
-                        <td className="p-2 figure">{group.month}</td>
-                        <td className="p-2">{group.scenario}</td>
-                        <td className="p-2">{group.currency ?? t("unknownCurrency")}</td>
-                        <td className="p-2 text-right figure">{f.number(group.rows, 0)}</td>
-                        <td className="p-2 text-right figure">
+                      <tr key={JSON.stringify(group)}>
+                        <td className="figure">{group.month}</td>
+                        <td>{group.scenario}</td>
+                        <td>{group.currency ?? t("unknownCurrency")}</td>
+                        <td className="figure text-right">{f.number(group.rows, 0)}</td>
+                        <td className="figure text-right">
                           {group.amountExVat === null ? "—" : f.number(group.amountExVat, 2)}
                         </td>
                       </tr>

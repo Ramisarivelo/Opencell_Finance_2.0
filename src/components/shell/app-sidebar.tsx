@@ -3,11 +3,11 @@
 import {
   CalendarCheck,
   ChartLine,
+  ChevronLeft,
+  ChevronRight,
   ClockAlert,
   Database,
   type LucideIcon,
-  PanelLeftClose,
-  PanelLeftOpen,
   ReceiptText,
   ShieldCheck,
   Sparkles,
@@ -65,7 +65,7 @@ export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   return (
     <aside
       className={cn(
-        "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar backdrop-blur-xl transition-[width] duration-200 md:flex",
+        "sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar backdrop-blur-xl transition-[width] duration-200 md:flex",
         collapsed ? "w-16" : "w-60",
       )}
     >
@@ -134,32 +134,25 @@ export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
         ))}
       </nav>
 
-      <div
-        className={cn(
-          "flex border-t border-sidebar-border p-3",
-          collapsed ? "flex-col items-center gap-2 px-0" : "items-end justify-between",
-        )}
-      >
-        <BiosLogo compact={collapsed} />
-        <button
-          type="button"
-          onClick={toggle}
-          className={cn(
-            "flex h-8 items-center gap-2 rounded-md text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-ink",
-            collapsed ? "w-10 justify-center" : "px-2.5",
-          )}
-          aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
-        >
-          {collapsed ? (
-            <PanelLeftOpen className="size-4" strokeWidth={1.8} />
-          ) : (
-            <>
-              <PanelLeftClose className="size-4" strokeWidth={1.8} />
-              <span>{t("nav.collapseShort")}</span>
-            </>
-          )}
-        </button>
+      <div className="flex justify-center border-t border-sidebar-border px-3 py-4">
+        <BiosLogo compact={collapsed} className={collapsed ? "w-9" : "h-9"} />
       </div>
+
+      {/* Bouton de repli posé sur le bord du panneau, à hauteur de l'en-tête. */}
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+        title={collapsed ? t("nav.expand") : t("nav.collapse")}
+        aria-expanded={!collapsed}
+        className="glass absolute top-[18px] -right-3 z-40 flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {collapsed ? (
+          <ChevronRight className="size-3.5" strokeWidth={2} />
+        ) : (
+          <ChevronLeft className="size-3.5" strokeWidth={2} />
+        )}
+      </button>
     </aside>
   );
 }

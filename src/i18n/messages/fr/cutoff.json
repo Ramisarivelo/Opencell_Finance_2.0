@@ -541,7 +541,8 @@
       "period": "Période",
       "prorata": "Jours / prorata",
       "details": "Détails de la ligne",
-      "remove": "Retirer la ligne"
+      "remove": "Retirer la ligne",
+      "datePlaceholder": "AAAA-MM-JJ"
     },
     "toast": {
       "removed": "Ligne {type} retirée.",
@@ -553,18 +554,19 @@
       "show": "Voir le détail"
     },
     "steps": {
-      "entryFae": "Écriture Pennylane · FAE",
+      "entryFae": "Écriture Pennylane FAE",
       "entryFaeHint": "Contrôle de l’existant, génération et publication",
-      "entryPca": "Écriture Pennylane · PCA",
+      "entryPca": "Écriture Pennylane PCA",
       "entryPcaHint": "Contrôle de l’existant, génération et publication",
       "powerBi": "Base Power BI",
       "powerBiHint": "Accruals FAE lus par Power BI",
       "preview": "Aperçu des écritures",
       "previewHint": "Lignes comptables produites par le brouillon",
-      "ledger": "Reprendre depuis le grand livre Pennylane",
+      "ledger": "Grand livre Pennylane",
       "ledgerHint": "FAE publiées dans Pennylane",
-      "extract": "Actualiser depuis Pennylane",
-      "extractHint": "Extraire les factures clients de la clôture"
+      "extract": "Extraction Pennylane",
+      "extractHint": "Extraire les factures clients de la clôture",
+      "title": "Suite de la clôture"
     },
     "accruals": {
       "title": "Accruals",
@@ -584,12 +586,23 @@
       "emptyWithPrevious": "Aucune ligne pour la clôture du {date}. Repartez de {previous} : retirez les lignes désormais facturées et ajustez le reste.",
       "carry": "Reprendre les lignes de {month}",
       "startBlank": "Partir de zéro",
-      "carried": "{count, plural, one {# ligne reprise} other {# lignes reprises}} de {month}. Retirez ce qui est facturé, ajustez le reste."
+      "carried": "{count, plural, one {# ligne reprise} other {# lignes reprises}} de {month}. Retirez ce qui est facturé, ajustez le reste.",
+      "addFae": "FAE",
+      "addAae": "AAE",
+      "emptyTitle": "Aucun accrual au {date}"
     },
     "pca": {
       "title": "Deferred revenue",
       "subtitle": "Produits constatés d’avance (PCA)",
-      "empty": "Aucune ligne de PCA pour la clôture du {date}. Extrayez les factures depuis Pennylane ou ajoutez une ligne."
+      "empty": "Aucune ligne de PCA pour la clôture du {date}. Extrayez les factures depuis Pennylane ou ajoutez une ligne.",
+      "emptyTitle": "Aucun PCA au {date}",
+      "kpi": {
+        "ht": "Factures retenues · {count, plural, one {# ligne} other {# lignes}}",
+        "caContext": "Part du chiffre d’affaires acquise à la clôture",
+        "pcaContext": "Produits constatés d’avance au bilan",
+        "coherent": "Total HT = CA P/L + PCA bilan",
+        "incoherent": "Écart : Total HT ≠ CA P/L + PCA bilan"
+      }
     }
   }
 }

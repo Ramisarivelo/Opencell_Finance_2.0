@@ -258,24 +258,24 @@ export function CreateDialog({
                 <summary className="cursor-pointer text-brand-text">
                   {t("facts.discovery", { count: forecast.discovery.length })}
                 </summary>
-                <table className="mt-1 w-full">
+                <table className="data-table mt-1 text-xs [&_td]:h-auto [&_td]:py-1 [&_th]:h-auto">
                   <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-0.5 font-medium">{t("facts.colSource")}</th>
-                      <th className="font-medium">{t("facts.colTransType")}</th>
-                      <th className="font-medium">{t("facts.colScenario")}</th>
-                      <th className="text-right font-medium">{t("facts.colRows")}</th>
-                      <th className="pl-2 font-medium">{t("facts.colUsage")}</th>
+                    <tr>
+                      <th>{t("facts.colSource")}</th>
+                      <th>{t("facts.colTransType")}</th>
+                      <th>{t("facts.colScenario")}</th>
+                      <th className="text-right">{t("facts.colRows")}</th>
+                      <th>{t("facts.colUsage")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {forecast.discovery.map((d) => (
                       <tr key={`${d.source}|${d.transType}|${d.scenario}`}>
-                        <td className="py-0.5">{d.source ?? "—"}</td>
+                        <td>{d.source ?? "—"}</td>
                         <td>{d.transType ?? "—"}</td>
                         <td>{d.scenario ?? "—"}</td>
                         <td className="figure text-right">{d.rows}</td>
-                        <td className="pl-2">{d.real ? t("facts.usageActual") : t("facts.usageForecast")}</td>
+                        <td>{d.real ? t("facts.usageActual") : t("facts.usageForecast")}</td>
                       </tr>
                     ))}
                   </tbody>

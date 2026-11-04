@@ -444,21 +444,23 @@ export function FaeAccrualsCard({
                 {t("faeAccruals.noneFound", { month: f.month(month, true) })}
               </p>
             ) : (
-              <div className="max-h-[32rem] overflow-auto rounded-md border border-border">
-                <Table>
-                  <TableHeader className="sticky top-0 z-10 bg-card">
+              <div className="overflow-hidden rounded-lg border border-border">
+                <Table maxHeight="32rem" className="table-fixed">
+                  <TableHeader>
                     <TableRow>
-                      <TableHead>{t("faeAccruals.col.customer")}</TableHead>
-                      <TableHead>{t("faeAccruals.col.label")}</TableHead>
-                      <TableHead>{t("faeAccruals.col.code")}</TableHead>
-                      <TableHead>{t("faeAccruals.col.period")}</TableHead>
-                      <TableHead className="text-right">{t("faeAccruals.col.ht")}</TableHead>
-                      <TableHead className="text-right">{t("faeAccruals.col.vat")}</TableHead>
-                      <TableHead className="text-right">{t("faeAccruals.col.ttc")}</TableHead>
-                      <TableHead>{t("faeAccruals.col.invoiceDate")}</TableHead>
-                      <TableHead className="text-right">{t("faeAccruals.col.delay")}</TableHead>
-                      <TableHead>{t("faeAccruals.col.expected")}</TableHead>
-                      <TableHead className="w-20">
+                      <TableHead>
+                        {t("faeAccruals.col.customer")} · {t("faeAccruals.col.label")}
+                      </TableHead>
+                      <TableHead className="hidden w-[15%] xl:table-cell">
+                        {t("faeAccruals.col.code")} · {t("faeAccruals.col.period")}
+                      </TableHead>
+                      <TableHead className="w-[11%] text-right">{t("faeAccruals.col.ht")}</TableHead>
+                      <TableHead className="w-[10%] text-right">{t("faeAccruals.col.vat")}</TableHead>
+                      <TableHead className="w-[10%] text-right">{t("faeAccruals.col.ttc")}</TableHead>
+                      <TableHead className="w-[13%]">{t("faeAccruals.col.invoiceDate")}</TableHead>
+                      <TableHead className="w-[7%] text-right">{t("faeAccruals.col.delay")}</TableHead>
+                      <TableHead className="w-[13%]">{t("faeAccruals.col.expected")}</TableHead>
+                      <TableHead className="w-[76px]">
                         <span className="sr-only">{t("faeAccruals.col.actions")}</span>
                       </TableHead>
                     </TableRow>
@@ -466,23 +468,35 @@ export function FaeAccrualsCard({
                   <TableBody>
                     {lines.map((line) => (
                       <TableRow key={line.key}>
-                        <TableCell className="max-w-40 truncate" title={line.billableCustomer ?? undefined}>
-                          {line.endCustomer ?? "—"}
+                        <TableCell className="min-w-0">
+                          <div
+                            className="truncate font-medium text-ink"
+                            title={line.billableCustomer ?? undefined}
+                          >
+                            {line.endCustomer ?? "—"}
+                          </div>
+                          <div
+                            className="truncate text-xs text-muted-foreground"
+                            title={line.label ?? undefined}
+                          >
+                            {line.label ?? "—"}
+                          </div>
                         </TableCell>
-                        <TableCell className="max-w-64 truncate" title={line.label ?? undefined}>
-                          {line.label ?? "—"}
-                        </TableCell>
-                        <TableCell className="figure">{line.longCode ?? "—"}</TableCell>
-                        <TableCell className="figure whitespace-nowrap">
-                          {line.periodStartDate && line.periodEndDate
-                            ? `${f.date(line.periodStartDate)} → ${f.date(line.periodEndDate)}`
-                            : "—"}
+                        <TableCell className="hidden text-xs xl:table-cell">
+                          <div className="figure truncate" title={line.longCode ?? undefined}>
+                            {line.longCode ?? "—"}
+                          </div>
+                          <div className="figure truncate text-muted-foreground">
+                            {line.periodStartDate && line.periodEndDate
+                              ? `${f.date(line.periodStartDate)} → ${f.date(line.periodEndDate)}`
+                              : "—"}
+                          </div>
                         </TableCell>
                         {(["baseAmountExVat", "amountVat"] as const).map((field) => (
                           <TableCell key={field} className="p-1">
                             <Input
                               inputMode="decimal"
-                              className="figure h-8 w-28 text-right"
+                              className="figure h-8 w-full px-2 text-right"
                               aria-label={t(`faeAccruals.col.${field === "baseAmountExVat" ? "ht" : "vat"}`)}
                               aria-invalid={!AMOUNT.test(line[field])}
                               value={line[field]}
@@ -499,7 +513,7 @@ export function FaeAccrualsCard({
                         <TableCell>
                           <Input
                             type="date"
-                            className="w-40"
+                            className="h-8 w-full px-1.5 text-xs"
                             aria-label={t("faeAccruals.col.invoiceDate")}
                             value={line.invoiceDate}
                             disabled={busy}
@@ -517,14 +531,14 @@ export function FaeAccrualsCard({
                         <TableCell>
                           <Input
                             type="date"
-                            className="w-40"
+                            className="h-8 w-full px-1.5 text-xs"
                             aria-label={t("faeAccruals.col.expected")}
                             value={line.datePaymentExpected ?? ""}
                             disabled={busy}
                             onChange={(e) => setPaymentDate(line.key, e.target.value || null)}
                           />
                         </TableCell>
-                        <TableCell className="text-right whitespace-nowrap">
+                        <TableCell className="px-1 text-right">
                           <Button
                             variant="ghost"
                             size="icon-sm"

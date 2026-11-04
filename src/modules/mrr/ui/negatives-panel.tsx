@@ -120,35 +120,41 @@ export function NegativesPanel({
               {items.every((i) => i.ack) ? t("history.negatives.allConfirmed") : t("history.negatives.empty")}
             </p>
           ) : (
-            <div className="max-h-[50vh] overflow-auto">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-background text-left text-xs text-muted-foreground">
+            <div data-scroll className="max-h-[50vh] overflow-y-auto overflow-x-clip">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <th className="py-1.5 pr-3 font-medium">{t("history.negatives.columns.scenario")}</th>
-                    <th className="pr-3 font-medium">{t("history.negatives.columns.client")}</th>
-                    <th className="pr-3 font-medium">{t("history.negatives.columns.project")}</th>
-                    <th className="pr-3 font-medium">{t("history.negatives.columns.product")}</th>
-                    <th className="pr-3 font-medium">{t("history.negatives.columns.month")}</th>
-                    <th className="pr-3 text-right font-medium">{t("history.negatives.columns.amount")}</th>
-                    <th className="pr-3 font-medium">{t("history.negatives.columns.status")}</th>
-                    <th className="text-right font-medium">{t("history.negatives.columns.actions")}</th>
+                    <th>{t("history.negatives.columns.scenario")}</th>
+                    <th>
+                      {t("history.negatives.columns.client")}
+                      <span className="block font-normal">
+                        {t("history.negatives.columns.project")} · {t("history.negatives.columns.product")}
+                      </span>
+                    </th>
+                    <th>{t("history.negatives.columns.month")}</th>
+                    <th className="text-right">{t("history.negatives.columns.amount")}</th>
+                    <th>{t("history.negatives.columns.status")}</th>
+                    <th className="text-right">{t("history.negatives.columns.actions")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody>
                   {filtered.map((item) => (
                     <tr key={item.key} data-testid="negative-row">
-                      <td className="py-1.5 pr-3">{item.scenarioCode}</td>
-                      <td className="pr-3">{item.client}</td>
-                      <td className="pr-3">{projectLabel(item.projectCode, item.projectName)}</td>
-                      <td className="pr-3">{item.product}</td>
-                      <td className="pr-3">
+                      <td>{item.scenarioCode}</td>
+                      <td>
+                        <span className="block font-medium text-ink">{item.client}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {projectLabel(item.projectCode, item.projectName)} · {item.product}
+                        </span>
+                      </td>
+                      <td>
                         {f.month(item.month)}{" "}
                         <span className="text-xs text-muted-foreground">
                           {t(item.actual ? "history.negatives.actual" : "history.negatives.forecast")}
                         </span>
                       </td>
-                      <td className="figure pr-3 text-right text-destructive">{f.money(item.amount, 2)}</td>
-                      <td className="pr-3">
+                      <td className="figure text-right text-destructive">{f.money(item.amount, 2)}</td>
+                      <td>
                         {item.ack ? (
                           <Badge
                             variant="success"

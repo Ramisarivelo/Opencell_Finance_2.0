@@ -1,6 +1,16 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileCheck2,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -42,7 +52,7 @@ import { CommitDate, CommitSelect, CommitText } from "./line-cells";
 import { LineDialog } from "./line-dialog";
 import {
   FIELD,
-  GAP_BORDER,
+  GAP_RING,
   lineLabel,
   parseDays,
   useActionRunner,
@@ -50,14 +60,12 @@ import {
   vatInput,
   vatLabel,
 } from "./shared";
-import { STICKY_HEAD } from "./sticky-table";
 
 const PAGE_SIZE = 100;
 /** Valeur du sélecteur de client facturé pour « celui du client final » (écrit `null`). */
 const INHERIT = "";
 const BULK_INHERIT = "__inherit__";
 const GAP_FILTERS = ["any", "billable", "vat", "frequency", "firstBilling"] as const;
-const HEAD = STICKY_HEAD;
 
 type View = {
   query: string;
@@ -111,7 +119,9 @@ function InvoiceBadge() {
           />
         }
       >
-        <Badge variant="info">{t("grid.fromInvoices")}</Badge>
+        <Badge variant="info" className="px-1">
+          <FileCheck2 aria-hidden className="size-3" strokeWidth={1.8} />
+        </Badge>
       </TooltipTrigger>
       <TooltipContent side="top">{t("grid.fromInvoicesHelp")}</TooltipContent>
     </Tooltip>
@@ -149,6 +159,11 @@ const LineRowView = memo(function LineRowView({
         ? t("grid.vatInherited", { rate: vatLabel(row.effectiveVatRate, f) })
         : t("grid.vatMissing");
 
+  const gapList = row.gaps.map((gap) => t(`gaps.${gap}`)).join(", ");
+  const detail = [row.product || null, ctx.showSecondary ? (row.projectName ?? row.projectCode) : null]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <TableRow
       data-state={selected ? "selected" : undefined}
@@ -156,7 +171,7 @@ const LineRowView = memo(function LineRowView({
       className={cn(row.status === "ended" && "text-muted-foreground", saving && "opacity-70")}
     >
       {ctx.canEdit && (
-        <TableCell className="w-10">
+        <TableCell>
           <Checkbox
             checked={selected}
             aria-label={t("grid.aria.select", { line: label })}
@@ -164,140 +179,151 @@ const LineRowView = memo(function LineRowView({
           />
         </TableCell>
       )}
-      {ctx.showEnd && (
-        <TableCell className="min-w-0 font-medium text-ink">
-          {ctx.onOpenEnd ? (
+      <TableCell>
+        {ctx.showEnd &&
+          (ctx.onOpenEnd ? (
             <button
               type="button"
-              className="block max-w-[140px] truncate text-left hover:underline"
+              className="block max-w-full truncate px-2 text-left font-medium text-ink hover:underline"
               title={row.endCustomerName}
               onClick={() => ctx.onOpenEnd?.(row.endCustomerId)}
             >
               {row.endCustomerName}
             </button>
           ) : (
-            <span className="block max-w-[140px] truncate" title={row.endCustomerName}>
+            <span className="block truncate px-2 font-medium text-ink" title={row.endCustomerName}>
               {row.endCustomerName}
             </span>
-          )}
-        </TableCell>
-      )}
-      <TableCell className="min-w-0">
+          ))}
         {readOnly ? (
-          <span className={cn(row.billableCustomerId === null && "text-muted-foreground")}>
+          <span
+            className={cn(
+              "block truncate px-2 text-xs",
+              row.billableCustomerId === null && "text-muted-foreground",
+            )}
+            title={row.effectiveBillableName ?? undefined}
+          >
             {row.effectiveBillableName ?? "—"}
           </span>
         ) : (
-          <CommitSelect
-            value={row.billableCustomerId ?? INHERIT}
-            label={t("grid.aria.billable", { line: label })}
-            className={cn(
-              row.billableCustomerId === null && "text-muted-foreground",
-              lacks("billable") && GAP_BORDER,
-            )}
-            onCommit={(next) => ctx.onPatch(row, { billableCustomerId: next === INHERIT ? null : next })}
-          >
-            <option value={INHERIT}>{inheritLabel}</option>
-            {!knownBillable && row.billableCustomerId && (
-              <option value={row.billableCustomerId}>
-                {row.effectiveBillableName ?? row.billableCustomerId}
-              </option>
-            )}
-            {ctx.billableOptions}
-          </CommitSelect>
+          <div className={cn(lacks("billable") && GAP_RING)}>
+            <CommitSelect
+              value={row.billableCustomerId ?? INHERIT}
+              label={t("grid.aria.billable", { line: label })}
+              title={row.effectiveBillableName ?? undefined}
+              className={cn("text-xs", row.billableCustomerId === null && "text-muted-foreground")}
+              onCommit={(next) => ctx.onPatch(row, { billableCustomerId: next === INHERIT ? null : next })}
+            >
+              <option value={INHERIT}>{inheritLabel}</option>
+              {!knownBillable && row.billableCustomerId && (
+                <option value={row.billableCustomerId}>
+                  {row.effectiveBillableName ?? row.billableCustomerId}
+                </option>
+              )}
+              {ctx.billableOptions}
+            </CommitSelect>
+          </div>
         )}
       </TableCell>
       <TableCell>
-        <Badge variant={isPs ? "brand" : "info"}>{t(`kinds.${row.kind}`)}</Badge>
-      </TableCell>
-      {ctx.showSecondary && <TableCell className="figure text-xs">{row.shortCode || "—"}</TableCell>}
-      <TableCell className="figure text-xs text-ink" title={row.notes ?? undefined}>
-        {row.longCode}
-      </TableCell>
-      {ctx.showSecondary && (
-        <TableCell className="min-w-0">
-          <span
-            className="block max-w-[140px] truncate"
-            title={[row.projectCode, row.projectName].filter(Boolean).join(" · ") || undefined}
-          >
-            {row.projectName ?? row.projectCode ?? "—"}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Badge variant={isPs ? "brand" : "info"} className="shrink-0">
+            {t(`kinds.${row.kind}`)}
+          </Badge>
+          <span className="figure truncate text-xs text-ink" title={row.notes ?? row.longCode}>
+            {row.longCode}
           </span>
-        </TableCell>
-      )}
-      <TableCell className="min-w-0">
-        <span className="block max-w-[140px] truncate" title={row.product || undefined}>
-          {row.product || "—"}
-        </span>
+          {row.gaps.length > 0 && (
+            <span title={t("grid.gapsHint", { gaps: gapList })} className="inline-flex shrink-0">
+              <TriangleAlert
+                aria-label={t("grid.gapsHint", { gaps: gapList })}
+                className="size-3.5 text-warning"
+                strokeWidth={1.8}
+              />
+            </span>
+          )}
+        </div>
+        <div
+          className="mt-0.5 truncate text-xs text-muted-foreground"
+          title={[row.product, row.projectCode, row.projectName].filter(Boolean).join(" · ") || undefined}
+        >
+          {detail || "—"}
+        </div>
       </TableCell>
-      <TableCell className="min-w-0">
+      <TableCell>
         {readOnly ? (
           <span>{row.frequency ? t(`frequencies.${row.frequency}`) : "—"}</span>
         ) : (
-          <CommitSelect
-            value={row.frequency ?? ""}
-            disabled={isPs}
-            title={isPs ? t("grid.psNoFrequency") : undefined}
-            label={t("grid.aria.frequency", { line: label })}
-            className={cn(lacks("frequency") && GAP_BORDER)}
-            onCommit={(next) =>
-              ctx.onPatch(row, { frequency: next === "" ? null : (next as BillingFrequency) })
-            }
-          >
-            <option value="">—</option>
-            {FREQUENCIES.map((frequency) => (
-              <option key={frequency} value={frequency}>
-                {t(`frequencies.${frequency}`)}
-              </option>
-            ))}
-          </CommitSelect>
+          <div className={cn(lacks("frequency") && GAP_RING)}>
+            <CommitSelect
+              value={row.frequency ?? ""}
+              disabled={isPs}
+              title={isPs ? t("grid.psNoFrequency") : undefined}
+              label={t("grid.aria.frequency", { line: label })}
+              onCommit={(next) =>
+                ctx.onPatch(row, { frequency: next === "" ? null : (next as BillingFrequency) })
+              }
+            >
+              <option value="">—</option>
+              {FREQUENCIES.map((frequency) => (
+                <option key={frequency} value={frequency}>
+                  {t(`frequencies.${frequency}`)}
+                </option>
+              ))}
+            </CommitSelect>
+          </div>
         )}
       </TableCell>
-      <TableCell className="min-w-0">
+      <TableCell>
         {readOnly ? (
           <div className="flex items-center gap-1.5">
             <span className="figure">{f.date(row.firstBillingDate)}</span>
             {row.firstBillingSource === "invoice" && <InvoiceBadge />}
           </div>
         ) : (
-          <div className="flex items-center gap-1.5">
-            <CommitDate
-              value={row.firstBillingDate ?? ""}
-              label={t("grid.aria.firstBilling", { line: label })}
-              className={cn("w-[116px]", lacks("firstBilling") && GAP_BORDER)}
-              onInvalid={() => toast.error(t("errors.DATE_INVALID"))}
-              onCommit={(next) => ctx.onPatch(row, { firstBillingDate: next === "" ? null : next })}
-            />
+          <div className="flex min-w-0 items-center gap-1">
+            <div className={cn("min-w-0 flex-1", lacks("firstBilling") && GAP_RING)}>
+              <CommitDate
+                value={row.firstBillingDate ?? ""}
+                label={t("grid.aria.firstBilling", { line: label })}
+                className="w-full"
+                onInvalid={() => toast.error(t("errors.DATE_INVALID"))}
+                onCommit={(next) => ctx.onPatch(row, { firstBillingDate: next === "" ? null : next })}
+              />
+            </div>
             {row.firstBillingSource === "invoice" && <InvoiceBadge />}
           </div>
         )}
       </TableCell>
-      <TableCell className="w-[88px] text-right">
+      <TableCell className="text-right">
         {readOnly ? (
           <span className={cn("figure", row.vatRate === null && "text-muted-foreground")}>
             {vatLabel(row.effectiveVatRate, f)}
           </span>
         ) : (
-          <CommitText
-            align="right"
-            inputMode="decimal"
-            value={vatInput(row.vatRate, f.lang)}
-            placeholder={vatInput(row.effectiveVatRate, f.lang) || "—"}
-            title={vatHint}
-            label={t("grid.aria.vat", { line: label })}
-            className={cn("w-[76px]", lacks("vat") && GAP_BORDER)}
-            onCommit={async (next) => {
-              if (next === "") return ctx.onPatch(row, { vatRate: null });
-              if (parseVatRate(next) === null) {
-                toast.error(t("errors.VAT_INVALID", { value: next }));
-                return false;
-              }
-              if (sameVatRate(next, row.vatRate)) return true;
-              return ctx.onPatch(row, { vatRate: next });
-            }}
-          />
+          <div className={cn(lacks("vat") && GAP_RING)}>
+            <CommitText
+              align="right"
+              inputMode="decimal"
+              value={vatInput(row.vatRate, f.lang)}
+              placeholder={vatInput(row.effectiveVatRate, f.lang) || "—"}
+              title={vatHint}
+              label={t("grid.aria.vat", { line: label })}
+              className="w-full"
+              onCommit={async (next) => {
+                if (next === "") return ctx.onPatch(row, { vatRate: null });
+                if (parseVatRate(next) === null) {
+                  toast.error(t("errors.VAT_INVALID", { value: next }));
+                  return false;
+                }
+                if (sameVatRate(next, row.vatRate)) return true;
+                return ctx.onPatch(row, { vatRate: next });
+              }}
+            />
+          </div>
         )}
       </TableCell>
-      <TableCell className="w-[84px] text-right">
+      <TableCell className="text-right">
         {readOnly ? (
           <span className={cn("figure", row.paymentDelayDays === null && "text-muted-foreground")}>
             {row.effectiveDelayDays ?? "—"}
@@ -314,7 +340,7 @@ const LineRowView = memo(function LineRowView({
                 : undefined
             }
             label={t("grid.aria.delay", { line: label })}
-            className="w-[72px]"
+            className="w-full"
             onCommit={async (next) => {
               const days = parseDays(next);
               if (days === undefined) {
@@ -327,7 +353,7 @@ const LineRowView = memo(function LineRowView({
           />
         )}
       </TableCell>
-      <TableCell className="min-w-0">
+      <TableCell>
         {readOnly ? (
           <Badge variant={row.status === "active" ? "success" : "secondary"}>
             {t(`lineStatus.${row.status}`)}
@@ -346,21 +372,8 @@ const LineRowView = memo(function LineRowView({
           </CommitSelect>
         )}
       </TableCell>
-      <TableCell className="min-w-0">
-        {row.gaps.length === 0 ? (
-          "—"
-        ) : (
-          <div className="flex flex-wrap gap-1">
-            {row.gaps.map((gap) => (
-              <Badge key={gap} variant="warning">
-                {t(`gaps.${gap}`)}
-              </Badge>
-            ))}
-          </div>
-        )}
-      </TableCell>
       {ctx.canEdit && (
-        <TableCell className="w-[84px]">
+        <TableCell>
           <div className="flex items-center justify-end gap-0.5">
             {saving && (
               <LoaderCircle
@@ -900,21 +913,22 @@ export function LinesGrid({
         </div>
       ) : (
         <div
-          className={cn("overflow-y-auto rounded-md border", compact ? "max-h-[55vh]" : "max-h-[70vh]")}
+          data-scroll=""
+          className={cn("overflow-y-auto overflow-x-clip", compact ? "max-h-[55vh]" : "max-h-[70vh]")}
           aria-busy={loading}
         >
-          {/* Tableau compact : les cellules passent à la ligne au lieu de faire défiler horizontalement. */}
+          {/* Tableau qui tient dans la largeur : client et ligne regroupés sur deux niveaux, champs compacts. */}
           <table
             className={cn(
-              "w-full caption-bottom text-xs transition-opacity [&_td]:px-2 [&_th]:px-2 [&_td]:whitespace-normal",
+              "data-table table-fixed caption-bottom transition-opacity",
               loading && "opacity-60",
             )}
           >
             <caption className="sr-only">{t("grid.caption")}</caption>
             <TableHeader>
-              <TableRow className="border-b-0 hover:bg-transparent">
+              <TableRow>
                 {canEdit && (
-                  <TableHead className={cn(HEAD, "w-10")}>
+                  <TableHead className="w-9">
                     <Checkbox
                       checked={allSelected}
                       indeterminate={someSelected && !allSelected}
@@ -925,21 +939,21 @@ export function LinesGrid({
                     />
                   </TableHead>
                 )}
-                {showEnd && <TableHead className={HEAD}>{t("grid.columns.endCustomer")}</TableHead>}
-                <TableHead className={HEAD}>{t("grid.columns.billable")}</TableHead>
-                <TableHead className={HEAD}>{t("grid.columns.kind")}</TableHead>
-                {showSecondary && <TableHead className={HEAD}>{t("grid.columns.shortCode")}</TableHead>}
-                <TableHead className={HEAD}>{t("grid.columns.longCode")}</TableHead>
-                {showSecondary && <TableHead className={HEAD}>{t("grid.columns.project")}</TableHead>}
-                <TableHead className={HEAD}>{t("grid.columns.product")}</TableHead>
-                <TableHead className={HEAD}>{t("grid.columns.frequency")}</TableHead>
-                <TableHead className={HEAD}>{t("grid.columns.firstBilling")}</TableHead>
-                <TableHead className={cn(HEAD, "text-right")}>{t("grid.columns.vat")}</TableHead>
-                <TableHead className={cn(HEAD, "text-right")}>{t("grid.columns.delay")}</TableHead>
-                <TableHead className={HEAD}>{t("grid.columns.status")}</TableHead>
-                <TableHead className={HEAD}>{t("grid.columns.gaps")}</TableHead>
+                <TableHead className="w-[21%]">
+                  {showEnd
+                    ? `${t("grid.columns.endCustomer")} / ${t("grid.columns.billable")}`
+                    : t("grid.columns.billable")}
+                </TableHead>
+                <TableHead>
+                  {t("grid.columns.longCode")} / {t("grid.columns.product")}
+                </TableHead>
+                <TableHead className="w-[12%]">{t("grid.columns.frequency")}</TableHead>
+                <TableHead className="w-[15%]">{t("grid.columns.firstBilling")}</TableHead>
+                <TableHead className="w-[7%] text-right">{t("grid.columns.vat")}</TableHead>
+                <TableHead className="w-[7%] text-right">{t("grid.columns.delay")}</TableHead>
+                <TableHead className="w-[10%]">{t("grid.columns.status")}</TableHead>
                 {canEdit && (
-                  <TableHead className={HEAD}>
+                  <TableHead className="w-[76px]">
                     <span className="sr-only">{t("grid.columns.actions")}</span>
                   </TableHead>
                 )}

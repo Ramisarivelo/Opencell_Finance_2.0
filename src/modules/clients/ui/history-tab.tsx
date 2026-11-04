@@ -9,7 +9,7 @@ import { useFormat } from "@/i18n/use-format";
 import type { Format } from "@/lib/core/format";
 import { clientsHistory } from "../actions";
 import { formatTimestamp, vatLabel } from "./shared";
-import { STICKY_HEAD, StickyTable } from "./sticky-table";
+import { StickyTable } from "./sticky-table";
 
 type Entry = Awaited<ReturnType<typeof clientsHistory>>[number];
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -133,13 +133,13 @@ export function HistoryTab({ active }: { active: boolean }) {
       ) : entries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("history.empty")}</p>
       ) : (
-        <StickyTable caption={t("history.title")} tableClassName="min-w-[720px]">
+        <StickyTable caption={t("history.title")} tableClassName="table-fixed">
           <TableHeader>
-            <TableRow className="border-b-0 hover:bg-transparent">
-              <TableHead className={STICKY_HEAD}>{t("history.columns.date")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("history.columns.actor")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("history.columns.action")}</TableHead>
-              <TableHead className={STICKY_HEAD}>{t("history.columns.detail")}</TableHead>
+            <TableRow>
+              <TableHead className="w-[150px]">{t("history.columns.date")}</TableHead>
+              <TableHead className="w-[22%]">{t("history.columns.actor")}</TableHead>
+              <TableHead className="w-[20%]">{t("history.columns.action")}</TableHead>
+              <TableHead>{t("history.columns.detail")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -149,10 +149,12 @@ export function HistoryTab({ active }: { active: boolean }) {
               return (
                 <TableRow key={entry.id}>
                   <TableCell className="figure text-xs">{formatTimestamp(entry.at)}</TableCell>
-                  <TableCell className="text-xs">{entry.actor}</TableCell>
+                  <TableCell className="truncate text-xs" title={entry.actor}>
+                    {entry.actor}
+                  </TableCell>
                   <TableCell>{t.has(key) ? t(key) : entry.action}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    <span className="block max-w-[420px] truncate" title={detail}>
+                    <span className="line-clamp-2" title={detail}>
                       {detail}
                     </span>
                   </TableCell>

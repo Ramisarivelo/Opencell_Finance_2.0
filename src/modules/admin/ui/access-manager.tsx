@@ -128,91 +128,89 @@ export function AccessManager({ initial }: { initial: AccessState }) {
             {t("list.count", { count: state.entries.length })}
           </span>
         </div>
-        <div className="overflow-x-auto">
-          <Table className="min-w-[640px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("list.user")}</TableHead>
-                <TableHead className="w-48">{t("list.role")}</TableHead>
-                <TableHead>{t("list.grantedBy")}</TableHead>
-                <TableHead className="w-32 text-right">
-                  <span className="sr-only">{t("list.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {state.entries.map((entry) => {
-                const mine = entry.email === state.me;
-                const frozen = entry.locked || mine;
-                return (
-                  <TableRow key={entry.email}>
-                    <TableCell>
-                      <div className="font-medium text-ink">
-                        {entry.name ?? entry.email} {mine && <Badge variant="ink">{t("list.you")}</Badge>}
-                      </div>
-                      {entry.name && <div className="text-xs text-muted-foreground">{entry.email}</div>}
-                    </TableCell>
-                    <TableCell>
-                      {entry.locked ? (
-                        <span className="flex items-center gap-2">
-                          <Badge variant="brand">{t("roles.admin")}</Badge>
-                          <span className="text-xs text-muted-foreground">{t("list.locked")}</span>
-                        </span>
-                      ) : (
-                        <select
-                          className={field}
-                          aria-label={`${t("list.role")} — ${entry.email}`}
-                          value={entry.role}
-                          disabled={busy || frozen}
-                          title={mine ? t("list.selfProtected") : undefined}
-                          onChange={(e) =>
-                            void run(
-                              () => grantAccess({ email: entry.email, role: e.target.value as Role }),
-                              t("list.roleChanged", {
-                                email: entry.email,
-                                role: t(`roles.${e.target.value as Role}`),
-                              }),
-                            )
-                          }
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {t(`roles.${r}`)}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {entry.createdBy}
-                      {entry.createdAt && ` · ${f.date(entry.createdAt.slice(0, 10))}`}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!frozen && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          disabled={busy}
-                          onClick={() => setRevoking(entry.email)}
-                        >
-                          <Trash2 aria-hidden /> {t("list.revoke")}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {state.entries.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
-                    {t("list.empty")}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("list.user")}</TableHead>
+              <TableHead className="w-48">{t("list.role")}</TableHead>
+              <TableHead className="hidden md:table-cell">{t("list.grantedBy")}</TableHead>
+              <TableHead className="w-32 text-right">
+                <span className="sr-only">{t("list.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.entries.map((entry) => {
+              const mine = entry.email === state.me;
+              const frozen = entry.locked || mine;
+              return (
+                <TableRow key={entry.email}>
+                  <TableCell>
+                    <div className="font-medium text-ink">
+                      {entry.name ?? entry.email} {mine && <Badge variant="ink">{t("list.you")}</Badge>}
+                    </div>
+                    {entry.name && <div className="text-xs text-muted-foreground">{entry.email}</div>}
+                  </TableCell>
+                  <TableCell>
+                    {entry.locked ? (
+                      <span className="flex items-center gap-2">
+                        <Badge variant="brand">{t("roles.admin")}</Badge>
+                        <span className="text-xs text-muted-foreground">{t("list.locked")}</span>
+                      </span>
+                    ) : (
+                      <select
+                        className={field}
+                        aria-label={`${t("list.role")} — ${entry.email}`}
+                        value={entry.role}
+                        disabled={busy || frozen}
+                        title={mine ? t("list.selfProtected") : undefined}
+                        onChange={(e) =>
+                          void run(
+                            () => grantAccess({ email: entry.email, role: e.target.value as Role }),
+                            t("list.roleChanged", {
+                              email: entry.email,
+                              role: t(`roles.${e.target.value as Role}`),
+                            }),
+                          )
+                        }
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {t(`roles.${r}`)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
+                    {entry.createdBy}
+                    {entry.createdAt && ` · ${f.date(entry.createdAt.slice(0, 10))}`}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {!frozen && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        disabled={busy}
+                        onClick={() => setRevoking(entry.email)}
+                      >
+                        <Trash2 aria-hidden /> {t("list.revoke")}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+              );
+            })}
+            {state.entries.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                  {t("list.empty")}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </section>
 
       <AlertDialog open={revoking !== null} onOpenChange={(open) => !open && setRevoking(null)}>
