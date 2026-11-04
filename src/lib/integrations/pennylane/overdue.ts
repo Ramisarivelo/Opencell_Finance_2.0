@@ -252,7 +252,14 @@ export async function fetchDeletedInvoiceIds(
   const ids: string[] = [];
   let next = cursor;
   for (let page = 0; page < budget.maxPages; page++) {
-    const result = await readPage(reader, "/changelogs/customer_invoices", { start_date: since }, next, seen);
+    // Le curseur porte déjà la fenêtre : y joindre `start_date` fait rejeter la requête (HTTP 400).
+    const result = await readPage(
+      reader,
+      "/changelogs/customer_invoices",
+      next ? {} : { start_date: since },
+      next,
+      seen,
+    );
     for (const entry of result.items) {
       if (text(entry.operation) === "delete" && isDigits(text(entry.id))) ids.push(text(entry.id));
     }
