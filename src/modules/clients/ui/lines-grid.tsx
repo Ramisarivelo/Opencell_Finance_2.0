@@ -165,24 +165,24 @@ const LineRowView = memo(function LineRowView({
         </TableCell>
       )}
       {ctx.showEnd && (
-        <TableCell className="min-w-[160px] font-medium text-ink">
+        <TableCell className="min-w-0 font-medium text-ink">
           {ctx.onOpenEnd ? (
             <button
               type="button"
-              className="block max-w-[200px] truncate text-left hover:underline"
+              className="block max-w-[140px] truncate text-left hover:underline"
               title={row.endCustomerName}
               onClick={() => ctx.onOpenEnd?.(row.endCustomerId)}
             >
               {row.endCustomerName}
             </button>
           ) : (
-            <span className="block max-w-[200px] truncate" title={row.endCustomerName}>
+            <span className="block max-w-[140px] truncate" title={row.endCustomerName}>
               {row.endCustomerName}
             </span>
           )}
         </TableCell>
       )}
-      <TableCell className="min-w-[220px]">
+      <TableCell className="min-w-0">
         {readOnly ? (
           <span className={cn(row.billableCustomerId === null && "text-muted-foreground")}>
             {row.effectiveBillableName ?? "—"}
@@ -215,21 +215,21 @@ const LineRowView = memo(function LineRowView({
         {row.longCode}
       </TableCell>
       {ctx.showSecondary && (
-        <TableCell className="min-w-[140px]">
+        <TableCell className="min-w-0">
           <span
-            className="block max-w-[200px] truncate"
+            className="block max-w-[140px] truncate"
             title={[row.projectCode, row.projectName].filter(Boolean).join(" · ") || undefined}
           >
             {row.projectName ?? row.projectCode ?? "—"}
           </span>
         </TableCell>
       )}
-      <TableCell className="min-w-[120px]">
-        <span className="block max-w-[200px] truncate" title={row.product || undefined}>
+      <TableCell className="min-w-0">
+        <span className="block max-w-[140px] truncate" title={row.product || undefined}>
           {row.product || "—"}
         </span>
       </TableCell>
-      <TableCell className="min-w-[140px]">
+      <TableCell className="min-w-0">
         {readOnly ? (
           <span>{row.frequency ? t(`frequencies.${row.frequency}`) : "—"}</span>
         ) : (
@@ -252,7 +252,7 @@ const LineRowView = memo(function LineRowView({
           </CommitSelect>
         )}
       </TableCell>
-      <TableCell className="min-w-[160px]">
+      <TableCell className="min-w-0">
         {readOnly ? (
           <div className="flex items-center gap-1.5">
             <span className="figure">{f.date(row.firstBillingDate)}</span>
@@ -263,7 +263,7 @@ const LineRowView = memo(function LineRowView({
             <CommitDate
               value={row.firstBillingDate ?? ""}
               label={t("grid.aria.firstBilling", { line: label })}
-              className={cn("w-[132px]", lacks("firstBilling") && GAP_BORDER)}
+              className={cn("w-[116px]", lacks("firstBilling") && GAP_BORDER)}
               onInvalid={() => toast.error(t("errors.DATE_INVALID"))}
               onCommit={(next) => ctx.onPatch(row, { firstBillingDate: next === "" ? null : next })}
             />
@@ -327,7 +327,7 @@ const LineRowView = memo(function LineRowView({
           />
         )}
       </TableCell>
-      <TableCell className="min-w-[116px]">
+      <TableCell className="min-w-0">
         {readOnly ? (
           <Badge variant={row.status === "active" ? "success" : "secondary"}>
             {t(`lineStatus.${row.status}`)}
@@ -346,7 +346,7 @@ const LineRowView = memo(function LineRowView({
           </CommitSelect>
         )}
       </TableCell>
-      <TableCell className="min-w-[170px]">
+      <TableCell className="min-w-0">
         {row.gaps.length === 0 ? (
           "—"
         ) : (
@@ -900,13 +900,13 @@ export function LinesGrid({
         </div>
       ) : (
         <div
-          className={cn("overflow-auto rounded-md border", compact ? "max-h-[55vh]" : "max-h-[70vh]")}
+          className={cn("overflow-y-auto rounded-md border", compact ? "max-h-[55vh]" : "max-h-[70vh]")}
           aria-busy={loading}
         >
+          {/* Tableau compact : les cellules passent à la ligne au lieu de faire défiler horizontalement. */}
           <table
             className={cn(
-              "w-full caption-bottom text-sm transition-opacity",
-              compact ? "min-w-[1100px]" : "min-w-[1500px]",
+              "w-full caption-bottom text-xs transition-opacity [&_td]:px-2 [&_th]:px-2 [&_td]:whitespace-normal",
               loading && "opacity-60",
             )}
           >
