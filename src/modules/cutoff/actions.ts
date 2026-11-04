@@ -1,5 +1,5 @@
 "use server";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { lastDay } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
@@ -89,6 +89,56 @@ export async function cutoffState(action: ActionCode, month: string) {
     pennylane: pennylaneStatus(),
     faeValidation: action === "FAE" ? await activeFaeValidation(db, month) : null,
   };
+}
+
+export type ClosingSummary = { month: string; lines: number; updatedAt: string; updatedBy: string };
+
+/**
+ * Clôtures qui ont des lignes enregistrées, de la plus récente à la plus ancienne, par type.
+ * Sert à ouvrir la page directement sur la dernière clôture et à reprendre la précédente.
+ */
+export async function cutoffClosingsAction(): Promise<Record<ActionCode, ClosingSummary[]>> {
+  await requireUser();
+  const db = await getDb();
+  const drafts = await db
+    .select({
+      action: cutoffDraft.action,
+      month: cutoffDraft.month,
+      updatedAt: cutoffDraft.updatedAt,
+      updatedBy: cutoffDraft.updatedBy,
+      lines: sql<number>`coalesce(jsonb_array_length(${cutoffDraft.payload} -> 'rows'), 0)`,
+    })
+    .from(cutoffDraft)
+    .orderBy(desc(cutoffDraft.month));
+  const result: Record<ActionCode, ClosingSummary[]> = { PCA: [], FAE: [], AAE: [] };
+  for (const draft of drafts) {
+    const lines = Number(draft.lines);
+    if (!(draft.action in result) || lines === 0) continue;
+    result[draft.action as ActionCode].push({
+      month: draft.month,
+      lines,
+      updatedAt: draft.updatedAt.toISOString(),
+      updatedBy: draft.updatedBy,
+    });
+  }
+  return result;
+}
+
+/**
+ * Premier démarrage : aucune FAE enregistrée. Reprend la dernière FAE du grand livre Pennylane
+ * (au plus tard le mois précédent) et l'enregistre comme brouillon de sa clôture.
+ */
+export async function seedFaeFromLedgerAction(): Promise<{ month: string; lines: number } | null> {
+  await requireEditor();
+  const { client, error } = pennylane();
+  if (!client) throw new Error(error ?? "Pennylane indisponible.");
+  const found = await detectPreviousFae(client, new Date().toISOString().slice(0, 7));
+  if (!found.month) return null;
+  const { lines } = await loadFaeLedgerLines(client, lastDay(found.month));
+  const { rows } = faeRowsFromLedger(lines);
+  if (!rows.length) return null;
+  await saveCutoff("FAE", found.month, 0, rows);
+  return { month: found.month, lines: rows.length };
 }
 
 export async function saveCutoff(action: ActionCode, month: string, revision: number, rows: Row[]) {

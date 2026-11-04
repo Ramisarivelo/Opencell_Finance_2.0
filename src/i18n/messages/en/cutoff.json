@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Cut-off entries",
+    "title": "Closing: accruals and deferred revenue",
     "description": "Review the closing month's PCA (deferred income), FAE (accrued income) and AAE (credit notes to be issued), then generate the entries in Pennylane.",
     "save": "Save draft",
     "unsaved": "Unsaved changes. Save before changing the period or the type.",
@@ -511,6 +511,85 @@
       "delay": "Payment delay (days)",
       "save": "Apply",
       "cancel": "Cancel"
+    }
+  },
+  "closing": {
+    "description": "Open the latest closing, update it, then publish the entries. Everything saves automatically.",
+    "seeding": "First visit: looking for the latest FAE in Pennylane…",
+    "reload": "Reload",
+    "export": "Export",
+    "simulateAae": "Simulate AAE (local journal)",
+    "hero": {
+      "closingOf": "Closing of",
+      "latest": "Latest closing",
+      "new": "New closing",
+      "past": "Earlier closing",
+      "previous": "Previous closing",
+      "next": "Next closing",
+      "prepare": "Prepare {month}",
+      "lines": "{count, plural, one {# line} other {# lines}}",
+      "editedBy": "edited by {user} on {date}"
+    },
+    "save": {
+      "pending": "Changes pending…",
+      "saving": "Saving…",
+      "saved": "Saved at {time}",
+      "error": "Save failed"
+    },
+    "grid": {
+      "type": "Type",
+      "period": "Period",
+      "prorata": "Days / prorata",
+      "details": "Line details",
+      "remove": "Remove line"
+    },
+    "toast": {
+      "removed": "{type} line removed.",
+      "undo": "Undo"
+    },
+    "checks": {
+      "blocking": "{count, plural, =0 {No blocking issue} one {# blocking issue} other {# blocking issues}}",
+      "warnings": "{count, plural, =0 {No warning} one {# warning} other {# warnings}}",
+      "show": "Show details"
+    },
+    "steps": {
+      "entryFae": "Pennylane entry · FAE",
+      "entryFaeHint": "Check what exists, generate and publish",
+      "entryPca": "Pennylane entry · PCA",
+      "entryPcaHint": "Check what exists, generate and publish",
+      "powerBi": "Power BI base",
+      "powerBiHint": "FAE accruals read by Power BI",
+      "preview": "Entry preview",
+      "previewHint": "Accounting lines produced by the draft",
+      "ledger": "Start from the Pennylane ledger",
+      "ledgerHint": "FAE published in Pennylane",
+      "extract": "Refresh from Pennylane",
+      "extractHint": "Extract the closing's customer invoices"
+    },
+    "accruals": {
+      "title": "Accruals",
+      "subtitle": "Invoices and credit notes to be issued",
+      "counts": "{fae, plural, one {# FAE} other {# FAE}} · {aae, plural, one {# AAE} other {# AAE}}",
+      "kpi": {
+        "fae": "FAE · {count, plural, one {# line} other {# lines}}",
+        "aae": "AAE · {count, plural, one {# line} other {# lines}}",
+        "context": "VAT {vat} · Incl. VAT {ttc}",
+        "net": "Net excl. VAT (FAE − AAE)",
+        "netContext": "Impact of accruals on revenue"
+      },
+      "lines": "Lines",
+      "filter": "Filter by type",
+      "all": "All",
+      "empty": "No lines for the closing of {date}.",
+      "emptyWithPrevious": "No lines for the closing of {date}. Start from {previous}: remove lines that have since been invoiced and adjust the rest.",
+      "carry": "Carry over the lines of {month}",
+      "startBlank": "Start from scratch",
+      "carried": "{count, plural, one {# line carried over} other {# lines carried over}} from {month}. Remove what has been invoiced, adjust the rest."
+    },
+    "pca": {
+      "title": "Deferred revenue",
+      "subtitle": "Prepaid income (PCA)",
+      "empty": "No PCA lines for the closing of {date}. Extract the invoices from Pennylane or add a line."
     }
   }
 }

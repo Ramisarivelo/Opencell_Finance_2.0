@@ -1,6 +1,6 @@
 {
   "page": {
-    "title": "Écritures de cut-off",
+    "title": "Clôture : accruals et PCA",
     "description": "Contrôlez les PCA, FAE et AAE du mois de clôture, puis générez les écritures dans Pennylane.",
     "save": "Enregistrer le brouillon",
     "unsaved": "Modifications non enregistrées. Enregistrez avant de changer de période ou de type.",
@@ -511,6 +511,85 @@
       "delay": "Délai de paiement (jours)",
       "save": "Valider",
       "cancel": "Annuler"
+    }
+  },
+  "closing": {
+    "description": "Ouvrez la dernière clôture, mettez-la à jour, puis publiez les écritures. Tout s’enregistre automatiquement.",
+    "seeding": "Première ouverture : recherche de la dernière FAE dans Pennylane…",
+    "reload": "Recharger",
+    "export": "Exporter",
+    "simulateAae": "Simuler l’AAE (journal local)",
+    "hero": {
+      "closingOf": "Clôture du",
+      "latest": "Dernière clôture",
+      "new": "Nouvelle clôture",
+      "past": "Clôture antérieure",
+      "previous": "Clôture précédente",
+      "next": "Clôture suivante",
+      "prepare": "Préparer {month}",
+      "lines": "{count, plural, one {# ligne} other {# lignes}}",
+      "editedBy": "modifiée par {user} le {date}"
+    },
+    "save": {
+      "pending": "Modifications en attente…",
+      "saving": "Enregistrement…",
+      "saved": "Enregistré à {time}",
+      "error": "Échec de l’enregistrement"
+    },
+    "grid": {
+      "type": "Type",
+      "period": "Période",
+      "prorata": "Jours / prorata",
+      "details": "Détails de la ligne",
+      "remove": "Retirer la ligne"
+    },
+    "toast": {
+      "removed": "Ligne {type} retirée.",
+      "undo": "Annuler"
+    },
+    "checks": {
+      "blocking": "{count, plural, =0 {Aucun bloquant} one {# bloquant} other {# bloquants}}",
+      "warnings": "{count, plural, =0 {Aucun avertissement} one {# avertissement} other {# avertissements}}",
+      "show": "Voir le détail"
+    },
+    "steps": {
+      "entryFae": "Écriture Pennylane · FAE",
+      "entryFaeHint": "Contrôle de l’existant, génération et publication",
+      "entryPca": "Écriture Pennylane · PCA",
+      "entryPcaHint": "Contrôle de l’existant, génération et publication",
+      "powerBi": "Base Power BI",
+      "powerBiHint": "Accruals FAE lus par Power BI",
+      "preview": "Aperçu des écritures",
+      "previewHint": "Lignes comptables produites par le brouillon",
+      "ledger": "Reprendre depuis le grand livre Pennylane",
+      "ledgerHint": "FAE publiées dans Pennylane",
+      "extract": "Actualiser depuis Pennylane",
+      "extractHint": "Extraire les factures clients de la clôture"
+    },
+    "accruals": {
+      "title": "Accruals",
+      "subtitle": "Factures à établir et avoirs à établir",
+      "counts": "{fae, plural, one {# FAE} other {# FAE}} · {aae, plural, one {# AAE} other {# AAE}}",
+      "kpi": {
+        "fae": "FAE · {count, plural, one {# ligne} other {# lignes}}",
+        "aae": "AAE · {count, plural, one {# ligne} other {# lignes}}",
+        "context": "TVA {vat} · TTC {ttc}",
+        "net": "Net HT (FAE − AAE)",
+        "netContext": "Impact des accruals sur le CA"
+      },
+      "lines": "Lignes",
+      "filter": "Filtrer par type",
+      "all": "Tout",
+      "empty": "Aucune ligne pour la clôture du {date}.",
+      "emptyWithPrevious": "Aucune ligne pour la clôture du {date}. Repartez de {previous} : retirez les lignes désormais facturées et ajustez le reste.",
+      "carry": "Reprendre les lignes de {month}",
+      "startBlank": "Partir de zéro",
+      "carried": "{count, plural, one {# ligne reprise} other {# lignes reprises}} de {month}. Retirez ce qui est facturé, ajustez le reste."
+    },
+    "pca": {
+      "title": "Deferred revenue",
+      "subtitle": "Produits constatés d’avance (PCA)",
+      "empty": "Aucune ligne de PCA pour la clôture du {date}. Extrayez les factures depuis Pennylane ou ajoutez une ligne."
     }
   }
 }

@@ -2,6 +2,7 @@ import { CutoffWorkspace } from "@/modules/cutoff/workspace";
 export const maxDuration = 300;
 
 import { getTranslations } from "next-intl/server";
+import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
 
 export async function generateMetadata() {
   const t = await getTranslations("shell");
@@ -9,5 +10,5 @@ export async function generateMetadata() {
 }
 
 export default function Page() {
-  return <CutoffWorkspace />;
+  return <CutoffWorkspace pennylaneWritesEnabled={pennylaneStatus().writesEnabled} />;
 }
