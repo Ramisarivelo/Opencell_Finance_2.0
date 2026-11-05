@@ -466,6 +466,26 @@ async function loadAllRows(db: Db): Promise<FactRevenueData> {
   };
 }
 
+/** Métadonnées de la dernière extraction (sans les lignes) : date d'actualisation, auteur, volume. */
+export async function loadFactRevenueSnapshotInfo(db: Db): Promise<{
+  fetchedAt: string;
+  fetchedBy: string;
+  rowCount: number;
+  latestInvoiceDate: string | null;
+} | null> {
+  const [snapshot] = await db
+    .select({
+      fetchedAt: factRevenueSnapshot.fetchedAt,
+      fetchedBy: factRevenueSnapshot.fetchedBy,
+      rowCount: factRevenueSnapshot.rowCount,
+      latestInvoiceDate: factRevenueSnapshot.latestInvoiceDate,
+    })
+    .from(factRevenueSnapshot)
+    .orderBy(desc(factRevenueSnapshot.fetchedAt))
+    .limit(1);
+  return snapshot ? { ...snapshot, fetchedAt: snapshot.fetchedAt.toISOString() } : null;
+}
+
 /**
  * Dernière extraction stockée, une ligne par FACTURE (facturation, FAE, retards) : les répétitions par
  * période sont repliées à la lecture (`invoiceLevelLines`). Vide si aucune extraction.

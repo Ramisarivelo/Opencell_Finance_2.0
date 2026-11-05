@@ -198,10 +198,10 @@
         "short": "Overall"
       },
       "model": {
-        "title": "Trained prediction model",
-        "hint": "Delay predicted per invoice by a model trained on payment history."
-      },
-      "soon": "Soon"
+        "title": "Payment delay prediction",
+        "hint": "Same rules as the Prediction module: customer median from five payments, Cox model if their behaviour is shifting, then category, then global.",
+        "short": "Model"
+      }
     },
     "strictHint": "Only fully completed rows are generated; incomplete ones block the export.",
     "summary": {

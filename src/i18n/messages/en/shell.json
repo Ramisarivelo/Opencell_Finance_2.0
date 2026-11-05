@@ -88,6 +88,9 @@
     "powerBiConfigured": "Workspace {workspace}{hasDataset, select, yes {, dataset {dataset}} other {, dataset discovered automatically}}.",
     "powerBiHelp": "DAX queries on Fact_Revenue (invoices, payment delays).",
     "pennylaneDetail": "Environment {environment} · {mode, select, readOnly {read-only} other {writes allowed}} · {publication, select, dryRun {simulation} other {live publishing}}.",
+    "factRevenueTitle": "Fact_Revenue (stored snapshot)",
+    "factRevenueDetail": "Last refresh: {when} by {user} · {count, plural, one {# row} other {# rows}}{latest, select, none {} other { · latest invoice on {latest}}}.",
+    "factRevenueNever": "Never refreshed: run “Refresh invoices”.",
     "neonTitle": "Neon database (Power BI)",
     "neonDetail": "Tables read by Power BI: expected payment dates (overdue) and validated FAE accruals.",
     "status": {

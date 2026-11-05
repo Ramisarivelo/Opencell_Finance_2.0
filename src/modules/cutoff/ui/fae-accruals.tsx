@@ -88,9 +88,14 @@ const withPaymentDate = (line: PowerBiAccrual, invoiceDate: IsoDate): PowerBiAcc
 export function FaeAccrualsCard({
   month,
   current: initialCurrent,
+  primary = false,
+  onCurrentChange,
 }: {
   month: string;
   current: ActiveFaeValidation | null;
+  /** Action principale de la clôture (date de facturation prévisionnelle renseignée). */
+  primary?: boolean;
+  onCurrentChange?: (current: ActiveFaeValidation | null) => void;
 }) {
   const t = useTranslations("cutoff");
   const f = useFormat();
@@ -173,6 +178,7 @@ export function FaeAccrualsCard({
       setConfirm(false);
       const result = await saveFaeAccrualsAction(month, lines);
       setCurrent(result.current);
+      onCurrentChange?.(result.current);
       toast.success(t("faeValidation.toast", { inserted: result.inserted, superseded: result.superseded }));
     });
 
@@ -339,7 +345,7 @@ export function FaeAccrualsCard({
           {rows && lines.length > 0 && (
             <>
               <Button
-                variant="secondary"
+                variant={primary ? "default" : "secondary"}
                 disabled={busy || invalid}
                 onClick={() => (current ? setConfirm(true) : generate())}
               >

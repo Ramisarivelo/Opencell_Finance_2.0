@@ -11,6 +11,7 @@ import {
 } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
+import { coxDelayFor } from "@/modules/payment-prediction/calculation";
 import { frequency } from "../frequency";
 import type { InferenceDetail, InvoiceReference } from "../reference/invoice-reference";
 import type { ManualCompletion } from "../reference/manual";
@@ -63,8 +64,12 @@ export type EngineContext = {
   reference: InvoiceReference;
   manual: Record<string, ManualCompletion>;
   allowIncomplete: boolean;
-  /** Délai de paiement : médianes client/catégorie/globale, ou médiane globale seule. */
-  paymentDelayMode?: "customer" | "global";
+  /**
+   * Délai de paiement : médianes client/catégorie/globale, médiane globale seule, ou « model » (mêmes règles
+   * que le module de prédiction : médiane client, puis modèle Cox pour un client dont le comportement évolue,
+   * puis catégorie, puis global).
+   */
+  paymentDelayMode?: "customer" | "global" | "model";
 };
 
 const cents = (value: Dec) => value.toDecimalPlaces(2, D.ROUND_HALF_UP);
@@ -375,6 +380,7 @@ class Builder {
     names: (string | null)[],
     profile: LineProfile,
     revenueCategory: string | null,
+    invoiceDate: IsoDate,
   ): { days: number | null; source: FieldSource | null; issues: EngineIssue[] } {
     const { lookup, categoryLookup, globalDays } = this.ctx.reference.delays;
     const label = names[0] ?? "";
@@ -388,6 +394,14 @@ class Builder {
     }
     if (typeof manual === "number" && Number.isFinite(manual))
       return { days: manual, source: "manual", issues: [] };
+    const { model } = this.ctx.reference.delays;
+    if (this.ctx.paymentDelayMode === "model" && model) {
+      // Client en évolution (moins de cinq paiements, dérive nette) : estimation Cox, comme la prédiction.
+      for (const name of names) {
+        const days = coxDelayFor(model, norm(name), norm(revenueCategory) || null, invoiceDate);
+        if (days !== null) return { days: Math.round(days), source: "invoice", issues: [] };
+      }
+    }
     const categoryDays = categoryLookup[norm(revenueCategory)];
     if (!globalMode && categoryDays !== undefined) {
       return {
@@ -455,6 +469,7 @@ class Builder {
       [input.fields.endCustomer.value, input.mrrCustomer],
       cust.profile,
       category,
+      start,
     );
     const all = [...input.issues, ...delay.issues];
     const status: DecisionStatus = all.some((i) => i.blocking)

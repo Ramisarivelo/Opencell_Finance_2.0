@@ -205,6 +205,7 @@
   "entry": {
     "title": "Écriture Pennylane · {type}",
     "description": "Contrôle de l’existant, génération de l’écriture pour {month} puis publication. Journal SIT, compte {accounts}.",
+    "secondaryHint": "Étape secondaire : la date de facturation prévisionnelle est renseignée, la génération des lignes dans Power BI est l’action principale. La mise à jour Pennylane reste disponible.",
     "checking": "Contrôle des écritures existantes dans Pennylane…",
     "noneFound": "Aucune écriture {type} trouvée dans Pennylane pour {month} ({requests} appels).",
     "interruptedTitle": "Publication interrompue",
@@ -589,7 +590,25 @@
       "carried": "{count, plural, one {# ligne reprise} other {# lignes reprises}} de {month}. Retirez ce qui est facturé, ajustez le reste.",
       "addFae": "FAE",
       "addAae": "AAE",
-      "emptyTitle": "Aucun accrual au {date}"
+      "emptyTitle": "Aucun accrual au {date}",
+      "source": {
+        "title": "Origine des FAE",
+        "pennylaneLoading": "Pennylane : lecture du grand livre au {date}…",
+        "pennylaneLoaded": "Pennylane : {count, plural, one {# écriture FAE chargée} other {# lignes FAE chargées}} au {date}.",
+        "pennylaneNone": "Pennylane : aucune écriture FAE au {date}.",
+        "pennylaneError": "Pennylane indisponible : {error}",
+        "pennylaneSkipped": "Pennylane : le brouillon enregistré est affiché (rechargez pour le remplacer).",
+        "neonGenerated": "Neon : générée le {when} par {user} · {count, plural, one {# ligne} other {# lignes}}.",
+        "neonNone": "Neon : aucune génération enregistrée pour cette clôture.",
+        "reloadPennylane": "Recharger depuis Pennylane",
+        "loadNeon": "Charger depuis Neon",
+        "loadedNeon": "{count, plural, one {# ligne chargée} other {# lignes chargées}} depuis Neon. Modifiez-les puis régénérez la base Power BI.",
+        "neonEmpty": "Aucune génération FAE enregistrée dans Neon pour cette clôture.",
+        "loadedReplaced": "Grille FAE remplacée.",
+        "undo": "Annuler",
+        "restored": "Grille précédente rétablie."
+      },
+      "emptyHint": "Aucune ligne dans la grille. Rechargez depuis Pennylane ou, si la base Power BI a déjà été générée, depuis Neon."
     },
     "pca": {
       "title": "Deferred revenue",

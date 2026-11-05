@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import { monthOf, todayParis } from "@/lib/core/dates";
 import { hasRole } from "@/lib/core/roles";
 import { getCurrentUser } from "@/lib/server/session";
 import { ClientCalculationWorkspace } from "@/modules/payment-prediction/ui/calculation-workspace";
@@ -10,10 +9,5 @@ export async function generateMetadata() {
 }
 export default async function Page() {
   const user = await getCurrentUser();
-  return (
-    <ClientCalculationWorkspace
-      canCalculate={hasRole(user?.role, "editor")}
-      initialMonth={monthOf(todayParis())}
-    />
-  );
+  return <ClientCalculationWorkspace canCalculate={hasRole(user?.role, "editor")} />;
 }

@@ -19,7 +19,7 @@ it("keeps the calculator independent of legacy flags and marks the module live",
   const result = await Page();
   expect(result.type).toBe(ClientCalculationWorkspace);
   expect(result.props.canCalculate).toBe(true);
-  expect(result.props.initialMonth).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+  expect(result.props).not.toHaveProperty("initialMonth");
   expect(MODULES.find((module) => module.key === "prediction")?.status).toBe("live");
 });
 it.each(["viewer", null] as const)("shows the page read-only for role %s", async (role) => {

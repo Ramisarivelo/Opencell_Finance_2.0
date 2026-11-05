@@ -43,10 +43,13 @@ export function EntryPanel({
   dirty,
   canGenerate,
   generateHint,
+  secondary = false,
 }: {
   type: "PCA" | "FAE";
   month: string;
   dirty: boolean;
+  /** Étape secondaire : la génération Power BI est l'action principale de la clôture. */
+  secondary?: boolean;
   /** Le brouillon produit une écriture équilibrée sans contrôle bloquant. */
   canGenerate: boolean;
   generateHint: string | null;
@@ -153,6 +156,7 @@ export function EntryPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {secondary && <p className="text-sm text-muted-foreground">{t("entry.secondaryHint")}</p>}
         {checking && !check && <p className="text-sm text-muted-foreground">{t("entry.checking")}</p>}
         {check && blocked && <BlockedAlert check={check} />}
         {check && !blocked && check.verified && check.existing.length === 0 && !check.resumable && (
@@ -191,7 +195,7 @@ export function EntryPanel({
             </Button>
           ) : (
             <Button
-              variant="secondary"
+              variant={secondary ? "outline" : "secondary"}
               disabled={working || checking || blocked || !canGenerate || dirty || !check?.verified}
               onClick={generate}
             >

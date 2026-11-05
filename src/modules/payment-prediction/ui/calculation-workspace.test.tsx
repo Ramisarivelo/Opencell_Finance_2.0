@@ -38,11 +38,11 @@ function render(node: React.ReactNode) {
   );
 }
 
-it("expose le calcul par arrêté et réserve le lancement au rôle éditeur", () => {
-  const html = render(<ClientCalculationWorkspace canCalculate={false} initialMonth="2026-09" />);
+it("calcule à l'arrêté automatique, sans choix de date, et réserve le lancement au rôle éditeur", () => {
+  const html = render(<ClientCalculationWorkspace canCalculate={false} />);
   expect(html).toContain('data-testid="prediction-calculation-workspace"');
-  expect(html).toContain('type="month"');
-  expect(html).toContain('value="2026-09"');
+  expect(html).not.toContain('type="month"');
+  expect(html).toContain("Aucune date à choisir");
   expect(html).toContain('disabled=""');
   expect(html).toContain("Calculer les délais");
   expect(html).toContain("Consultation seule");

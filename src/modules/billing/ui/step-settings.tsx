@@ -1,6 +1,5 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
@@ -85,12 +84,15 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
           <RadioGroup
             value={settings.paymentDelayMode}
             onValueChange={(value) =>
-              onChange({ ...settings, paymentDelayMode: value === "global" ? "global" : "customer" })
+              onChange({
+                ...settings,
+                paymentDelayMode: value === "global" || value === "model" ? value : "customer",
+              })
             }
             aria-label={t("settings.delay.title")}
             className="gap-3"
           >
-            {(["customer", "global"] as const).map((mode) => (
+            {(["customer", "model", "global"] as const).map((mode) => (
               // biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label
               <label key={mode} className="flex cursor-pointer items-start gap-2.5">
                 <RadioGroupItem value={mode} className="mt-0.5" />
@@ -102,17 +104,6 @@ export function StepSettings({ settings, onChange, available, labels, result }: 
                 </span>
               </label>
             ))}
-            {/* biome-ignore lint/a11y/noLabelWithoutControl: le contrôle Base UI est dans le label */}
-            <label className="flex cursor-not-allowed items-start gap-2.5 opacity-60">
-              <RadioGroupItem value="model" disabled className="mt-0.5" />
-              <span className="text-sm">
-                <span className="flex items-center gap-2 font-medium text-ink">
-                  {t("settings.delay.model.title")}
-                  <Badge variant="info">{t("settings.delay.soon")}</Badge>
-                </span>
-                <span className="block text-xs text-muted-foreground">{t("settings.delay.model.hint")}</span>
-              </span>
-            </label>
           </RadioGroup>
         </fieldset>
 

@@ -1,8 +1,11 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { FactRevenueRefreshButton } from "@/components/shared/fact-revenue-refresh-button";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
+import { getFormat } from "@/i18n/get-format";
+import { getDb } from "@/lib/db";
 import { pennylaneStatus } from "@/lib/integrations/pennylane/client";
+import { loadFactRevenueSnapshotInfo } from "@/lib/integrations/powerbi/fact-revenue";
 import { microsoftConfig, powerBiConfig } from "@/lib/server/env";
 import { PowerBiTableExport } from "@/modules/donnees/ui/powerbi-table-export";
 
@@ -30,6 +33,19 @@ export default async function DataSourcesPage() {
     powerBiError = (error as Error).message;
   }
   const pennylane = pennylaneStatus();
+  const locale = await getLocale();
+  const f = await getFormat();
+  // Date et heure (Paris) du dernier rafraîchissement de Fact_Revenue ; base absente = pas d'instantané.
+  const snapshot = await getDb()
+    .then(loadFactRevenueSnapshotInfo)
+    .catch(() => null);
+  const refreshedAt = snapshot
+    ? new Date(snapshot.fetchedAt).toLocaleString(locale === "fr" ? "fr-FR" : "en-GB", {
+        timeZone: "Europe/Paris",
+        dateStyle: "long",
+        timeStyle: "short",
+      })
+    : null;
 
   return (
     <>
@@ -55,6 +71,20 @@ export default async function DataSourcesPage() {
               : t("data.powerBiHelp"))
           }
           status={<Status ok={!!powerBi} t={t} />}
+        />
+        <Row
+          title={t("data.factRevenueTitle")}
+          detail={
+            snapshot && refreshedAt
+              ? t("data.factRevenueDetail", {
+                  when: refreshedAt,
+                  user: snapshot.fetchedBy,
+                  count: snapshot.rowCount,
+                  latest: snapshot.latestInvoiceDate ? f.date(snapshot.latestInvoiceDate) : "none",
+                })
+              : t("data.factRevenueNever")
+          }
+          status={<Status ok={!!snapshot} t={t} />}
         />
         <Row
           title="Pennylane"

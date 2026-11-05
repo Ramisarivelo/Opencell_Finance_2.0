@@ -1,6 +1,6 @@
 import { diffDays, isIsoDate } from "@/lib/core/dates";
 import { norm } from "@/lib/core/text";
-import { coxFeatures, predictCox } from "./cox-serving";
+import { type CoxStats, coxFeatures, coxFeaturesFromStats, median, predictCox } from "./cox-serving";
 import type { DatabaseForecastEvent, DatabaseHistoryInvoice } from "./source-mapper";
 
 export const PAYMENT_DELAY_RULES = {
@@ -167,6 +167,73 @@ function referenceFromInvoices(invoices: readonly EligibleInvoice[]): PaymentDel
     byClient: Object.fromEntries([...byClientValues].map(([key, values]) => [key, distribution(values)])),
     byCategory: Object.fromEntries([...byCategoryValues].map(([key, values]) => [key, distribution(values)])),
   };
+}
+
+/**
+ * Données minimales du modèle d'évolution (Cox) pour la facturation : statistiques des seuls clients
+ * admissibles (moins de cinq paiements, au moins trois récents, dérive d'au moins sept jours) et des
+ * catégories. Même règle d'admissibilité que `calculatePaymentDelays`, sans embarquer l'historique.
+ */
+export type CoxReference = {
+  clients: Record<string, Omit<CoxStats, "categoryN" | "categoryMedian">>;
+  categories: Record<string, { n: number; median: number }>;
+};
+
+export function buildCoxReference(input: HistoryInput): CoxReference {
+  if (!isIsoDate(input.closingDate)) throw new Error("La date d'arrêté est invalide.");
+  const paid = uniquePaidInvoices(input);
+  const byClient = new Map<string, EligibleInvoice[]>();
+  const byCategory = new Map<string, number[]>();
+  for (const invoice of paid) {
+    byClient.set(invoice.clientId, [...(byClient.get(invoice.clientId) ?? []), invoice]);
+    if (invoice.revenueCategory)
+      byCategory.set(invoice.revenueCategory, [
+        ...(byCategory.get(invoice.revenueCategory) ?? []),
+        invoice.delayDays,
+      ]);
+  }
+  const clients: CoxReference["clients"] = {};
+  for (const [clientId, invoices] of byClient) {
+    if (invoices.length >= PAYMENT_DELAY_RULES.minClientPayments) continue;
+    const delays = invoices.map((invoice) => invoice.delayDays);
+    const recent = invoices
+      .filter((invoice) => diffDays(invoice.invoiceDate, input.closingDate) <= 365)
+      .map((invoice) => invoice.delayDays);
+    if (recent.length < PAYMENT_DELAY_RULES.minRecentPaymentsForEvolution) continue;
+    const clientMedian = median(delays);
+    const trend = median(recent) - clientMedian;
+    if (Math.abs(trend) < PAYMENT_DELAY_RULES.evolutionThresholdDays) continue;
+    clients[clientId] = { clientN: delays.length, clientMedian, recentN: recent.length, trend };
+  }
+  return {
+    clients,
+    categories: Object.fromEntries(
+      [...byCategory].map(([category, values]) => [category, { n: values.length, median: median(values) }]),
+    ),
+  };
+}
+
+/** Délai Cox (jours) d'une facture prévisionnelle d'un client en évolution, ou null si non admissible. */
+export function coxDelayFor(
+  reference: CoxReference,
+  clientId: string,
+  category: string | null,
+  invoiceDate: string,
+): number | null {
+  const client = reference.clients[clientId];
+  if (!client || !isIsoDate(invoiceDate)) return null;
+  const categoryStats = category ? reference.categories[category] : undefined;
+  const estimate = predictCox(
+    coxFeaturesFromStats(
+      {
+        ...client,
+        categoryN: categoryStats?.n ?? 0,
+        categoryMedian: categoryStats?.median ?? Number.NaN,
+      },
+      invoiceDate,
+    ),
+  );
+  return estimate?.delayDays ?? null;
 }
 
 export function calculatePaymentDelays({

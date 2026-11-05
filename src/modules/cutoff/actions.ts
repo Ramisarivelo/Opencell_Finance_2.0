@@ -50,6 +50,7 @@ import {
 } from "./entry";
 import { type AccrualOverride, defaultInvoiceDate } from "./fae/accrual-dates";
 import { accrualGenerationInput, accrualLinesInput } from "./fae/accrual-input";
+import { rowsFromAccruals } from "./fae/neon-rows";
 
 const actionSchema = z.enum(["PCA", "FAE", "AAE"]);
 const entrySchema = z.enum(["PCA", "FAE"]);
@@ -473,6 +474,23 @@ export async function loadActiveFaeAccrualsAction(month: string): Promise<PowerB
   await requireUser();
   monthSchema.parse(month);
   return activeFaeAccruals(await getDb(), month);
+}
+
+export type FaeNeonLoad = { rows: Row[]; validation: ActiveFaeValidation | null };
+
+/**
+ * FAE déjà enregistrées dans Neon pour la clôture (génération active de `fae_accrual`), sous forme de
+ * grille FAE : à consulter ou à modifier à la place des lignes lues dans Pennylane.
+ */
+export async function loadFaeFromNeonAction(month: string): Promise<FaeNeonLoad> {
+  await requireUser();
+  monthSchema.parse(month);
+  const db = await getDb();
+  const [accruals, validation] = await Promise.all([
+    activeFaeAccruals(db, month),
+    activeFaeValidation(db, month),
+  ]);
+  return { rows: rowsFromAccruals(accruals), validation };
 }
 
 /**

@@ -9,7 +9,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const inputSchema = z.strictObject({ closingDate: z.iso.date() });
+// Sans date, l'arrêté est la dernière activité réelle de Fact_Revenue (facture ou paiement).
+const inputSchema = z.strictObject({ closingDate: z.iso.date().optional() });
 const NO_HISTORY = "Aucun paiement historique qualifié à la date d'arrêté.";
 const INTERNAL_ERROR = "Le calcul n'a pas pu être effectué. Réessayez plus tard.";
 

@@ -85,6 +85,13 @@ it("calcule depuis la source même si les anciens flags sont désactivés", asyn
   expect(maxDuration).toBe(300);
 });
 
+it("sans date d'arrêté, laisse la source choisir la dernière activité réelle", async () => {
+  const response = await POST(post({}));
+  expect(response.status).toBe(200);
+  expect(mocks.source).toHaveBeenCalledWith(undefined);
+  expect(await response.json()).toMatchObject({ closingDate: source.closingDate });
+});
+
 it.each([
   [null, 401],
   [{ ...editor, role: "viewer" }, 403],
