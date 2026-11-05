@@ -42,7 +42,7 @@ export function previousStep(id: StepId): StepId | null {
 export type BillingSettings = {
   /** Vide = tous les scénarios. */
   scenarios: string[] | "all";
-  paymentDelayMode: "customer" | "global";
+  paymentDelayMode: "customer" | "global" | "model";
   strict: boolean;
 };
 export const DEFAULT_SETTINGS: BillingSettings = {
@@ -61,7 +61,10 @@ export function parseSettings(raw: unknown, available: string[]): BillingSetting
       : "all";
   return {
     scenarios: scenarios === "all" || scenarios.length === 0 ? "all" : scenarios,
-    paymentDelayMode: value.paymentDelayMode === "global" ? "global" : "customer",
+    paymentDelayMode:
+      value.paymentDelayMode === "global" || value.paymentDelayMode === "model"
+        ? value.paymentDelayMode
+        : "customer",
     strict: typeof value.strict === "boolean" ? value.strict : true,
   };
 }

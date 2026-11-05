@@ -198,10 +198,10 @@
         "short": "Global"
       },
       "model": {
-        "title": "Modèle de prédiction entraîné",
-        "hint": "Délai prédit par facture par un modèle entraîné sur l’historique des paiements."
-      },
-      "soon": "Bientôt"
+        "title": "Prédiction du délai de paiement",
+        "hint": "Mêmes règles que le module Prédiction : médiane du client dès cinq paiements, modèle de Cox si son comportement évolue, puis catégorie, puis globale.",
+        "short": "Modèle"
+      }
     },
     "strictHint": "Seules les lignes entièrement complètes sont générées ; les lignes incomplètes bloquent l’export.",
     "summary": {

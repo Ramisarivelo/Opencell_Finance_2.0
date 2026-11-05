@@ -12,7 +12,7 @@ export type BillingGenerateOptions = {
   closing: string;
   strict: boolean;
   scenarios: string[];
-  paymentDelayMode: "customer" | "global";
+  paymentDelayMode: "customer" | "global" | "model";
 };
 
 export function restrictToScenarios(result: ForecastResult, scenarios: string[]): ForecastResult {

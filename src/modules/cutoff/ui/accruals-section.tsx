@@ -1,7 +1,7 @@
 "use client";
-import { Download, FileSpreadsheet, History, Plus, ReceiptText } from "lucide-react";
+import { Database, Download, FileSpreadsheet, History, Plus, ReceiptText } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,17 +20,26 @@ import { useFormat } from "@/i18n/use-format";
 import { lastDay } from "@/lib/core/dates";
 import { D } from "@/lib/core/money";
 import { downloadWorkbook } from "@/lib/excel/workbook";
-import { type ClosingSummary, cutoffState, simulateCutoff } from "../actions";
+import type { ActiveFaeValidation } from "../accruals";
+import {
+  type ClosingSummary,
+  cutoffState,
+  loadFaeFromLedgerAction,
+  loadFaeFromNeonAction,
+  simulateCutoff,
+} from "../actions";
 import type { ExportVariant } from "../core/excel-export";
 import type { ActionCode, Row } from "../core/types";
 import type { VatReferential } from "../core/vat";
 import { engines } from "../engines";
+import { hasForecastInvoiceDate } from "../fae/neon-rows";
 import { ChecksBar, JournalPreview } from "./checks";
 import { SectionHeader } from "./closing-hero";
 import { CompactGrid, type GridColumn, type GridItem } from "./compact-grid";
 import { EntryPanel } from "./entry-panel";
 import { FaeAccrualsCard } from "./fae-accruals";
 import { FaePanel } from "./fae-panel";
+import { FaeSourceBar, type LedgerStatus } from "./fae-source-bar";
 import { EmptyState, StatStrip, WorkflowCard } from "./layout";
 import { localizeMessage } from "./localize";
 import { type EngineRun, runEngine } from "./run-engine";
@@ -88,6 +97,65 @@ export function AccrualsSection({
     AAE: useRun("AAE", aae.rows, month, aae.state?.vat),
   };
   const drafts = { FAE: fae, AAE: aae };
+
+  // Origine des FAE : Pennylane (chargé par défaut quand la clôture est vide) et génération Neon.
+  const [ledger, setLedger] = useState<LedgerStatus>({ kind: "idle" });
+  const [neon, setNeon] = useState<ActiveFaeValidation | null>(null);
+  const monthRef = useRef(month);
+  monthRef.current = month;
+  const autoLoaded = useRef<string | null>(null);
+  const neonValidation = fae.state?.faeValidation ?? null;
+
+  useEffect(() => setNeon(neonValidation), [neonValidation]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: l'état Pennylane est propre à chaque mois.
+  useEffect(() => setLedger({ kind: "idle" }), [month]);
+
+  async function loadLedger(target: string, previous: Row[] | null) {
+    setLedger({ kind: "loading" });
+    try {
+      const result = await loadFaeFromLedgerAction(target);
+      if (monthRef.current !== target) return;
+      if (!result.rows.length) {
+        setLedger({ kind: "none" });
+        return;
+      }
+      fae.update(result.rows);
+      setLedger({ kind: "loaded", count: result.rows.length });
+      if (previous?.length) offerUndo(previous);
+    } catch (e) {
+      if (monthRef.current !== target) return;
+      setLedger({ kind: "error", message: localizeMessage(t, e instanceof Error ? e.message : String(e)) });
+    }
+  }
+
+  function offerUndo(previous: Row[]) {
+    toast(t("closing.accruals.source.loadedReplaced"), {
+      action: { label: t("closing.accruals.source.undo"), onClick: () => fae.update(previous) },
+    });
+  }
+
+  // Dès que le brouillon FAE du mois est chargé et vide, les écritures Pennylane de la clôture le remplissent.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: déclenché une fois par mois chargé.
+  useEffect(() => {
+    if (fae.loadedMonth !== month || autoLoaded.current === month) return;
+    autoLoaded.current = month;
+    if (fae.rows.length > 0) setLedger({ kind: "skipped" });
+    else void loadLedger(month, null);
+  }, [fae.loadedMonth, month]);
+
+  const loadNeon = () =>
+    guarded(async () => {
+      const previous = fae.rows;
+      const result = await loadFaeFromNeonAction(month);
+      setNeon(result.validation);
+      if (!result.rows.length) {
+        toast.info(t("closing.accruals.source.neonEmpty"));
+        return;
+      }
+      fae.update(result.rows);
+      toast.success(t("closing.accruals.source.loadedNeon", { count: result.rows.length }));
+      if (previous.length) offerUndo(previous);
+    });
 
   async function changeMonth(next: string) {
     if (next === month) return;
@@ -182,6 +250,39 @@ export function AccrualsSection({
     .filter((message, index, all) => all.indexOf(message) === index);
   const faeHint = runs.FAE.hintKey ?? ((fae.state?.revision ?? 0) === 0 ? "saveFirst" : null);
 
+  // Date de facturation prévisionnelle renseignée : la génération Power BI est l'action principale,
+  // la mise à jour Pennylane passe au second plan (mais reste disponible).
+  const powerBiFirst = hasForecastInvoiceDate(fae.rows);
+  const entryTab = {
+    id: "entry",
+    label: t("closing.steps.entryFae"),
+    content: (
+      <EntryPanel
+        type="FAE"
+        month={month}
+        dirty={fae.dirty}
+        canGenerate={runs.FAE.canGenerate && (fae.state?.revision ?? 0) > 0}
+        generateHint={faeHint ? t(`hints.${faeHint}`) : null}
+        secondary={powerBiFirst}
+      />
+    ),
+  };
+  const powerBiTab = {
+    id: "powerbi",
+    label: t("closing.steps.powerBi"),
+    content: fae.state ? (
+      <FaeAccrualsCard
+        key={`accruals-${month}`}
+        month={month}
+        current={fae.state.faeValidation}
+        primary={powerBiFirst}
+        onCurrentChange={setNeon}
+      />
+    ) : (
+      <p className="text-sm text-muted-foreground">{t("page.loading")}</p>
+    ),
+  };
+
   return (
     <section className="space-y-4" aria-labelledby="accruals-title">
       <SectionHeader
@@ -272,23 +373,40 @@ export function AccrualsSection({
           </div>
         </div>
 
-        {loading ? (
+        <FaeSourceBar
+          month={month}
+          ledger={ledger}
+          neon={neon}
+          busy={busy || loading || ledger.kind === "loading"}
+          onReloadPennylane={() => void loadLedger(month, fae.rows)}
+          onLoadNeon={loadNeon}
+        />
+
+        {loading || ledger.kind === "loading" ? (
           <p className="border-t border-border p-12 text-center text-muted-foreground">{t("page.loading")}</p>
         ) : total === 0 ? (
           <EmptyState
             icon={<ReceiptText className="size-5" strokeWidth={1.8} />}
             title={t("closing.accruals.emptyTitle", { date: f.date(lastDay(month)) })}
             body={
-              previous
-                ? t("closing.accruals.emptyWithPrevious", {
-                    date: f.date(lastDay(month)),
-                    previous: f.month(previous, true),
-                  })
-                : t("closing.accruals.empty", { date: f.date(lastDay(month)) })
+              neon
+                ? t("closing.accruals.emptyHint")
+                : previous
+                  ? t("closing.accruals.emptyWithPrevious", {
+                      date: f.date(lastDay(month)),
+                      previous: f.month(previous, true),
+                    })
+                  : t("closing.accruals.empty", { date: f.date(lastDay(month)) })
             }
           >
+            {neon && (
+              <Button disabled={busy} onClick={loadNeon}>
+                <Database strokeWidth={1.8} />
+                {t("closing.accruals.source.loadNeon")}
+              </Button>
+            )}
             {previous && (
-              <Button disabled={busy} onClick={() => carry(previous)}>
+              <Button variant={neon ? "outline" : "default"} disabled={busy} onClick={() => carry(previous)}>
                 <History strokeWidth={1.8} />
                 {t("closing.accruals.carry", { month: f.month(previous, true) })}
               </Button>
@@ -314,29 +432,11 @@ export function AccrualsSection({
 
       <WorkflowCard
         title={t("closing.steps.title")}
+        defaultTab={powerBiFirst ? "powerbi" : "entry"}
         tabs={[
-          {
-            id: "entry",
-            label: t("closing.steps.entryFae"),
-            content: (
-              <EntryPanel
-                type="FAE"
-                month={month}
-                dirty={fae.dirty}
-                canGenerate={runs.FAE.canGenerate && (fae.state?.revision ?? 0) > 0}
-                generateHint={faeHint ? t(`hints.${faeHint}`) : null}
-              />
-            ),
-          },
-          {
-            id: "powerbi",
-            label: t("closing.steps.powerBi"),
-            content: fae.state ? (
-              <FaeAccrualsCard key={`accruals-${month}`} month={month} current={fae.state.faeValidation} />
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("page.loading")}</p>
-            ),
-          },
+          ...(powerBiFirst ? [powerBiTab] : []),
+          entryTab,
+          ...(powerBiFirst ? [] : [powerBiTab]),
           {
             id: "preview",
             label: t("closing.steps.preview"),

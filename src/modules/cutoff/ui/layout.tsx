@@ -51,10 +51,20 @@ export type WorkflowTab = { id: string; label: ReactNode; content: ReactNode };
  * Suite du travail sur la clôture (publication, Power BI, aperçu, sources) en onglets : un seul
  * panneau monté à la fois, donc les appels Pennylane ne partent qu'à l'ouverture de l'onglet.
  */
-export function WorkflowCard({ title, tabs }: { title: ReactNode; tabs: WorkflowTab[] }) {
+export function WorkflowCard({
+  title,
+  tabs,
+  defaultTab,
+}: {
+  title: ReactNode;
+  tabs: WorkflowTab[];
+  /** Onglet ouvert au montage (le premier par défaut) ; en changer rouvre le bloc sur cet onglet. */
+  defaultTab?: string;
+}) {
+  const initial = defaultTab ?? tabs[0]?.id;
   return (
     <Card size="sm" className="gap-0 py-0">
-      <Tabs defaultValue={tabs[0]?.id}>
+      <Tabs key={initial} defaultValue={initial}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-5 pt-3">
           <span className="pb-2.5 text-sm font-semibold text-ink">{title}</span>
           <TabsList variant="line" className="h-9">

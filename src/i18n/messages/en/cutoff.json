@@ -205,6 +205,7 @@
   "entry": {
     "title": "Pennylane entry · {type}",
     "description": "Check what already exists, generate the {month} entry, then publish. Journal SIT, account {accounts}.",
+    "secondaryHint": "Secondary step: the forecast invoice date is filled in, so generating the lines in Power BI is the main action. The Pennylane update stays available.",
     "checking": "Checking existing entries in Pennylane…",
     "noneFound": "No {type} entry found in Pennylane for {month} ({requests, plural, one {# call} other {# calls}}).",
     "interruptedTitle": "Publication interrupted",
@@ -589,7 +590,25 @@
       "carried": "{count, plural, one {# line carried over} other {# lines carried over}} from {month}. Remove what has been invoiced, adjust the rest.",
       "addFae": "FAE",
       "addAae": "AAE",
-      "emptyTitle": "No accruals at {date}"
+      "emptyTitle": "No accruals at {date}",
+      "source": {
+        "title": "FAE origin",
+        "pennylaneLoading": "Pennylane: reading the ledger on {date}…",
+        "pennylaneLoaded": "Pennylane: {count, plural, one {# FAE line loaded} other {# FAE lines loaded}} on {date}.",
+        "pennylaneNone": "Pennylane: no FAE entry on {date}.",
+        "pennylaneError": "Pennylane unavailable: {error}",
+        "pennylaneSkipped": "Pennylane: the saved draft is shown (reload to replace it).",
+        "neonGenerated": "Neon: generated on {when} by {user} · {count, plural, one {# row} other {# rows}}.",
+        "neonNone": "Neon: no generation saved for this closing.",
+        "reloadPennylane": "Reload from Pennylane",
+        "loadNeon": "Load from Neon",
+        "loadedNeon": "{count, plural, one {# line loaded} other {# lines loaded}} from Neon. Edit them, then regenerate the Power BI base.",
+        "neonEmpty": "No FAE generation saved in Neon for this closing.",
+        "loadedReplaced": "FAE grid replaced.",
+        "undo": "Undo",
+        "restored": "Previous grid restored."
+      },
+      "emptyHint": "No line in the grid. Reload from Pennylane or, if the Power BI base was already generated, from Neon."
     },
     "pca": {
       "title": "Deferred revenue",

@@ -7,8 +7,6 @@ import { KpiCard } from "@/components/shell/kpi-card";
 import { PageHeader, SectionTitle } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -19,50 +17,33 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useFormat } from "@/i18n/use-format";
-import { type IsoMonth, lastDay } from "@/lib/core/dates";
 import { downloadWorkbook } from "@/lib/excel/workbook";
 import type { PaymentDelayMethod } from "../calculation";
 import { type PaymentDelayClientReport, PaymentDelayClientReportSchema } from "../client-report";
 import { buildClientReportWorkbook } from "../export/client-report-workbook";
 
-const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-function closingDateForMonth(month: string) {
-  return monthPattern.test(month) ? lastDay(month as IsoMonth) : null;
-}
-
-export function ClientCalculationWorkspace({
-  canCalculate,
-  initialMonth,
-}: {
-  canCalculate: boolean;
-  initialMonth: string;
-}) {
+export function ClientCalculationWorkspace({ canCalculate }: { canCalculate: boolean }) {
   const t = useTranslations("prediction.quick");
   const pageT = useTranslations("prediction");
   const f = useFormat();
   const id = useId();
-  const [month, setMonth] = useState(initialMonth);
   const [report, setReport] = useState<PaymentDelayClientReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
-  const closingDate = closingDateForMonth(month);
 
   async function calculate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canCalculate || !closingDate || busy) {
-      if (!closingDate) setError(t("invalidMonth"));
-      return;
-    }
+    if (!canCalculate || busy) return;
     setBusy(true);
     setError("");
     setReport(null);
     try {
+      // Pas de date : le serveur s'arrête à la dernière facture ou au dernier paiement réel.
       const response = await fetch("/api/prediction/calculate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ closingDate }),
+        body: JSON.stringify({}),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -131,29 +112,12 @@ export function ClientCalculationWorkspace({
         </div>
         <form onSubmit={calculate} className="grid items-end gap-3 md:grid-cols-[minmax(14rem,1fr)_auto]">
           <div className="space-y-2">
-            <Label htmlFor={`${id}-month`}>{t("closingDate")}</Label>
-            <Input
-              id={`${id}-month`}
-              type="month"
-              min="2000-01"
-              max="2100-12"
-              required
-              disabled={busy}
-              value={month}
-              aria-describedby={`${id}-month-hint`}
-              onChange={(event) => {
-                setMonth(event.target.value);
-                setReport(null);
-                setError("");
-              }}
-              className="max-w-xs [color-scheme:light] dark:[color-scheme:dark]"
-            />
-            <p id={`${id}-month-hint`} className="text-xs text-muted-foreground">
-              {t("monthHint")}
-            </p>
-            {closingDate && <p className="figure text-sm text-ink">{f.date(closingDate)}</p>}
+            <p className="max-w-3xl text-sm text-muted-foreground">{t("autoHint")}</p>
+            {report && (
+              <p className="figure text-sm text-ink">{t("asOf", { date: f.date(report.closingDate) })}</p>
+            )}
           </div>
-          <Button type="submit" disabled={!canCalculate || !closingDate || busy} className="w-full md:w-auto">
+          <Button type="submit" disabled={!canCalculate || busy} className="w-full md:w-auto">
             {busy ? (
               <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden />
             ) : (
@@ -162,6 +126,10 @@ export function ClientCalculationWorkspace({
             {t(busy ? "calculating" : "calculate")}
           </Button>
         </form>
+        <details className="text-sm">
+          <summary className="cursor-pointer text-brand-text">{t("howTitle")}</summary>
+          <p className="mt-2 max-w-3xl text-muted-foreground">{t("howBody")}</p>
+        </details>
         {!canCalculate && <p className="text-sm text-info">{t("readOnly")}</p>}
         {error && (
           <p

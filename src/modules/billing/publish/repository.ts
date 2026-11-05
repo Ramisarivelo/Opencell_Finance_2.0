@@ -51,7 +51,7 @@ export const beginSchema = z.object({
     .nullable(),
   options: z.object({
     scenarios: z.array(z.string().min(1).max(40)).min(1).max(20),
-    paymentDelayMode: z.enum(["customer", "global"]),
+    paymentDelayMode: z.enum(["customer", "global", "model"]),
     strict: z.boolean(),
   }),
   notes: z.string().max(1000).nullable().optional(),

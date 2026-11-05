@@ -3,7 +3,9 @@ import { addDays, diffDays, type IsoDate, monthOf, parts, todayParis } from "@/l
 import { D, toDecimal } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import {
+  buildCoxReference,
   buildPaymentDelayReference,
+  type CoxReference,
   PAYMENT_DELAY_RULES,
   type PaymentDelayDistribution,
 } from "@/modules/payment-prediction/calculation";
@@ -67,6 +69,8 @@ export type PaymentDelays = {
   globalDays: number | null;
   observations: number;
   customers: number;
+  /** Clients en évolution (modèle de prédiction Cox), pour le mode « modèle entraîné ». */
+  model?: CoxReference;
 };
 
 export type CustomerHint = {
@@ -283,6 +287,7 @@ export function computePaymentDelays(lines: FactRevenueLine[], today: IsoDate = 
     globalDays: global ? rounded(global) : null,
     observations: global?.paymentCount ?? 0,
     customers: Object.keys(reference.byClient).length,
+    model: buildCoxReference({ closingDate: today, historicalInvoices: history }),
   };
 }
 

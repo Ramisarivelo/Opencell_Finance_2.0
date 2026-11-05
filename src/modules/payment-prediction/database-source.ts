@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, lte, max } from "drizzle-orm";
 import type { FactRevenueLine } from "@/lib/contracts/fact-revenue";
-import { type IsoDate, monthOf } from "@/lib/core/dates";
+import { type IsoDate, isIsoDate, monthOf, todayParis } from "@/lib/core/dates";
 import type { Db } from "@/lib/db";
 import { getDb } from "@/lib/db";
 import { billingRevenueActive, factRevenueSnapshot } from "@/lib/db/schema";
@@ -131,10 +131,45 @@ export function billingForecastRow(line: ForecastLine): RawRow {
   };
 }
 
-export async function loadDatabaseSources(db: Db, closingDate: IsoDate): Promise<DatabaseSources> {
+/**
+ * Date d'arrêté automatique : le dernier événement réel connu (facture émise ou paiement reçu, source
+ * Pennylane ou Legacy), plafonné à aujourd'hui. Chaque actualisation de Fact_Revenue la fait avancer :
+ * l'historique s'enrichit de la dernière facture et le modèle suit sans réglage.
+ */
+export function latestActivityDate(
+  lines: readonly Pick<FactRevenueLine, "invoiceDate" | "datePaid" | "source">[],
+  today: IsoDate = todayParis(),
+): IsoDate | null {
+  let latest: IsoDate | null = null;
+  for (const line of lines) {
+    if (!REAL_SOURCES.has((line.source ?? "").trim().toLowerCase())) continue;
+    for (const date of [line.invoiceDate, line.datePaid]) {
+      if (!date || !isIsoDate(date) || date > today) continue;
+      if (!latest || date > latest) latest = date;
+    }
+  }
+  return latest;
+}
+
+/** `closingDate` à `null` : l'arrêté est la dernière activité réelle de l'instantané (voir `latestActivityDate`). */
+export async function loadDatabaseSources(
+  db: Db,
+  closingDate: IsoDate | null,
+): Promise<DatabaseSources & { /** Arrêté effectivement utilisé. */ closingDate: IsoDate }> {
   const startedAt = new Date().toISOString();
+  let facts: Awaited<ReturnType<typeof loadFactRevenue>> | null = null;
+  if (closingDate === null) {
+    facts = await loadFactRevenue(db);
+    closingDate = latestActivityDate(facts.lines);
+    if (!closingDate)
+      missing(
+        "FACT_REVENUE_MISSING",
+        "Aucune facture ni aucun paiement réel dans Fact_Revenue.",
+        "Actualiser les factures depuis la page Données.",
+      );
+  }
   const stamp = await predictionSourceStamp(db, closingDate);
-  const facts = await loadFactRevenue(db);
+  facts ??= await loadFactRevenue(db);
   // Une actualisation concurrente changerait l'historique lu : on préfère échouer et relancer.
   if (facts.snapshot?.id !== stamp.factRevenueSnapshotId)
     missing(
@@ -156,6 +191,7 @@ export async function loadDatabaseSources(db: Db, closingDate: IsoDate): Promise
     )
     .orderBy(asc(billingRevenueActive.scenario), asc(billingRevenueActive.lineNo));
   return {
+    closingDate,
     history: sourceScope(history),
     forecast: sourceScope(forecastLines.map(billingForecastRow)),
     datasetId: stamp.factRevenueSnapshotId,
@@ -167,14 +203,14 @@ export async function loadDatabaseSources(db: Db, closingDate: IsoDate): Promise
 }
 
 /** Adapter for the calculation route: canonical database snapshot -> calculation contract. */
-export async function readPredictionDatabaseSource(closingDate: string) {
-  const source = await loadDatabaseSources(await getDb(), closingDate as IsoDate);
+export async function readPredictionDatabaseSource(closingDate?: string) {
+  const source = await loadDatabaseSources(await getDb(), (closingDate as IsoDate | undefined) ?? null);
   const historyRows = source.history.rows as RawRow[];
   const forecastRows = source.forecast.rows as RawRow[];
   const history = dedupeDatabaseHistory(historyRows);
   const forecast = dedupeDatabaseForecast(forecastRows);
   return {
-    closingDate,
+    closingDate: source.closingDate,
     historicalInvoices: history.rows,
     forecastEvents: forecast.rows,
     coverage: databaseSourceCoverage(historyRows, forecastRows),

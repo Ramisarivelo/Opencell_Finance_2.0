@@ -8,7 +8,7 @@ import type { Db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { calculatePaymentDelays } from "./calculation";
 import { buildPaymentDelayReport } from "./client-report";
-import { loadDatabaseSources } from "./database-source";
+import { latestActivityDate, loadDatabaseSources } from "./database-source";
 import { dedupeDatabaseForecast, dedupeDatabaseHistory, mapPredictionSources } from "./source-mapper";
 import { rowsHash } from "./source-rows";
 
@@ -186,5 +186,52 @@ describe("Sources du module Prédiction lues en base", () => {
     expect(report.rows[0].lowerDays).toBeLessThanOrEqual(report.rows[0].delayDays);
     expect(report.rows[0].delayDays).toBeLessThanOrEqual(report.rows[0].upperDays);
     expect(report.summary).toMatchObject({ clientsCovered: 1, uniqueEvents: 1 });
+  });
+
+  it("sans arrêté demandé, s'arrête à la dernière activité réelle de l'instantané", async () => {
+    const [snapshot] = await db
+      .insert(schema.factRevenueSnapshot)
+      .values({ fetchedBy: "test@synthetic.example", datasetId: "SYNTHETIC-AUTO", rowCount: 2 })
+      .returning({ id: schema.factRevenueSnapshot.id });
+    await db.insert(schema.factRevenueLine).values([
+      real({ snapshotId: snapshot.id, invoiceId: "A-1", invoiceDate: "2026-10-20", datePaid: "2026-10-25" }),
+      // Une facture prévisionnelle plus récente ne compte pas : seul le réel fixe l'arrêté.
+      real({ snapshotId: snapshot.id, invoiceId: "A-2", source: "Forecast", invoiceDate: "2026-10-30" }),
+    ]);
+
+    const sources = await loadDatabaseSources(db, null);
+    expect(sources.closingDate).toBe("2026-10-25");
+    expect(sources.datasetId).toBe(snapshot.id);
+    expect(JSON.parse(sources.refreshStamp).forecastMonth).toBe("2026-10");
+  });
+});
+
+describe("latestActivityDate", () => {
+  const line = (invoiceDate: string | null, datePaid: string | null, source = "Pennylane") => ({
+    invoiceDate,
+    datePaid,
+    source,
+  });
+
+  it("prend le plus récent entre dates de facture et de paiement réels", () => {
+    expect(
+      latestActivityDate([line("2026-03-01", "2026-04-10"), line("2026-05-02", null)], "2026-12-31"),
+    ).toBe("2026-05-02");
+    expect(latestActivityDate([line("2026-03-01", "2026-06-10")], "2026-12-31")).toBe("2026-06-10");
+  });
+
+  it("ignore le prévisionnel, les dates vides et les dates futures", () => {
+    expect(
+      latestActivityDate(
+        [line("2026-03-01", null), line("2026-09-01", null, "Forecast"), line("2027-01-01", null)],
+        "2026-12-31",
+      ),
+    ).toBe("2026-03-01");
+    expect(latestActivityDate([line(null, null)], "2026-12-31")).toBeNull();
+    expect(latestActivityDate([], "2026-12-31")).toBeNull();
+  });
+
+  it("accepte Legacy comme source réelle", () => {
+    expect(latestActivityDate([line("2026-02-01", null, "legacy")], "2026-12-31")).toBe("2026-02-01");
   });
 });

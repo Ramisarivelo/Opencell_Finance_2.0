@@ -20,6 +20,8 @@ export function useCutoffDraft(action: ActionCode, month: string) {
   const [state, setState] = useState<CutoffState | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Mois dont le brouillon est effectivement chargé (null pendant un changement de mois). */
+  const [loadedMonth, setLoadedMonth] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState<SaveStatus>("idle");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -75,6 +77,7 @@ export function useCutoffDraft(action: ActionCode, month: string) {
     setError("");
     setStatus("idle");
     setLoading(true);
+    setLoadedMonth(null);
     cutoffState(action, month)
       .then((next) => {
         if (!active) return;
@@ -82,6 +85,7 @@ export function useCutoffDraft(action: ActionCode, month: string) {
         revisionRef.current = next.revision;
         setState(next);
         setRows(next.rows);
+        setLoadedMonth(month);
       })
       .catch((e) => {
         if (active) setError(localizeMessage(translate.current, e instanceof Error ? e.message : String(e)));
@@ -131,6 +135,7 @@ export function useCutoffDraft(action: ActionCode, month: string) {
     state,
     rows,
     loading,
+    loadedMonth,
     error,
     status,
     savedAt,

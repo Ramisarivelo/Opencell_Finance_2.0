@@ -25,7 +25,7 @@ function crossing(linearPredictor: number, level: number): number | null {
   return MODEL.baseline.find((point) => survival(point, linearPredictor) <= level)?.timeDays ?? null;
 }
 /** Médiane au sens pandas : moyenne des deux valeurs centrales quand l'effectif est pair. */
-function median(values: readonly number[]): number {
+export function median(values: readonly number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length >> 1;
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
@@ -68,16 +68,41 @@ export function coxFeatures(
     : [];
   const allMedian = delays.length ? median(delays) : Number.NaN;
   const trend = recent.length && delays.length ? median(recent) - allMedian : Number.NaN;
+  return coxFeaturesFromStats(
+    {
+      clientN: delays.length,
+      clientMedian: allMedian,
+      recentN: recent.length,
+      trend,
+      categoryN: categoryDelays.length,
+      categoryMedian: categoryDelays.length ? median(categoryDelays) : Number.NaN,
+    },
+    invoiceDate,
+  );
+}
+
+/** Statistiques d'historique d'un client (et de sa catégorie) à l'arrêté, sans les lignes de facture. */
+export type CoxStats = {
+  clientN: number;
+  clientMedian: number;
+  recentN: number;
+  trend: number;
+  categoryN: number;
+  categoryMedian: number;
+};
+
+/** Variables du modèle à partir de statistiques déjà calculées (facturation : pas d'historique complet côté client). */
+export function coxFeaturesFromStats(stats: CoxStats, invoiceDate: string): CoxFeatures {
   const month = parts(invoiceDate).month;
   return {
     // Hors modèle : sert seulement à l'admissibilité (au moins trois paiements récents).
-    client_recent_n_observed: recent.length,
-    history_available: delays.length ? 1 : 0,
-    client_n_prior_observed: delays.length,
-    client_prior_median_delay: allMedian,
-    client_prior_delay_trend: trend,
-    category_n_prior_observed: categoryDelays.length,
-    category_prior_median_delay: categoryDelays.length ? median(categoryDelays) : Number.NaN,
+    client_recent_n_observed: stats.recentN,
+    history_available: stats.clientN ? 1 : 0,
+    client_n_prior_observed: stats.clientN,
+    client_prior_median_delay: stats.clientMedian,
+    client_prior_delay_trend: stats.trend,
+    category_n_prior_observed: stats.categoryN,
+    category_prior_median_delay: stats.categoryMedian,
     invoice_month: month,
     invoice_quarter: Math.ceil(month / 3),
     invoice_weekday: weekday(invoiceDate),
