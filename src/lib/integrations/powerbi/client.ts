@@ -8,7 +8,24 @@ export const POWERBI_API = "https://api.powerbi.com/v1.0/myorg";
 export const EXECUTE_QUERIES_MAX_ROWS = 100_000;
 export const EXECUTE_QUERIES_MAX_VALUES = 1_000_000;
 
+/**
+ * Au-delà de 15 Mo, Execute Queries coupe la réponse sans erreur. Une réponse brute (octets UTF-8, noms
+ * `Table[Colonne]` compris) au-delà de ce seuil est donc tenue pour possiblement tronquée.
+ */
+export const EXECUTE_QUERIES_SAFE_BYTES = 12 * 1024 * 1024;
+
 export type DaxRow = Record<string, unknown>;
+
+/** Résultat trop volumineux ou tronqué : le périmètre de la requête doit être découpé. */
+export class PowerBiResultTooLargeError extends Error {}
+
+/** Refus du service (droits, jeu introuvable, limite de débit) : découper la requête n'y changerait rien. */
+export class PowerBiAccessError extends Error {}
+
+/** Une requête en échec mérite-t-elle d'être redécoupée en périmètres plus petits ? */
+export function shouldSplitAfter(error: unknown): boolean {
+  return !(error instanceof PowerBiAccessError);
+}
 
 export class PowerBiNotConfiguredError extends Error {
   constructor() {
@@ -50,25 +67,56 @@ export function normalizeDaxRow(row: DaxRow): DaxRow {
   return out;
 }
 
+/**
+ * Détail lisible d'une erreur Execute Queries (`code` + premier message de `pbi.error.details`), borné à
+ * 300 caractères : jamais le JSON brut, qui peut être volumineux.
+ */
+export function daxErrorDetail(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  const e = error as {
+    code?: unknown;
+    message?: unknown;
+    "pbi.error"?: { code?: unknown; details?: unknown };
+  };
+  const pbi = e["pbi.error"];
+  const details = Array.isArray(pbi?.details) ? (pbi.details as { detail?: { value?: unknown } }[]) : [];
+  const parts = [
+    typeof pbi?.code === "string" ? pbi.code : typeof e.code === "string" ? e.code : "",
+    details.map((d) => d?.detail?.value).find((v) => typeof v === "string") ??
+      (typeof e.message === "string" ? e.message : ""),
+  ].filter((part): part is string => typeof part === "string" && part !== "");
+  const text = parts.join(" : ").replace(/\s+/g, " ").trim();
+  return text.length > 300 ? `${text.slice(0, 297)}…` : text;
+}
+
+const withDetail = (message: string, error: unknown) => {
+  const detail = daxErrorDetail(error);
+  return detail ? `${message} (${detail})` : message;
+};
+
 /** Vérifie la réponse Execute Queries et renvoie les lignes normalisées. */
 export function parseExecuteQueries(payload: unknown): DaxRow[] {
   const root = payload as {
     error?: unknown;
     results?: { error?: unknown; tables?: { error?: unknown; rows?: unknown }[] }[];
   };
-  if (root?.error) throw new Error("Power BI a retourné une erreur de requête.");
+  if (root?.error) throw new Error(withDetail("Power BI a retourné une erreur de requête.", root.error));
   const results = root?.results ?? [];
   if (results.length !== 1 || results[0].error) {
-    throw new Error("Résultat Power BI incomplet ou tronqué.");
+    throw new PowerBiResultTooLargeError(
+      withDetail("Résultat Power BI incomplet ou tronqué.", results[0]?.error),
+    );
   }
   const tables = results[0].tables ?? [];
   if (tables.length !== 1 || tables[0].error) {
-    throw new Error("Table Power BI absente ou incomplète.");
+    throw new PowerBiResultTooLargeError(
+      withDetail("Table Power BI absente ou incomplète.", tables[0]?.error),
+    );
   }
   const rows = tables[0].rows;
   if (!Array.isArray(rows)) throw new Error("Réponse Power BI invalide.");
   if (rows.length >= EXECUTE_QUERIES_MAX_ROWS) {
-    throw new Error("Limite de lignes Power BI atteinte : affiner la requête.");
+    throw new PowerBiResultTooLargeError("Limite de lignes Power BI atteinte : affiner la requête.");
   }
   return rows.map((row) => normalizeDaxRow(row as DaxRow));
 }
@@ -114,8 +162,25 @@ export async function executeDax(
     }),
     timeoutMs: 120_000,
   });
-  if (!response.ok) throw new Error(httpMessage(response.status, "jeu de données"));
-  return parseExecuteQueries(await response.json());
+  if (!response.ok) {
+    const message = httpMessage(response.status, "jeu de données");
+    throw [401, 403, 404, 429].includes(response.status)
+      ? new PowerBiAccessError(message)
+      : new Error(message);
+  }
+  const body = await response.text();
+  if (Buffer.byteLength(body, "utf8") >= EXECUTE_QUERIES_SAFE_BYTES) {
+    throw new PowerBiResultTooLargeError(
+      "Réponse Power BI proche de la limite de 15 Mo : périmètre à découper.",
+    );
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    throw new PowerBiResultTooLargeError("Réponse Power BI illisible (tronquée ?).");
+  }
+  return parseExecuteQueries(payload);
 }
 
 /** Échappe une chaîne pour un littéral DAX entre guillemets doubles. */

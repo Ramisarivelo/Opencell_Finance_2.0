@@ -2,7 +2,7 @@
 
 import { ArrowRight, ChevronRight, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addMonths, type IsoMonth } from "@/lib/core/dates";
-import { type Dec, ZERO } from "@/lib/core/money";
+import { type Dec, dec, ZERO } from "@/lib/core/money";
 import { norm } from "@/lib/core/text";
 import { cn } from "@/lib/utils";
 import { type EditRequest, planEdit, previewImpact } from "../engine/edit";
@@ -64,11 +64,27 @@ export function LinesView({
     [computed.months, year],
   );
   const needle = query.trim().toLowerCase();
+  // Une ligne sans MRR sur l'exercice affiché (arrêtée avant, ou pas encore démarrée) encombre la
+  // lecture : masquée par défaut, ainsi que les projets et clients qui ne contiennent qu'elle.
+  const [showEmpty, setShowEmpty] = useState(false);
+  // Lignes présentes à la première ouverture de chaque scénario : une ligne ajoutée depuis reste visible
+  // même sans MRR sur l'exercice (ex. démarrage l'an prochain), sinon l'ajout semblerait avoir échoué.
+  const initialIds = useRef(new Map<string, Set<string>>());
+  if (!initialIds.current.has(scenario.id)) {
+    initialIds.current.set(scenario.id, new Set(lines.map((l) => l.id)));
+  }
+  const known = initialIds.current.get(scenario.id) as Set<string>;
+  const yearLines = useMemo(
+    () => lines.filter((l) => !known.has(l.id) || months.some((m) => !dec(l.values[m]).isZero())),
+    [lines, months, known],
+  );
+  const hiddenCount = lines.length - yearLines.length;
+  const visible = showEmpty ? lines : yearLines;
   const shown = needle
-    ? lines.filter((l) =>
+    ? visible.filter((l) =>
         `${l.client} ${l.projectCode} ${l.projectName ?? ""} ${l.product}`.toLowerCase().includes(needle),
       )
-    : lines;
+    : visible;
   const groups = useMemo(() => groupLines(shown, months), [shown, months]);
   // Dépliage façon TCD : clients repliés par défaut, tout déplié pendant une recherche.
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -124,6 +140,17 @@ export function LinesView({
               </Button>
             ))}
           </fieldset>
+          {hiddenCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={showEmpty}
+              onClick={() => setShowEmpty((v) => !v)}
+              className="text-muted-foreground"
+            >
+              {showEmpty ? t("hideEmpty") : t("showEmpty", { count: hiddenCount, year })}
+            </Button>
+          )}
           <Button variant="outline" onClick={onAdd} disabled={!editable || busy}>
             <Plus aria-hidden /> {t("add")}
           </Button>
@@ -170,7 +197,7 @@ export function LinesView({
                           <GroupToggle
                             open={isOpen(p.key)}
                             onToggle={() => toggle(p.key)}
-                            label={<ProjectText code={p.code} name={p.name} />}
+                            label={<ProjectText code={p.code} name={p.name} nameClassName="text-xs" />}
                             meta={t("group.count", { count: p.lines.length })}
                             className="font-medium text-ink-2"
                           />
@@ -235,7 +262,11 @@ export function LinesView({
                   colSpan={months.length + 1}
                   className="py-8 text-center text-sm text-muted-foreground"
                 >
-                  {lines.length === 0 ? t("emptyScenario") : t("emptySearch")}
+                  {lines.length === 0
+                    ? t("emptyScenario")
+                    : visible.length === 0
+                      ? t("emptyYear", { year })
+                      : t("emptySearch")}
                 </TableCell>
               </TableRow>
             )}

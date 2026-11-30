@@ -10,6 +10,7 @@ import {
   EXECUTE_QUERIES_MAX_VALUES,
   executeDax,
   resolveDatasetId,
+  shouldSplitAfter,
 } from "./client";
 import { type FactForecastLine, FORECAST_COLUMNS, toForecastLine } from "./fact-forecast-parse";
 
@@ -110,6 +111,7 @@ export async function fetchScope(
   let failure: unknown = null;
   try {
     const rows = await run(rowsQuery(scope, columns));
+    // La taille brute de la réponse (limite de 15 Mo) est contrôlée par `executeDax`.
     if (
       rows.length < EXECUTE_QUERIES_MAX_ROWS * 0.95 &&
       rows.length * columns.length < EXECUTE_QUERIES_MAX_VALUES * 0.95
@@ -117,6 +119,8 @@ export async function fetchScope(
       return rows;
     }
   } catch (error) {
+    // Droits, jeu introuvable, limite de débit : l'erreur claire remonte telle quelle, sans découpage.
+    if (!shouldSplitAfter(error)) throw error;
     failure = error;
   }
   if (scope.code.kind === "exact" || depth >= MAX_DEPTH) {

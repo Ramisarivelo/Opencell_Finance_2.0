@@ -36,7 +36,7 @@ import { addMonths, type IsoMonth, monthRange } from "@/lib/core/dates";
 import { D, type Dec, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
 import type { PsRow, Scenario, VersionData } from "../engine/model";
-import { mergePsCatalog, type PsCatalog } from "../engine/ps-catalog";
+import { mergePsCatalog, type PsCatalog, subCategoryOptions, suggestPsCodes } from "../engine/ps-catalog";
 import { type PsGridRequest, type PsIdentity, psIdentityKey } from "../engine/ps-grid";
 import { CatalogCombobox, type CatalogOption } from "./catalog-combobox";
 import { ProjectText, useMrrFormat } from "./format";
@@ -252,7 +252,20 @@ export function PsView({
       hint: ofClient.length > 0 ? undefined : p.client,
     }));
   }, [draft, merged.projects]);
-  const productOptions: CatalogOption[] = merged.products.map((value) => ({ value }));
+  // Sous-catégories déjà facturées, puis la liste par défaut (utile pour un nouveau code sans historique).
+  const productOptions: CatalogOption[] = useMemo(
+    () =>
+      subCategoryOptions(merged.products, "PS").map(({ value, isDefault }) => ({
+        value,
+        hint: isDefault ? t("ps.dialog.defaultProduct") : undefined,
+      })),
+    [merged.products, t],
+  );
+  // Codes PS proposés pour le client choisi : pendant PS d'un projet SU, ou prochain numéro libre.
+  const codeSuggestions = useMemo(
+    () => (draft && draft.mode !== "edit" ? suggestPsCodes(draft.client, merged.projects) : []),
+    [draft, merged.projects],
+  );
   const knownProject = draft
     ? merged.projects.find((p) => p.projectCode.toLowerCase() === draft.projectCode.trim().toLowerCase())
     : undefined;
@@ -478,6 +491,38 @@ export function PsView({
                     });
                   }}
                 />
+                {codeSuggestions.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] text-muted-foreground">{t("ps.dialog.suggested")}</span>
+                    {codeSuggestions.map((s) => (
+                      <button
+                        key={s.code}
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            projectCode: s.code,
+                            projectName: s.projectName ?? draft.projectName,
+                          })
+                        }
+                        title={
+                          s.kind === "next"
+                            ? t("ps.dialog.suggestedNext")
+                            : t("ps.dialog.suggestedCounterpart", { name: s.projectName ?? "—" })
+                        }
+                        className={cn(
+                          "figure rounded-full border px-2 py-0.5 text-[11px] transition-colors hover:border-brand hover:text-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          draft.projectCode.trim().toUpperCase() === s.code.toUpperCase()
+                            ? "border-brand text-brand-text"
+                            : "border-border text-ink-2",
+                        )}
+                      >
+                        {s.code}
+                        {s.kind === "next" && <span className="font-sans"> · {t("ps.dialog.new")}</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="space-y-1">
                 <label htmlFor="mrr-ps-product" className="text-xs font-medium text-ink-2">

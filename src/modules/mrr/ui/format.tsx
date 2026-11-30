@@ -78,17 +78,20 @@ export function ProjectText({
   code,
   name,
   className,
+  nameClassName,
 }: {
   code: string | null | undefined;
   name?: string | null;
   className?: string;
+  /** Classe du nom (ex. police réduite dans les tableaux denses). */
+  nameClassName?: string;
 }) {
   const label = projectLabel(code, name);
   const cleanName = label.length > (code ?? "").length ? label.slice((code ?? "").length + 3) : "";
   return (
     <span className={cn("min-w-0", className)} title={label}>
       <span className="figure">{code ?? "—"}</span>
-      {cleanName && <span className="text-muted-foreground"> · {cleanName}</span>}
+      {cleanName && <span className={cn("text-muted-foreground", nameClassName)}> · {cleanName}</span>}
     </span>
   );
 }

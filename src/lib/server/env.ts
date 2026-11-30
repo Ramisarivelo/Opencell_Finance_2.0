@@ -73,6 +73,11 @@ export type PennylaneConfig = {
   allowProductionWrites: boolean;
 };
 
+/** Secret des tâches planifiées Vercel (`Authorization: Bearer …`) ; `null` = tâches désactivées. */
+export function cronSecret(): string | null {
+  return value("CRON_SECRET") ?? null;
+}
+
 /** Jeton porteur de l'export HTTPS lu par Power BI ; `null` = export désactivé. */
 export function powerbiExportToken(): string | null {
   return value("POWERBI_EXPORT_TOKEN") ?? null;

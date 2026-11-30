@@ -138,21 +138,29 @@ export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
         <BiosLogo compact={collapsed} className={collapsed ? "w-9" : "h-9"} />
       </div>
 
-      {/* Bouton de repli posé sur le bord du panneau, à hauteur de l'en-tête. */}
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
-        title={collapsed ? t("nav.expand") : t("nav.collapse")}
-        aria-expanded={!collapsed}
-        className="glass absolute top-[18px] -right-3 z-40 flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        {collapsed ? (
-          <ChevronRight className="size-3.5" strokeWidth={2} />
-        ) : (
-          <ChevronLeft className="size-3.5" strokeWidth={2} />
-        )}
-      </button>
+      {/* Zone de survol le long du bord droit, À L'INTÉRIEUR de la barre (elle ne recouvre pas le contenu) :
+          le bouton de repli n'apparaît qu'au survol de ce bord ou au clavier. Masqué, il ne capte aucun
+          clic ; sur écran tactile (pas de survol), il reste visible. */}
+      <div className="group/edge absolute inset-y-0 right-0 z-40 w-3">
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-brand/0 transition-colors group-hover/edge:bg-brand/40"
+        />
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? t("nav.expand") : t("nav.collapse")}
+          title={collapsed ? t("nav.expand") : t("nav.collapse")}
+          aria-expanded={!collapsed}
+          className="glass pointer-events-none absolute top-[18px] -right-3 flex size-6 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-[opacity,color] hover:text-ink focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 group-hover/edge:pointer-events-auto group-hover/edge:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+        >
+          {collapsed ? (
+            <ChevronRight className="size-3.5" strokeWidth={2} />
+          ) : (
+            <ChevronLeft className="size-3.5" strokeWidth={2} />
+          )}
+        </button>
+      </div>
     </aside>
   );
 }
