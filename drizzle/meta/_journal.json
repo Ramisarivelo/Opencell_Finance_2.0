@@ -152,8 +152,15 @@
     {
       "idx": 21,
       "version": "7",
-      "when": 1796044147694,
-      "tag": "0021_pennylane_invoices_powerbi_views",
+      "when": 1796051433892,
+      "tag": "0021_pennylane_invoice_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796051493892,
+      "tag": "0022_pennylane_invoices_powerbi_views",
       "breakpoints": true
     }
   ]

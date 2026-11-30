@@ -60,6 +60,8 @@ describe("pagination de l'export", () => {
       "pennylane_invoice",
       "pennylane_invoice_line",
       "pennylane_customer",
+      "pennylane_invoice_category",
+      "pennylane_invoice_line_category",
     ]);
     for (const dataset of Object.values(EXPORT_DATASETS)) expect(dataset.orderBy.length).toBeGreaterThan(0);
   });

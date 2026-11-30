@@ -55,6 +55,7 @@ export type InvoiceValues = {
   amountVatEur: string | null;
   creditedInvoiceId: string | null;
   externalReference: string | null;
+  pdfInvoiceSubject: string | null;
   pennylaneCreatedAt: string | null;
   pennylaneUpdatedAt: string | null;
   archivedAt: string | null;
@@ -91,6 +92,7 @@ export function toInvoiceValues(raw: Raw): InvoiceValues | null {
     amountVatEur: decimalText(raw.tax),
     creditedInvoiceId: refId(raw.credited_invoice),
     externalReference: text(raw.external_reference),
+    pdfInvoiceSubject: text(raw.pdf_invoice_subject),
     pennylaneCreatedAt: text(raw.created_at),
     pennylaneUpdatedAt: text(raw.updated_at),
     archivedAt: text(raw.archived_at),
@@ -148,17 +150,66 @@ export function toLineValues(raw: Raw, position: number): InvoiceLineValues | nu
   };
 }
 
-export type CustomerValues = { customerId: string; name: string | null; vatNumber: string | null; raw: Raw };
+export type CustomerValues = {
+  customerId: string;
+  name: string | null;
+  vatNumber: string | null;
+  paymentConditions: string | null;
+  billingCity: string | null;
+  billingCountry: string | null;
+  raw: Raw;
+};
 
 /** Client de `/customers/:id`. */
 export function toCustomerValues(customerId: string, raw: Raw): CustomerValues {
+  const address =
+    raw.billing_address && typeof raw.billing_address === "object" ? (raw.billing_address as Raw) : {};
   const person = [text(raw.first_name), text(raw.last_name)].filter(Boolean).join(" ");
   return {
     customerId,
     name: text(raw.name) ?? text(raw.company_name) ?? (person || null),
     vatNumber: text(raw.vat_number),
+    paymentConditions: text(raw.payment_conditions),
+    billingCity: text(address.city),
+    billingCountry: text(address.country_alpha2),
     raw,
   };
+}
+
+export type CategoryValues = {
+  categoryId: string;
+  label: string | null;
+  weight: string | null;
+  categoryGroupId: string | null;
+  analyticalCode: string | null;
+  raw: Raw;
+};
+
+/** Catégorie analytique de `/customer_invoices/:id/categories` ; `null` sans identifiant. */
+export function toCategoryValues(raw: Raw): CategoryValues | null {
+  const categoryId = text(raw.id);
+  if (!categoryId) return null;
+  return {
+    categoryId,
+    label: text(raw.label),
+    weight: decimalText(raw.weight, 6),
+    categoryGroupId: refId(raw.category_group),
+    analyticalCode: text(raw.analytical_code),
+    raw,
+  };
+}
+
+/**
+ * Date de paiement approchée : la plus récente des transactions bancaires rapprochées
+ * (`/matched_transactions`, champ `date`). `null` sans transaction datée.
+ */
+export function latestTransactionDate(transactions: Raw[]): string | null {
+  let latest: string | null = null;
+  for (const transaction of transactions) {
+    const day = dateOnly(transaction.date);
+    if (day && (latest === null || day > latest)) latest = day;
+  }
+  return latest;
 }
 
 /** Filtre `filter=` de la liste : factures modifiées depuis le filigrane (aucun filtre en complet). */
