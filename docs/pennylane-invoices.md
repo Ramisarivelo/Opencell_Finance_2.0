@@ -46,4 +46,7 @@ Suivi : `select status, error, last_sync_at, last_stats from pennylane_invoice_s
 2. Dans Vercel, définir `CRON_SECRET` (32 caractères au moins), en plus des variables Pennylane déjà présentes
    (`PENNYLANE_API_TOKEN`, `PENNYLANE_COMPANY_ID`).
 3. Déployer : la tâche planifiée apparaît dans Vercel › Settings › Cron Jobs.
-4. Power BI : connecteur PostgreSQL sur Neon (hôte, base, utilisateur en lecture seule conseillé).
+4. Power BI : connecteur **Web** sur l'export HTTPS (`docs/powerbi-https.md`), jeux `pennylane_invoice`,
+   `pennylane_invoice_line` et `pennylane_customer` ; ou, si le port 5432 est ouvert, connecteur PostgreSQL sur
+   les vues `pennylane_invoice_powerbi`, `pennylane_invoice_line_powerbi` et `pennylane_customer_powerbi`
+   (sans la colonne `raw`).
