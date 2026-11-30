@@ -26,7 +26,14 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
     const view = await client.query("SELECT count(*)::int AS n FROM billing_revenue_active");
     expect((view.rows[0] as { n: number }).n).toBe(0);
     // Vues des retards et de la FAE : lisibles par Power BI (rôle sans droit sur les tables).
-    for (const name of ["overdue_correction_powerbi", "overdue_payment_date_powerbi", "fae_accrual_active"]) {
+    for (const name of [
+      "overdue_correction_powerbi",
+      "overdue_payment_date_powerbi",
+      "fae_accrual_active",
+      "pennylane_invoice_powerbi",
+      "pennylane_invoice_line_powerbi",
+      "pennylane_customer_powerbi",
+    ]) {
       const result = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
       expect((result.rows[0] as { n: number }).n).toBe(0);
     }
