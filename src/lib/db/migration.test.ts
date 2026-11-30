@@ -33,6 +33,8 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
       "pennylane_invoice_powerbi",
       "pennylane_invoice_line_powerbi",
       "pennylane_customer_powerbi",
+      "pennylane_invoice_category_powerbi",
+      "pennylane_invoice_line_category_powerbi",
     ]) {
       const result = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
       expect((result.rows[0] as { n: number }).n).toBe(0);

@@ -36,6 +36,14 @@ export const EXPORT_DATASETS: Record<string, ExportDataset> = {
   pennylane_invoice: { view: "pennylane_invoice_powerbi", orderBy: ["company_id", "invoice_id"] },
   pennylane_invoice_line: { view: "pennylane_invoice_line_powerbi", orderBy: ["company_id", "line_id"] },
   pennylane_customer: { view: "pennylane_customer_powerbi", orderBy: ["company_id", "customer_id"] },
+  pennylane_invoice_category: {
+    view: "pennylane_invoice_category_powerbi",
+    orderBy: ["company_id", "invoice_id", "category_id"],
+  },
+  pennylane_invoice_line_category: {
+    view: "pennylane_invoice_line_category_powerbi",
+    orderBy: ["company_id", "line_id", "category_group_id", "category_id"],
+  },
 };
 
 export const DEFAULT_PAGE_SIZE = 2000;

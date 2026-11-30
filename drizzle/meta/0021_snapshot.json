@@ -1,5 +1,5 @@
 {
-  "id": "e5e462e3-308d-4929-a76c-5c63c711cbed",
+  "id": "e798ad2a-d383-47f1-a8cc-c907f587dc41",
   "prevId": "6b1704f5-5b88-41c1-883e-d61f04536e65",
   "version": "7",
   "dialect": "postgresql",
@@ -5891,6 +5891,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "payment_conditions": {
+          "name": "payment_conditions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billing_city": {
+          "name": "billing_city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "billing_country": {
+          "name": "billing_country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "raw": {
           "name": "raw",
           "type": "jsonb",
@@ -6054,6 +6072,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pdf_invoice_subject": {
+          "name": "pdf_invoice_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_date": {
+          "name": "paid_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "pennylane_created_at": {
           "name": "pennylane_created_at",
           "type": "text",
@@ -6172,6 +6202,114 @@
           "columns": [
             "company_id",
             "invoice_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pennylane_invoice_category": {
+      "name": "pennylane_invoice_category",
+      "schema": "",
+      "columns": {
+        "company_id": {
+          "name": "company_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weight": {
+          "name": "weight",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category_group_id": {
+          "name": "category_group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "analytical_code": {
+          "name": "analytical_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "raw": {
+          "name": "raw",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "pennylane_invoice_category_group_idx": {
+          "name": "pennylane_invoice_category_group_idx",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category_group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pennylane_invoice_category_invoice_fk": {
+          "name": "pennylane_invoice_category_invoice_fk",
+          "tableFrom": "pennylane_invoice_category",
+          "tableTo": "pennylane_invoice",
+          "columnsFrom": [
+            "company_id",
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "company_id",
+            "invoice_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "pennylane_invoice_category_company_id_invoice_id_category_id_pk": {
+          "name": "pennylane_invoice_category_company_id_invoice_id_category_id_pk",
+          "columns": [
+            "company_id",
+            "invoice_id",
+            "category_id"
           ]
         }
       },

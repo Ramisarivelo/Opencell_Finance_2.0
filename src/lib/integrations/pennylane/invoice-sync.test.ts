@@ -7,6 +7,7 @@ import type { Db } from "@/lib/db";
 import {
   pennylaneCustomer,
   pennylaneInvoice,
+  pennylaneInvoiceCategory,
   pennylaneInvoiceLine,
   pennylaneInvoiceSync,
 } from "@/lib/db/schema";
@@ -21,6 +22,8 @@ class FakeApi implements InvoiceSyncReader {
   invoices = new Map<string, Raw>();
   lines = new Map<string, Raw[]>();
   customers = new Map<string, Raw>();
+  categories = new Map<string, Raw[]>();
+  transactions = new Map<string, Raw[]>();
   deletions: string[] = [];
   calls: string[] = [];
   forbidden = new Set<string>();
@@ -49,6 +52,12 @@ class FakeApi implements InvoiceSyncReader {
       if (!this.invoices.has(lines[1])) throw new PennylaneApiError("absente", { status: 404 });
       if (this.forbidden.has(lines[1])) throw new PennylaneApiError("interdite", { status: 403 });
       return page(this.lines.get(lines[1]) ?? []);
+    }
+    const sub = /^\/customer_invoices\/(\d+)\/(categories|matched_transactions)$/.exec(path);
+    if (sub) {
+      if (!this.invoices.has(sub[1])) throw new PennylaneApiError("absente", { status: 404 });
+      const source = sub[2] === "categories" ? this.categories : this.transactions;
+      return page(source.get(sub[1]) ?? []);
     }
     const customer = /^\/customers\/(\d+)$/.exec(path);
     if (customer) {
@@ -133,6 +142,59 @@ describe("synchronisation des factures Pennylane", () => {
     expect(result.complete).toBe(true);
     expect(await db.select().from(pennylaneInvoice)).toHaveLength(5);
     expect(await db.select().from(pennylaneInvoiceLine)).toHaveLength(5);
+  });
+
+  it("copie les catégories analytiques pondérées, la date de paiement et les conditions du client", async () => {
+    api.add("1", "2026-10-01T00:00:00Z");
+    api.add("2", "2026-10-01T00:00:00Z");
+    Object.assign(api.invoices.get("1") ?? {}, {
+      paid: true,
+      status: "paid",
+      pdf_invoice_subject: "Licence T4",
+    });
+    api.categories.set("1", [
+      {
+        id: 11,
+        label: "SU-ACM-FR-001",
+        weight: "0.75",
+        category_group: { id: 809382 },
+        analytical_code: null,
+      },
+      { id: 12, label: "PS-ACM-FR-002", weight: "0.25", category_group: { id: 809382 } },
+      { id: 13, label: "New", weight: "1", category_group: { id: 1891778 } },
+    ]);
+    api.transactions.set("1", [
+      { id: 1, date: "2026-11-02" },
+      { id: 2, date: "2026-11-15" },
+    ]);
+    api.customers.set("7", {
+      name: "ACME",
+      payment_conditions: "45_days_end_of_month",
+      billing_address: { city: "Paris", country_alpha2: "FR" },
+    });
+    await syncPennylaneInvoices(db, api, { companyId: "c1", deadline: far() });
+    const categories = await db
+      .select()
+      .from(pennylaneInvoiceCategory)
+      .orderBy(pennylaneInvoiceCategory.categoryId);
+    expect(categories.map((c) => [c.invoiceId, c.label, c.weight, c.categoryGroupId])).toEqual([
+      ["1", "SU-ACM-FR-001", "0.750000", "809382"],
+      ["1", "PS-ACM-FR-002", "0.250000", "809382"],
+      ["1", "New", "1.000000", "1891778"],
+    ]);
+    const invoices = await db.select().from(pennylaneInvoice).orderBy(pennylaneInvoice.invoiceId);
+    expect(invoices.map((i) => [i.paidDate, i.pdfInvoiceSubject])).toEqual([
+      ["2026-11-15", "Licence T4"],
+      [null, null],
+    ]);
+    // Facture non payée : les transactions rapprochées ne sont pas lues.
+    expect(api.calls).not.toContain("/customer_invoices/2/matched_transactions");
+    const [customer] = await db.select().from(pennylaneCustomer);
+    expect([customer.paymentConditions, customer.billingCity, customer.billingCountry]).toEqual([
+      "45_days_end_of_month",
+      "Paris",
+      "FR",
+    ]);
   });
 
   it("une resynchronisation complète retire les factures disparues", async () => {

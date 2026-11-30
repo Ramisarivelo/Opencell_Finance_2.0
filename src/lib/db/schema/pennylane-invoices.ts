@@ -47,6 +47,13 @@ export const pennylaneInvoice = pgTable(
     amountVatEur: amount(),
     creditedInvoiceId: text(),
     externalReference: text(),
+    /** Objet du PDF (« Note » de l'export CSV). */
+    pdfInvoiceSubject: text(),
+    /**
+     * Date de paiement approchée : date de la dernière transaction bancaire rapprochée
+     * (`/matched_transactions`). L'API ne donne pas de date de paiement ; nulle si non rapprochée.
+     */
+    paidDate: date(),
     pennylaneCreatedAt: text(),
     pennylaneUpdatedAt: text(),
     archivedAt: text(),
@@ -102,6 +109,36 @@ export const pennylaneInvoiceLine = pgTable(
   ],
 );
 
+/**
+ * Catégories analytiques d'une facture (`GET /customer_invoices/:id/categories`). Pennylane les porte au
+ * niveau de la facture (pas de la ligne) : chaque ligne hérite de la répartition, pondérée par `weight`.
+ * Groupes utiles : 809382 (code projet SU… / PS…), 1891778 (Sales status).
+ */
+export const pennylaneInvoiceCategory = pgTable(
+  "pennylane_invoice_category",
+  {
+    companyId: text().notNull(),
+    invoiceId: text().notNull(),
+    categoryId: text().notNull(),
+    /** Libellé de la catégorie (code analytique métier, ex. SU… / PS…, New / Upsell…). */
+    label: text(),
+    /** Pondération de la répartition (1 = 100 %). */
+    weight: numeric({ precision: 18, scale: 6 }),
+    categoryGroupId: text(),
+    analyticalCode: text(),
+    raw: jsonb().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.companyId, t.invoiceId, t.categoryId] }),
+    index("pennylane_invoice_category_group_idx").on(t.companyId, t.categoryGroupId),
+    foreignKey({
+      columns: [t.companyId, t.invoiceId],
+      foreignColumns: [pennylaneInvoice.companyId, pennylaneInvoice.invoiceId],
+      name: "pennylane_invoice_category_invoice_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
 /** Clients des factures (`GET /customers/:id`), lus une fois par client. */
 export const pennylaneCustomer = pgTable(
   "pennylane_customer",
@@ -110,6 +147,11 @@ export const pennylaneCustomer = pgTable(
     customerId: text().notNull(),
     name: text(),
     vatNumber: text(),
+    /** Conditions de paiement Pennylane (`30_days`, `45_days_end_of_month`, `custom`…). */
+    paymentConditions: text(),
+    billingCity: text(),
+    /** Code pays ISO alpha-2 de l'adresse de facturation. */
+    billingCountry: text(),
     raw: jsonb().notNull(),
     syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
