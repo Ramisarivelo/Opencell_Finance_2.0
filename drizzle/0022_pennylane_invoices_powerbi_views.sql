@@ -2,6 +2,11 @@
 -- sur des vues). Sans la réponse brute `raw` ni les colonnes techniques de synchronisation.
 -- Reprise depuis `raw` des champs ajoutés par la migration précédente ; factures marquées à relire pour
 -- récupérer catégories analytiques et date de paiement au prochain passage de la synchronisation.
+-- Les trois premières vues ont pu être créées par l'ancienne 0021 (PR #38, déployée seule) : recréées ici
+-- avec les nouvelles colonnes.
+DROP VIEW IF EXISTS "public"."pennylane_invoice_powerbi";--> statement-breakpoint
+DROP VIEW IF EXISTS "public"."pennylane_invoice_line_powerbi";--> statement-breakpoint
+DROP VIEW IF EXISTS "public"."pennylane_customer_powerbi";--> statement-breakpoint
 UPDATE "pennylane_invoice" SET "pdf_invoice_subject" = nullif(trim("raw"->>'pdf_invoice_subject'), ''), "lines_stale" = true;--> statement-breakpoint
 UPDATE "pennylane_customer" SET
   "payment_conditions" = nullif(trim("raw"->>'payment_conditions'), ''),
