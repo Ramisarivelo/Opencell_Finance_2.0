@@ -90,6 +90,53 @@ export type ForecastDerivation = { scenarios: ForecastScenario[]; report: Foreca
 
 type Builder = Omit<ForecastIdentity, "values"> & { values: Map<IsoMonth, Dec> };
 
+/**
+ * Ligne de prévision effectivement reprise par `deriveForecast` (mêmes règles) : MRR non nul, ou PS avec un
+ * Revenue MTD non nul ; code projet présent. La période et l'horizon sont vérifiés à part.
+ */
+function usableForecastLine(line: FactForecastLine): boolean {
+  const kind = classifyInvoice({
+    revenueCategory: line.revenueCategory,
+    revenueSubCategory: line.revenueSubCategory,
+  });
+  const hasMrr = line.mrr !== null && !new D(line.mrr).eq(0);
+  const hasPs =
+    kind === "ps" &&
+    line.revenueMtd !== null &&
+    line.revenueMtd !== undefined &&
+    !new D(line.revenueMtd).eq(0);
+  if (!hasMrr && !hasPs) return false;
+  return Boolean(line.longCode?.trim() || line.shortCode?.trim());
+}
+
+/**
+ * Horizon d'un MRR créé depuis Power BI : l'horizon par défaut (clôture + un exercice), prolongé jusqu'à
+ * décembre de la dernière année de prévision du modèle (ex. 2028 disponible dans Fact_Revenue), sans
+ * dépasser `maxSpanYears` années depuis le début. Seules comptent les lignes que `deriveForecast` reprendra
+ * (sources retenues, montant non nul, code projet), après la clôture.
+ */
+export function horizonForForecast(
+  base: Horizon,
+  lines: FactForecastLine[],
+  {
+    closingMonth,
+    sources,
+    maxSpanYears,
+  }: { closingMonth: IsoMonth; sources?: string[] | null; maxSpanYears: number },
+): Horizon {
+  const allowed = sources?.length ? new Set(sources.map((s) => norm(s))) : null;
+  const limit = `${Number(base.start.slice(0, 4)) + maxSpanYears}-12`;
+  let last = base.end;
+  for (const line of lines) {
+    const month = line.periodMonth;
+    if (!month || month <= closingMonth || month <= last || month > limit) continue;
+    if (allowed && !allowed.has(norm(line.source))) continue;
+    if (!usableForecastLine(line)) continue;
+    last = month;
+  }
+  return last === base.end ? base : { start: base.start, end: `${last.slice(0, 4)}-12` };
+}
+
 export function deriveForecast(
   lines: FactForecastLine[],
   {

@@ -1529,41 +1529,58 @@ export async function latestValidatedBefore(db: Executor, closingMonth: IsoMonth
   return row ?? null;
 }
 
+/**
+ * Mois « fin d'exercice » affiché à côté du MRR de clôture : décembre de l'année de clôture, ou
+ * décembre suivant quand la clôture est déjà en décembre (sinon les deux colonnes seraient identiques),
+ * borné à la fin de l'horizon.
+ */
+export function versionYearEnd(closingMonth: IsoMonth, horizonEnd: IsoMonth): IsoMonth {
+  const year = Number(closingMonth.slice(0, 4)) + (closingMonth.endsWith("-12") ? 1 : 0);
+  const target = `${year}-12`;
+  return target > horizonEnd && horizonEnd > closingMonth ? horizonEnd : target;
+}
+
 /** Toutes les versions (brouillons, validées, archivées) avec clôture effective et indicateurs clés. */
 export async function listVersions(db: Executor): Promise<VersionListItem[]> {
   const owners = new Map((await db.select().from(mrr)).map((row) => [row.id, row]));
   const versions = await db.select().from(mrrVersion);
-  const scenarioCounts = new Map(
-    (
-      await db
-        .select({ versionId: mrrScenario.versionId, count: sql<number>`count(*)::int` })
-        .from(mrrScenario)
-        .groupBy(mrrScenario.versionId)
-    ).map((row) => [row.versionId, row.count]),
-  );
-  const lineCounts = new Map(
-    (
-      await db
-        .select({ versionId: mrrLine.versionId, count: sql<number>`count(*)::int` })
-        .from(mrrLine)
-        .innerJoin(mrrScenario, eq(mrrScenario.id, mrrLine.scenarioId))
-        .where(eq(mrrScenario.position, 0))
-        .groupBy(mrrLine.versionId)
-    ).map((row) => [row.versionId, row.count]),
-  );
+  // Scénario de référence d'une version = le premier dans l'ordre d'affichage (plus petite position),
+  // et non « position 0 » : après suppression ou réordonnancement, la position 0 peut ne plus exister.
+  const scenarioRows = await db
+    .select({ id: mrrScenario.id, versionId: mrrScenario.versionId, position: mrrScenario.position })
+    .from(mrrScenario);
+  const scenarioCounts = new Map<string, number>();
+  const mainScenario = new Map<string, { id: string; position: number }>();
+  for (const row of scenarioRows) {
+    scenarioCounts.set(row.versionId, (scenarioCounts.get(row.versionId) ?? 0) + 1);
+    const current = mainScenario.get(row.versionId);
+    if (!current || row.position < current.position) mainScenario.set(row.versionId, row);
+  }
+  const mainIds = new Set([...mainScenario.values()].map((s) => s.id));
+  const lineCounts = new Map<string, number>();
+  for (const row of await db
+    .select({
+      scenarioId: mrrLine.scenarioId,
+      versionId: mrrLine.versionId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(mrrLine)
+    .groupBy(mrrLine.scenarioId, mrrLine.versionId)) {
+    if (mainIds.has(row.scenarioId)) lineCounts.set(row.versionId, row.count);
+  }
   const sums = await db
     .select({
+      scenarioId: mrrLine.scenarioId,
       versionId: mrrValue.versionId,
       month: mrrValue.month,
       total: sql<string>`sum(${mrrValue.amount})::text`,
     })
     .from(mrrValue)
     .innerJoin(mrrLine, eq(mrrLine.id, mrrValue.lineId))
-    .innerJoin(mrrScenario, eq(mrrScenario.id, mrrLine.scenarioId))
-    .where(eq(mrrScenario.position, 0))
-    .groupBy(mrrValue.versionId, mrrValue.month);
+    .groupBy(mrrLine.scenarioId, mrrValue.versionId, mrrValue.month);
   const totals = new Map<string, Map<string, string>>();
   for (const row of sums) {
+    if (!mainIds.has(row.scenarioId)) continue;
     const map = totals.get(row.versionId) ?? new Map<string, string>();
     map.set(row.month, row.total);
     totals.set(row.versionId, map);
@@ -1571,7 +1588,7 @@ export async function listVersions(db: Executor): Promise<VersionListItem[]> {
   const items = versions.map((row): VersionListItem => {
     const closingMonth = row.closingMonth ?? owners.get(row.mrrId)?.closingMonth ?? row.horizonStart;
     const byMonth = totals.get(row.id);
-    const yearEndMonth = `${closingMonth.slice(0, 4)}-12`;
+    const yearEndMonth = versionYearEnd(closingMonth, row.horizonEnd);
     return {
       ...toMeta(row),
       closingMonth,

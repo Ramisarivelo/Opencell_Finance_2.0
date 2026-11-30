@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import type { DaxRow } from "./client";
+import { type DaxRow, PowerBiAccessError } from "./client";
 import {
   choosePartitionColumn,
   type Execute,
@@ -39,7 +39,7 @@ describe("export des tables Power BI", () => {
     expect(plan).toEqual({
       columns: ["Long code", "Period", "MRR"],
       rowCount: 120,
-      partitionColumn: null,
+      partitionColumn: "Long code",
       partitions: [{ kind: "all" }],
     });
     expect(queries[0]).toContain("'Fact_Revenue_Monthly'");
@@ -70,5 +70,31 @@ describe("export des tables Power BI", () => {
     const partition: Partition = { kind: "prefix", value: "S" };
     const rows = await fetchPartitionRows(run, "fact_revenue", ["Long code", "MRR"], "Long code", partition);
     expect(rows.map((r) => r.MRR)).toEqual([2, 1]);
+  });
+
+  it("redécoupe toute la table quand Power BI renvoie une erreur malgré un comptage sous les limites", async () => {
+    const run: Execute = async (query) => {
+      if (query === "EVALUATE 'Fact_Revenue'") throw new Error("Résultat Power BI incomplet ou tronqué.");
+      if (query.includes("DISTINCT")) return [{ p: "S" }, { p: "P" }];
+      if (query.includes(`= "S"`)) return [{ "Long code": "SU-1", MRR: 1 }];
+      if (query.includes(`= "P"`)) return [{ "Long code": "PS-1", MRR: 2 }];
+      return [];
+    };
+    const rows = await fetchPartitionRows(run, "fact_revenue", ["Long code", "MRR"], "Long code", {
+      kind: "all",
+    });
+    expect(rows.map((r) => r.MRR)).toEqual([1, 2]);
+  });
+
+  it("ne redécoupe pas après un refus d'accès : l'erreur claire remonte", async () => {
+    const queries: string[] = [];
+    const run: Execute = async (query) => {
+      queries.push(query);
+      throw new PowerBiAccessError("Power BI HTTP 403 : droits insuffisants.");
+    };
+    await expect(
+      fetchPartitionRows(run, "fact_revenue", ["Long code"], "Long code", { kind: "all" }),
+    ).rejects.toThrow("HTTP 403");
+    expect(queries).toHaveLength(1);
   });
 });

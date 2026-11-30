@@ -51,7 +51,7 @@ src/
   requêtes et réponses à 4,5 Mo. Le serveur ne reçoit que des données structurées. Les exports
   Excel sont générés dans le navigateur (exceljs) et téléchargés.
 - **Sécurité** : chaque Server Action / route API commence par `await requireUser()`
-  (`@/lib/server/session`). L'acteur des journaux est `user.email`. Seule exception : `/api/powerbi/data/*` (lu par Power BI, jeton porteur `POWERBI_EXPORT_TOKEN`, voir `docs/powerbi-https.md`). Les secrets restent côté
+  (`@/lib/server/session`). L'acteur des journaux est `user.email`. Exceptions : le GET de `/api/pennylane/invoices/sync` (tâche planifiée, jeton `CRON_SECRET`) et `/api/powerbi/data/*` (lu par Power BI, jeton porteur `POWERBI_EXPORT_TOKEN`, voir `docs/powerbi-https.md`). Les secrets restent côté
   serveur (`import "server-only"`). Pennylane : lecture seule + simulation par défaut ; ne jamais
   contourner `validatePennylaneConfig`.
 - **Fonctions longues** (Pennylane N+1, Power BI) : traitement par lots bornés et reprise par
@@ -84,4 +84,7 @@ src/
   les lignes sans facture. « Points à compléter » y écrit (plus dans `billing_completion`, lu en repli seulement). Rapprochement
   client ↔ MRR par code, puis par nom ou alias (`norm`) à la lecture : ne jamais réécrire une version MRR validée.
 - Pennylane API v2 : `new PennylaneClient()` (`get`, `list` paginé avec curseur, `post`…).
+- **Factures Pennylane dans Neon** (`pennylane_invoice`, lignes, clients ; voir `docs/pennylane-invoices.md`) :
+  synchronisation incrémentale par tâche planifiée Vercel (`/api/pennylane/invoices/sync`, `CRON_SECRET`,
+  autre exception à `requireUser()` pour le GET). Pour Power BI uniquement : aucun module ne les lit.
 - Microsoft : `getAppToken` / `microsoftFetch` (client credentials), `executeDax`.

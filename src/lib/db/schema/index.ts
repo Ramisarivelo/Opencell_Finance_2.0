@@ -7,5 +7,6 @@ export * from "./cutoff";
 export * from "./mrr";
 export * from "./overdue";
 export * from "./payment-prediction";
+export * from "./pennylane-invoices";
 export * from "./prediction-upload";
 export * from "./shared";

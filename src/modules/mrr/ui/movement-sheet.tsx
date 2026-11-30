@@ -32,11 +32,13 @@ import { D, ZERO } from "@/lib/core/money";
 import { cn } from "@/lib/utils";
 import { type EditRequest, type ImpactRow, type NewLineDraft, planEdit, previewImpact } from "../engine/edit";
 import type { MrrLine, Scenario, VersionData } from "../engine/model";
+import { subCategoryOptions, suggestPsCodes } from "../engine/ps-catalog";
 import type { ScenarioComputation } from "../engine/scenario";
 import { FREQUENCIES, MOVEMENT_TYPES, type MovementType, movementSign } from "../engine/schema";
 import { journalText } from "../journal-text";
 import { type CatalogItem, mrrMovementHistory } from "../server/actions";
 import type { MovementHistoryEntry } from "../server/repository";
+import { CatalogCombobox, type CatalogOption } from "./catalog-combobox";
 import { MOVEMENT_DOT } from "./charts";
 import { LockedMark, ProjectText, signClass, useMrrFormat } from "./format";
 import { catalogKeyOf, LinePicker, type PickerOption, type PickerValue } from "./line-picker";
@@ -442,6 +444,42 @@ export function MovementSheet({
           startDate: catalogItem.startDate ?? null,
         }
       : (form?.draft ?? emptyDraft);
+
+  // Nouvelle ligne SU : sous-catégories de licence déjà utilisées puis la liste par défaut, et codes proposés
+  // (pendant SU d'un projet PS du client, ou prochain numéro libre de son trigramme).
+  const productOptions: CatalogOption[] = useMemo(
+    () =>
+      subCategoryOptions(
+        [...data.lines.map((l) => l.product), ...(catalog ?? []).map((c) => c.product)],
+        "SU",
+      ).map(({ value, isDefault }) => ({
+        value,
+        hint: isDefault ? t("ps.dialog.defaultProduct") : undefined,
+      })),
+    [data.lines, catalog, t],
+  );
+  const knownProjects = useMemo(
+    () => [
+      ...data.lines.map((l) => ({
+        client: l.client,
+        projectCode: l.projectCode,
+        projectName: l.projectName ?? null,
+      })),
+      ...data.ps.map((p) => ({
+        client: p.client,
+        projectCode: p.projectCode ?? "",
+        projectName: p.projectName ?? null,
+      })),
+      ...(catalog ?? []).map((c) => ({
+        client: c.client,
+        projectCode: c.projectCode,
+        projectName: c.projectName,
+      })),
+    ],
+    [data.lines, data.ps, catalog],
+  );
+  const codeSuggestions =
+    form?.picked?.kind === "new" && !catalogItem ? suggestPsCodes(draft.client, knownProjects, "SU") : [];
 
   const shifting = form !== null && form.mode === "modify" && form.month !== form.origMonth;
   const amountEdited = (() => {
@@ -928,7 +966,6 @@ export function MovementSheet({
                       ["client", t("sheet.form.client"), 2],
                       ["projectCode", t("sheet.form.projectCode"), 1],
                       ["projectName", t("sheet.form.projectName"), 1],
-                      ["product", t("sheet.form.product"), 2],
                     ] as const
                   ).map(([key, label, span]) => (
                     <div key={key} className={cn("space-y-1", span === 2 && "col-span-2")}>
@@ -942,6 +979,53 @@ export function MovementSheet({
                       />
                     </div>
                   ))}
+                  {codeSuggestions.length > 0 && (
+                    <div className="col-span-2 -mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-muted-foreground">{t("ps.dialog.suggested")}</span>
+                      {codeSuggestions.map((s) => (
+                        <button
+                          key={s.code}
+                          type="button"
+                          onClick={() =>
+                            setForm({
+                              ...form,
+                              draft: {
+                                ...draft,
+                                projectCode: s.code,
+                                projectName: s.projectName ?? draft.projectName,
+                              },
+                            })
+                          }
+                          title={
+                            s.kind === "next"
+                              ? t("ps.dialog.suggestedNext")
+                              : t("sheet.form.suggestedCounterpart", { name: s.projectName ?? "—" })
+                          }
+                          className={cn(
+                            "figure rounded-full border px-2 py-0.5 text-[11px] transition-colors hover:border-brand hover:text-brand-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            draft.projectCode.trim().toUpperCase() === s.code.toUpperCase()
+                              ? "border-brand text-brand-text"
+                              : "border-border text-ink-2",
+                          )}
+                        >
+                          {s.code}
+                          {s.kind === "next" && <span className="font-sans"> · {t("ps.dialog.new")}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="col-span-2 space-y-1">
+                    <label htmlFor={`${idPrefix}-new-product`} className="text-xs font-medium text-ink-2">
+                      {t("sheet.form.product")}
+                    </label>
+                    <CatalogCombobox
+                      id={`${idPrefix}-new-product`}
+                      value={draft.product}
+                      options={productOptions}
+                      placeholder={t("ps.dialog.pickProduct")}
+                      onChange={(value) => setForm({ ...form, draft: { ...draft, product: value } })}
+                    />
+                  </div>
                   <label className="space-y-1 text-xs font-medium text-ink-2">
                     {t("sheet.form.frequency")}
                     <select

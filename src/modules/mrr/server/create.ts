@@ -4,7 +4,13 @@ import type { Db } from "@/lib/db";
 import { loadFactForecast } from "@/lib/integrations/powerbi/fact-forecast";
 import { loadFactRevenueRows } from "@/lib/integrations/powerbi/fact-revenue";
 import { type AlignReport, alignActuals, defaultHorizon, deriveActuals } from "../engine/actuals";
-import { contentFromFacts, deriveForecast, type ForecastReport } from "../engine/forecast-facts";
+import {
+  contentFromFacts,
+  deriveForecast,
+  type ForecastReport,
+  horizonForForecast,
+} from "../engine/forecast-facts";
+import { MAX_HORIZON_SPAN_YEARS } from "../engine/horizon";
 import { DEFAULT_SCENARIOS, type MrrContent } from "../engine/model";
 import type { ReconciliationReport } from "../engine/reconcile";
 import { capNotices, maxTotalMrr, type SanityWarning, sanityNotices, sanityWarnings } from "../engine/sanity";
@@ -155,23 +161,29 @@ export async function createMrrFromFacts(
   if (!facts.snapshot) throw new Error(t("engine.create.needSnapshot"));
   if (!hasMrrData(facts)) throw new Error(t("engine.create.noMrrError"));
   if (!hasRevenueMtdData(facts)) throw new Error(t("engine.create.noRevenueMtdError"));
-  const horizon = defaultHorizon(input.closingMonth);
+  const forecastData = await loadFactForecast(db);
+  if (forecastData.snapshot && !hasRevenueMtdData(forecastData)) {
+    throw new Error(t("engine.create.noForecastRevenueMtdError"));
+  }
+  const sources = await getForecastSources(db);
+  // Horizon prolongé aux années présentes dans les prévisions du modèle (sinon 2028 serait ignoré).
+  const horizon = horizonForForecast(defaultHorizon(input.closingMonth), forecastData.lines, {
+    closingMonth: input.closingMonth,
+    sources,
+    maxSpanYears: MAX_HORIZON_SPAN_YEARS,
+  });
   const actuals = deriveActuals(facts.lines, { closingMonth: input.closingMonth, fromMonth: horizon.start });
   // MRR déjà réel pour les mois après la clôture (factures à période future, accruals) : s'ajoute à la prévision.
   const realFuture = deriveActuals(facts.lines, {
     closingMonth: horizon.end,
     fromMonth: addMonths(input.closingMonth, 1),
   });
-  const forecastData = await loadFactForecast(db);
-  if (forecastData.snapshot && !hasRevenueMtdData(forecastData)) {
-    throw new Error(t("engine.create.noForecastRevenueMtdError"));
-  }
   const warnings: string[] = [];
   const derivation = forecastData.snapshot
     ? deriveForecast(forecastData.lines, {
         closingMonth: input.closingMonth,
         horizon,
-        sources: await getForecastSources(db),
+        sources,
       })
     : null;
   if (!forecastData.snapshot) {
