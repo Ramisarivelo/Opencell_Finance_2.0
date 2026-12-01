@@ -31,10 +31,7 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
       "overdue_payment_date_powerbi",
       "fae_accrual_active",
       "pennylane_invoice_powerbi",
-      "pennylane_invoice_line_powerbi",
       "pennylane_customer_powerbi",
-      "pennylane_invoice_category_powerbi",
-      "pennylane_invoice_line_category_powerbi",
       "pennylane_customer_invoice_powerbi",
     ]) {
       const result = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
@@ -91,6 +88,8 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
     ]);
     // Les vues de la première version ont été remplacées.
     await expect(client.query("SELECT 1 FROM customer_powerbi")).rejects.toThrow();
+    // Vues remplacées par la table finale.
+    await expect(client.query("SELECT 1 FROM pennylane_invoice_line_category_powerbi")).rejects.toThrow();
     // Factures Pennylane : une ligne par facture × ligne × catégorie, au moins une par facture.
     await client.query(
       `INSERT INTO pennylane_invoice (company_id, invoice_id, invoice_number, raw, paid, paid_date)

@@ -23,7 +23,7 @@ Jointures utiles :
 
 Analytique : Pennylane porte les catégories **au niveau de la facture** (l'API ne les donne pas par ligne) ;
 chaque ligne hérite de la répartition, pondérée par `weight`. Groupes : 809382 = code projet (SU… / PS…),
-1891778 = Sales status (New, Upsell, Carry-over…). La vue `pennylane_invoice_line_category_powerbi` produit une
+1891778 = Sales status (New, Upsell, Carry-over…). La table finale (ci-dessous) produit une
 ligne par ligne de facture × catégorie avec les montants pondérés : **filtrer sur un seul groupe**
 (`category_group_id`), sinon les montants sont comptés une fois par groupe.
 
@@ -36,6 +36,10 @@ la ligne ; `line_id` n'a pas d'équivalent dans le CSV. Joindre une source issue
 `invoice_number`.
 
 ## Table finale pour Power BI
+
+Les tables ci-dessus sont la copie de Pennylane tenue par la synchronisation (à garder). Power BI lit des vues :
+la table finale, plus `pennylane_invoice_powerbi` (montants totaux, restant dû) et `pennylane_customer_powerbi`
+(adresse) pour ce qu'elle ne contient pas.
 
 `pennylane_customer_invoice_powerbi` (jeu d'export `customer_invoices`) reproduit `CustomerInvoices.csv` : une ligne
 par facture × ligne × catégorie, au moins une ligne par facture.
@@ -97,7 +101,7 @@ Suivi : `select status, error, last_sync_at, last_stats from pennylane_invoice_s
 2. Dans Vercel, définir `CRON_SECRET` (32 caractères au moins), en plus des variables Pennylane déjà présentes
    (`PENNYLANE_API_TOKEN`, `PENNYLANE_COMPANY_ID`).
 3. Déployer : la tâche planifiée apparaît dans Vercel › Settings › Cron Jobs.
-4. Power BI : connecteur **Web** sur l'export HTTPS (`docs/powerbi-https.md`), jeux `pennylane_invoice`,
-   `pennylane_invoice_line` et `pennylane_customer` ; ou, si le port 5432 est ouvert, connecteur PostgreSQL sur
-   les vues `pennylane_invoice_powerbi`, `pennylane_invoice_line_powerbi` et `pennylane_customer_powerbi`
-   (sans la colonne `raw`).
+4. Power BI : connecteur **Web** sur l'export HTTPS (`docs/powerbi-https.md`), jeu `customer_invoices` (table
+   finale) ; au besoin `pennylane_invoice` (montants totaux, restant dû) et `pennylane_customer` (adresse). Si le
+   port 5432 est ouvert : connecteur PostgreSQL sur les vues `pennylane_customer_invoice_powerbi`,
+   `pennylane_invoice_powerbi` et `pennylane_customer_powerbi`.

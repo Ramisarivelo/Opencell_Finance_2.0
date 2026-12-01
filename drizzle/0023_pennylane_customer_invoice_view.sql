@@ -22,4 +22,8 @@ CREATE VIEW "public"."pennylane_customer_invoice_powerbi" AS (
   left join pennylane_invoice_line l on l.company_id = i.company_id and l.invoice_id = i.invoice_id
   left join pennylane_invoice_category k on k.company_id = i.company_id and k.invoice_id = i.invoice_id
   left join pennylane_customer c on c.company_id = i.company_id and c.customer_id = i.customer_id
-);
+);;--> statement-breakpoint
+-- Remplacées par la table finale (mêmes données) : vues des lignes, des catégories et lignes × catégories.
+DROP VIEW IF EXISTS "public"."pennylane_invoice_line_category_powerbi";--> statement-breakpoint
+DROP VIEW IF EXISTS "public"."pennylane_invoice_category_powerbi";--> statement-breakpoint
+DROP VIEW IF EXISTS "public"."pennylane_invoice_line_powerbi";
