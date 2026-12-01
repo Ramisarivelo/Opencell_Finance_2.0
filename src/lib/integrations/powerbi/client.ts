@@ -46,8 +46,60 @@ function httpMessage(status: number, what: string): string {
   if (status === 401 || status === 403) {
     return `Power BI HTTP ${status} : le compte de service n'a pas les droits Dataset.Read.All / Execute Queries sur l'espace de travail.`;
   }
+  if (status === 429) {
+    return "Power BI HTTP 429 : limite de requêtes Power BI atteinte (ou capacité saturée, par exemple pendant une actualisation du modèle). Réessayer dans quelques minutes.";
+  }
   return `Power BI HTTP ${status} : ${what} indisponible.`;
 }
+
+/** Limite de débit (429) toujours opposée après les reprises : ni redécoupage, ni jeu de données suivant. */
+export class PowerBiThrottledError extends PowerBiAccessError {}
+
+/** Statuts de limitation de débit ou de surcharge : la même requête est rejouée après une pause. */
+const THROTTLE_STATUS = new Set([429, 503]);
+export const MAX_THROTTLE_RETRIES = 4;
+const MAX_THROTTLE_WAIT_MS = 60_000;
+/** Délai limite par défaut des reprises d'une requête, bien en deçà des `maxDuration` de 300 s. */
+const DEFAULT_RETRY_BUDGET_MS = 90_000;
+
+/**
+ * Pause avant la reprise n° `attempt` (0, 1…) : `Retry-After` (secondes ou date HTTP) s'il est fourni,
+ * sinon 5 s, 10 s, 20 s, 40 s. `null` si Power BI demande plus de 60 s : inutile de reprendre trop tôt.
+ * Un aléa (jusqu'à 20 %) évite que les lecteurs parallèles repartent ensemble.
+ */
+export function throttleDelayMs(
+  attempt: number,
+  retryAfter: string | null,
+  jitter = Math.random(),
+  now = Date.now(),
+): number | null {
+  const raw = retryAfter?.trim() ?? "";
+  let base = 5000 * 2 ** attempt;
+  if (/^\d+$/.test(raw)) {
+    base = Number(raw) * 1000;
+  } else if (raw) {
+    const at = Date.parse(raw);
+    if (Number.isFinite(at)) base = Math.max(at - now, 0);
+  }
+  if (base > MAX_THROTTLE_WAIT_MS) return null;
+  return Math.min(base + Math.floor(jitter * base * 0.2), MAX_THROTTLE_WAIT_MS);
+}
+
+export type ExecuteDaxOptions = {
+  /** Instant (ms epoch) au-delà duquel aucune pause de reprise ne doit se terminer ; 0 = aucune reprise. */
+  deadline?: number;
+};
+
+/**
+ * Budget des reprises d'un traitement long (routes à `maxDuration` 300 s) : au-delà, plus de pause, l'erreur
+ * claire remonte avec de la marge pour la requête en cours et l'enregistrement.
+ */
+export const POWERBI_RETRY_BUDGET_MS = 150_000;
+
+/** Délai limite commun à toutes les requêtes d'un traitement, pour rester sous le `maxDuration` de la route. */
+export const retryDeadline = (budgetMs: number) => Date.now() + budgetMs;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function powerBiFetch(
   config: PowerBiConfig,
@@ -136,11 +188,14 @@ export async function resolveDatasetId(config: PowerBiConfig): Promise<string> {
   for (const dataset of datasets) {
     if (!dataset.id) continue;
     try {
-      await executeDax(config, "EVALUATE TOPN(1, 'Fact_Revenue')", dataset.id);
+      // Sonde sans reprise : appelée aussi par des routes à 60 s (actualisation du modèle).
+      await executeDax(config, "EVALUATE TOPN(1, 'Fact_Revenue')", dataset.id, { deadline: 0 });
       datasetCache.set(config.workspaceId, dataset.id);
       return dataset.id;
-    } catch {
-      // Jeu de données sans Fact_Revenue : on essaie le suivant.
+    } catch (error) {
+      // Limite de débit : la cause réelle remonte, sans essayer les autres jeux de données.
+      if (error instanceof PowerBiThrottledError) throw error;
+      // Jeu de données sans Fact_Revenue ou inaccessible : on essaie le suivant.
     }
   }
   throw new Error("Aucun jeu de données de l'espace de travail ne contient la table Fact_Revenue.");
@@ -151,22 +206,35 @@ export async function executeDax(
   config: PowerBiConfig,
   query: string,
   datasetId?: string,
+  options: ExecuteDaxOptions = {},
 ): Promise<DaxRow[]> {
+  const deadline = options.deadline ?? retryDeadline(DEFAULT_RETRY_BUDGET_MS);
   const id = datasetId ?? (await resolveDatasetId(config));
-  const response = await powerBiFetch(config, `/groups/${config.workspaceId}/datasets/${id}/executeQueries`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      queries: [{ query }],
-      serializerSettings: { includeNulls: true },
-    }),
-    timeoutMs: 120_000,
-  });
+  const send = () =>
+    powerBiFetch(config, `/groups/${config.workspaceId}/datasets/${id}/executeQueries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        queries: [{ query }],
+        serializerSettings: { includeNulls: true },
+      }),
+      timeoutMs: 120_000,
+    });
+  let response = await send();
+  // Limite de débit d'Execute Queries : une pause suffit, l'extraction n'a pas à échouer au premier refus.
+  // Les pauses s'arrêtent au délai limite, pour que la route renvoie une erreur lisible avant `maxDuration`.
+  for (let attempt = 0; THROTTLE_STATUS.has(response.status) && attempt < MAX_THROTTLE_RETRIES; attempt++) {
+    const delay = throttleDelayMs(attempt, response.headers.get("Retry-After"));
+    if (delay === null || Date.now() + delay > deadline) break;
+    await response.body?.cancel().catch(() => {});
+    await wait(delay);
+    response = await send();
+  }
   if (!response.ok) {
     const message = httpMessage(response.status, "jeu de données");
-    throw [401, 403, 404, 429].includes(response.status)
-      ? new PowerBiAccessError(message)
-      : new Error(message);
+    if (response.status === 429) throw new PowerBiThrottledError(message);
+    // 503 reste une erreur ordinaire : une requête trop lourde pour la capacité se redécoupe.
+    throw [401, 403, 404].includes(response.status) ? new PowerBiAccessError(message) : new Error(message);
   }
   const body = await response.text();
   if (Buffer.byteLength(body, "utf8") >= EXECUTE_QUERIES_SAFE_BYTES) {
