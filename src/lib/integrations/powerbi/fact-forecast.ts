@@ -9,7 +9,9 @@ import {
   EXECUTE_QUERIES_MAX_ROWS,
   EXECUTE_QUERIES_MAX_VALUES,
   executeDax,
+  POWERBI_RETRY_BUDGET_MS,
   resolveDatasetId,
+  retryDeadline,
   shouldSplitAfter,
 } from "./client";
 import { type FactForecastLine, FORECAST_COLUMNS, toForecastLine } from "./fact-forecast-parse";
@@ -226,7 +228,9 @@ export async function extractFactForecast(run: Execute, datasetId: string): Prom
 /** Extraction réelle depuis Power BI. */
 export async function fetchFactForecast(config: PowerBiConfig): Promise<ForecastExtraction> {
   const datasetId = await resolveDatasetId(config);
-  return extractFactForecast((query) => executeDax(config, query, datasetId), datasetId);
+  // Reprises sur limite de débit bornées pour l'ensemble de l'extraction (route à 300 s).
+  const deadline = retryDeadline(POWERBI_RETRY_BUDGET_MS);
+  return extractFactForecast((query) => executeDax(config, query, datasetId, { deadline }), datasetId);
 }
 
 export type FactForecastData = {

@@ -11,7 +11,10 @@ import {
   MAX_THROTTLE_RETRIES,
   PowerBiAccessError,
   PowerBiResultTooLargeError,
+  PowerBiThrottledError,
   parseExecuteQueries,
+  resolveDatasetId,
+  shouldSplitAfter,
   throttleDelayMs,
 } from "./client";
 
@@ -50,12 +53,46 @@ describe("limite de débit Execute Queries", () => {
     microsoftFetch.mockReset();
   });
 
-  it("calcule la pause : Retry-After sinon progression, plafonnée à 60 s", () => {
+  it("calcule la pause : Retry-After (secondes ou date) sinon progression ; null au-delà de 60 s", () => {
     expect(throttleDelayMs(0, "7", 0)).toBe(7000);
     expect(throttleDelayMs(0, null, 0)).toBe(5000);
     expect(throttleDelayMs(2, "", 0)).toBe(20_000);
-    expect(throttleDelayMs(5, null, 0)).toBe(60_000);
     expect(throttleDelayMs(0, "abc", 0.5)).toBe(5500);
+    expect(throttleDelayMs(0, "10", 1)).toBe(12_000);
+    expect(throttleDelayMs(0, "120", 0)).toBeNull();
+    const now = Date.parse("2026-12-01T10:00:00Z");
+    expect(throttleDelayMs(0, "Tue, 01 Dec 2026 10:00:30 GMT", 0, now)).toBe(30_000);
+  });
+
+  it("ne reprend pas au-delà du délai limite (sonde : deadline 0)", async () => {
+    microsoftFetch.mockImplementation(async () => throttled("1"));
+    await expect(executeDax(config, "EVALUATE T", "ds", { deadline: 0 })).rejects.toBeInstanceOf(
+      PowerBiThrottledError,
+    );
+    expect(microsoftFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne reprend pas si Power BI demande plus de 60 s", async () => {
+    microsoftFetch.mockImplementation(async () => throttled("120"));
+    await expect(executeDax(config, "EVALUATE T", "ds")).rejects.toBeInstanceOf(PowerBiThrottledError);
+    expect(microsoftFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("laisse un 503 persistant redécoupable", async () => {
+    microsoftFetch.mockImplementation(async () => new Response("", { status: 503 }));
+    const error = await executeDax(config, "EVALUATE T", "ds", { deadline: 0 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(shouldSplitAfter(error)).toBe(true);
+  });
+
+  it("la recherche du jeu de données remonte la limite de débit au lieu d'essayer le suivant", async () => {
+    microsoftFetch
+      .mockResolvedValueOnce(new Response(JSON.stringify({ value: [{ id: "a" }, { id: "b" }] })))
+      .mockResolvedValue(throttled("1"));
+    await expect(resolveDatasetId({ workspaceId: "ws2" } as PowerBiConfig)).rejects.toBeInstanceOf(
+      PowerBiThrottledError,
+    );
+    expect(microsoftFetch).toHaveBeenCalledTimes(2);
   });
 
   it("rejoue la requête après un 429 puis renvoie les lignes", async () => {

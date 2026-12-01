@@ -12,7 +12,14 @@ import { cleanText } from "@/lib/core/text";
 import type { Db } from "@/lib/db";
 import { factRevenueLine, factRevenueSnapshot } from "@/lib/db/schema";
 import type { PowerBiConfig } from "@/lib/server/env";
-import { type DaxRow, daxString, executeDax, resolveDatasetId } from "./client";
+import {
+  type DaxRow,
+  daxString,
+  executeDax,
+  POWERBI_RETRY_BUDGET_MS,
+  resolveDatasetId,
+  retryDeadline,
+} from "./client";
 import { fetchScope } from "./fact-forecast";
 import { parseLooseNumber, parsePeriodMonth } from "./fact-forecast-parse";
 
@@ -385,7 +392,13 @@ export async function fetchFactRevenueInvoices(
   onProgress?: (progress: ExtractionProgress) => void,
 ): Promise<RealExtraction> {
   const datasetId = await resolveDatasetId(config);
-  return extractRealFactRevenue((query) => executeDax(config, query, datasetId), datasetId, onProgress);
+  // Reprises sur limite de débit bornées pour l'ensemble de l'extraction (route à 300 s).
+  const deadline = retryDeadline(POWERBI_RETRY_BUDGET_MS);
+  return extractRealFactRevenue(
+    (query) => executeDax(config, query, datasetId, { deadline }),
+    datasetId,
+    onProgress,
+  );
 }
 
 /** Enregistre une nouvelle extraction et supprime les précédentes. */

@@ -6,7 +6,9 @@ import {
   EXECUTE_QUERIES_MAX_ROWS,
   EXECUTE_QUERIES_MAX_VALUES,
   executeDax,
+  POWERBI_RETRY_BUDGET_MS,
   resolveDatasetId,
+  retryDeadline,
   shouldSplitAfter,
 } from "./client";
 
@@ -152,8 +154,9 @@ export async function fetchPartitionRows(
   return out;
 }
 
-/** Exécuteur DAX sur le jeu de données configuré. */
+/** Exécuteur DAX sur le jeu de données configuré ; reprises bornées pour toute la requête HTTP (300 s). */
 export async function powerBiExecutor(config: PowerBiConfig): Promise<Execute> {
   const datasetId = await resolveDatasetId(config);
-  return (query) => executeDax(config, query, datasetId);
+  const deadline = retryDeadline(POWERBI_RETRY_BUDGET_MS);
+  return (query) => executeDax(config, query, datasetId, { deadline });
 }
