@@ -14,10 +14,8 @@ Quand le réseau bloque le port PostgreSQL **5432** (le connecteur « PostgreSQL
 | `billable_customer` | `billable_customer_powerbi` | Clients facturés : dénomination légale, identifiant Pennylane, pays, TVA, régime, délai de paiement déclaré |
 | `billing_line` | `billing_line_powerbi` | Lignes de facturation : client final, client facturé effectif, codes (court, long, projet), produit, périodicité, première facturation, TVA et délai effectifs |
 | `pennylane_invoice` | `pennylane_invoice_powerbi` | Factures clients Pennylane (copie dans Neon) : numéro, statut, client, dates, montants, restant dû (voir `docs/pennylane-invoices.md`) |
-| `pennylane_invoice_line` | `pennylane_invoice_line_powerbi` | Lignes des factures Pennylane, avec le numéro de facture |
 | `pennylane_customer` | `pennylane_customer_powerbi` | Clients des factures Pennylane : nom, n° de TVA, conditions de paiement, ville et pays de facturation |
-| `pennylane_invoice_category` | `pennylane_invoice_category_powerbi` | Catégories analytiques des factures Pennylane : libellé, groupe, pondération |
-| `pennylane_invoice_line_category` | `pennylane_invoice_line_category_powerbi` | Lignes × catégories (comme l'export CSV analytique), montants pondérés ; filtrer sur un groupe |
+| `customer_invoices` | `pennylane_customer_invoice_powerbi` | **Table finale** des factures clients, mêmes champs que `CustomerInvoices.csv` (facture × ligne × catégorie, montants pondérés) |
 
 ## Accès : jeton porteur
 

@@ -23,16 +23,56 @@ Jointures utiles :
 
 Analytique : Pennylane porte les catégories **au niveau de la facture** (l'API ne les donne pas par ligne) ;
 chaque ligne hérite de la répartition, pondérée par `weight`. Groupes : 809382 = code projet (SU… / PS…),
-1891778 = Sales status (New, Upsell, Carry-over…). La vue `pennylane_invoice_line_category_powerbi` produit une
+1891778 = Sales status (New, Upsell, Carry-over…). La table finale (ci-dessous) produit une
 ligne par ligne de facture × catégorie avec les montants pondérés : **filtrer sur un seul groupe**
 (`category_group_id`), sinon les montants sont comptés une fois par groupe.
 
-Date de paiement (`paid_date`) : l'API ne donne pas de date de paiement ; c'est la date de la dernière
-transaction bancaire rapprochée de la facture (`/matched_transactions`), lue pour les factures payées ou
-partiellement payées. Nulle pour une facture marquée payée sans rapprochement bancaire.
+Date de paiement (`paid_date`) : comme l'export CSV historique (« date paid »), date du dernier paiement de la
+facture (`/customer_invoices/:id/payments` : `date`, à défaut `paid_at`, à défaut `created_at`), lue pour les
+factures payées ou partiellement payées. Nulle pour une facture non payée.
 
-Identifiants : `line_id` est l'identifiant de l'API v2 ; il diffère de l'`id` de l'export CSV Pennylane. Joindre
-une source issue de l'export CSV sur le numéro de facture (`invoice_number`), pas sur l'identifiant de ligne.
+Identifiants : la colonne `id` de l'export CSV est l'identifiant de la **facture** (`invoice_id`), pas celui de
+la ligne ; `line_id` n'a pas d'équivalent dans le CSV. Joindre une source issue du CSV sur `invoice_id` ou sur
+`invoice_number`.
+
+## Table finale pour Power BI
+
+Les tables ci-dessus sont la copie de Pennylane tenue par la synchronisation (à garder). Power BI lit des vues :
+la table finale, plus `pennylane_invoice_powerbi` (montants totaux, restant dû) et `pennylane_customer_powerbi`
+(adresse) pour ce qu'elle ne contient pas.
+
+`pennylane_customer_invoice_powerbi` (jeu d'export `customer_invoices`) reproduit `CustomerInvoices.csv` : une ligne
+par facture × ligne × catégorie, au moins une ligne par facture.
+
+| Colonne CSV | Colonne de la vue |
+| --- | --- |
+| `id` | `invoice_id` |
+| `invoice_number`, `status`, `currency`, `paid` | idem |
+| `date`, `deadline` | `invoice_date`, `due_date` |
+| `pdf_invoice_subject` | idem |
+| `customer.id` | `customer_id` |
+| `date paid` | `paid_date` |
+| `invoicelines_details.label`, `.unit`, `.quantity` | `line_label`, `line_unit`, `line_quantity` |
+| `invoicelines_details.currency_amount`, `.currency_amount_before_tax` | `line_amount_incl_vat`, `line_amount_ex_vat` |
+| `invoicelines_details.vat_rate`, `.product.id` | `line_vat_rate`, `line_product_id` |
+| `cat_details.weight`, `categories`, `cat_details.category_group.id` | `category_weight`, `category_label`, `category_group_id` |
+
+En plus : `line_id`, `category_id`, `analytical_code`, `customer_name`, `payment_conditions`, `draft`,
+`credit_note`, montants pondérés `weighted_amount_ex_vat` / `weighted_amount_incl_vat`. Pas de filtre de période
+(le CSV exportait de 2023 à 2030) : filtrer dans Power BI si besoin. Filtrer sur un seul groupe analytique.
+
+## Vérifier le remplissage
+
+```sql
+select status, error, last_sync_at, last_stats->'failureCount' as echecs, last_stats->'failures' as detail
+from pennylane_invoice_sync;
+select count(*) filter (where lines_stale) as a_relire, count(*) filter (where lines_synced_at is null) as en_echec,
+  count(*) as factures from pennylane_invoice;
+select count(distinct invoice_id) as factures_avec_categories from pennylane_invoice_category;
+```
+
+`a_relire` > 0 : la synchronisation n'a pas fini (elle avance de quelques dizaines de factures par appel, toutes
+les 15 minutes). Échecs de type `categories` ou `payments` : droits du jeton Pennylane sur ces ressources.
 
 Montants en `numeric` (lus comme décimaux exacts). `invoice_id` est l'identifiant technique Pennylane,
 `invoice_number` le numéro affiché.
@@ -61,7 +101,7 @@ Suivi : `select status, error, last_sync_at, last_stats from pennylane_invoice_s
 2. Dans Vercel, définir `CRON_SECRET` (32 caractères au moins), en plus des variables Pennylane déjà présentes
    (`PENNYLANE_API_TOKEN`, `PENNYLANE_COMPANY_ID`).
 3. Déployer : la tâche planifiée apparaît dans Vercel › Settings › Cron Jobs.
-4. Power BI : connecteur **Web** sur l'export HTTPS (`docs/powerbi-https.md`), jeux `pennylane_invoice`,
-   `pennylane_invoice_line` et `pennylane_customer` ; ou, si le port 5432 est ouvert, connecteur PostgreSQL sur
-   les vues `pennylane_invoice_powerbi`, `pennylane_invoice_line_powerbi` et `pennylane_customer_powerbi`
-   (sans la colonne `raw`).
+4. Power BI : connecteur **Web** sur l'export HTTPS (`docs/powerbi-https.md`), jeu `customer_invoices` (table
+   finale) ; au besoin `pennylane_invoice` (montants totaux, restant dû) et `pennylane_customer` (adresse). Si le
+   port 5432 est ouvert : connecteur PostgreSQL sur les vues `pennylane_customer_invoice_powerbi`,
+   `pennylane_invoice_powerbi` et `pennylane_customer_powerbi`.

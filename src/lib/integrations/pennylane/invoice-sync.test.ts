@@ -53,7 +53,7 @@ class FakeApi implements InvoiceSyncReader {
       if (this.forbidden.has(lines[1])) throw new PennylaneApiError("interdite", { status: 403 });
       return page(this.lines.get(lines[1]) ?? []);
     }
-    const sub = /^\/customer_invoices\/(\d+)\/(categories|matched_transactions)$/.exec(path);
+    const sub = /^\/customer_invoices\/(\d+)\/(categories|payments)$/.exec(path);
     if (sub) {
       if (!this.invoices.has(sub[1])) throw new PennylaneApiError("absente", { status: 404 });
       const source = sub[2] === "categories" ? this.categories : this.transactions;
@@ -187,14 +187,30 @@ describe("synchronisation des factures Pennylane", () => {
       ["2026-11-15", "Licence T4"],
       [null, null],
     ]);
-    // Facture non payée : les transactions rapprochées ne sont pas lues.
-    expect(api.calls).not.toContain("/customer_invoices/2/matched_transactions");
+    // Facture non payée : les paiements ne sont pas lus.
+    expect(api.calls).not.toContain("/customer_invoices/2/payments");
     const [customer] = await db.select().from(pennylaneCustomer);
     expect([customer.paymentConditions, customer.billingCity, customer.billingCountry]).toEqual([
       "45_days_end_of_month",
       "Paris",
       "FR",
     ]);
+  });
+
+  it("enregistre les lignes même si l'analytique est refusé, et le signale", async () => {
+    api.add("1", "2026-10-01T00:00:00Z");
+    const get = api.get.bind(api);
+    api.get = async <T>(path: string, params?: Record<string, unknown>) => {
+      if (path.endsWith("/categories")) throw new PennylaneApiError("interdit", { status: 403 });
+      return get<T>(path, params);
+    };
+    const result = await syncPennylaneInvoices(db, api, { companyId: "c1", deadline: far() });
+    expect(result.complete).toBe(true);
+    expect(result.stats?.failures?.[0]).toMatchObject({ kind: "categories", id: "1" });
+    expect(await db.select().from(pennylaneInvoiceLine)).toHaveLength(1);
+    const [invoice] = await db.select().from(pennylaneInvoice);
+    // Relue à la prochaine synchronisation complète.
+    expect(invoice.linesSyncedAt).toBeNull();
   });
 
   it("une resynchronisation complète retire les factures disparues", async () => {
