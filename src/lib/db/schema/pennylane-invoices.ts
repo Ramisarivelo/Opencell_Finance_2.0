@@ -50,8 +50,8 @@ export const pennylaneInvoice = pgTable(
     /** Objet du PDF (« Note » de l'export CSV). */
     pdfInvoiceSubject: text(),
     /**
-     * Date de paiement approchée : date de la dernière transaction bancaire rapprochée
-     * (`/matched_transactions`). L'API ne donne pas de date de paiement ; nulle si non rapprochée.
+     * Date de paiement (« date paid » de l'export CSV historique) : dernier paiement de la facture
+     * (`/payments`, `date` / `paid_at` / `created_at`). Nulle pour une facture non payée.
      */
     paidDate: date(),
     pennylaneCreatedAt: text(),

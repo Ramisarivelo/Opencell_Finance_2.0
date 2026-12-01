@@ -12,7 +12,7 @@ import { PennylaneApiError } from "./client";
 import {
   type CategoryValues,
   type InvoiceLineValues,
-  latestTransactionDate,
+  latestPaymentDate,
   type Raw,
   toCategoryValues,
   toCustomerValues,
@@ -30,7 +30,7 @@ import { fetchDeletedInvoiceIds, isFilterRejected, type PennylaneGetter, readPag
  *  1. `list` : factures créées ou modifiées (paiement, avoir, changement de statut…) ;
  *  2. `changelog` : factures supprimées (invisibles pour le filtre `updated_at`) ;
  *  3. `lines` : pour les seules factures nouvelles ou modifiées, lignes, catégories analytiques (niveau
- *     facture, avec pondération) et date de la dernière transaction rapprochée (factures payées) ;
+ *     facture, avec pondération) et date du dernier paiement (factures payées) ;
  *  4. `customers` : nom des clients encore inconnus.
  * Le travail avance par pages et l'état est enregistré après chaque page : un appel interrompu (délai de la
  * fonction) reprend au même curseur à l'appel suivant. Lecture seule : aucune écriture dans Pennylane.
@@ -61,7 +61,11 @@ export type InvoiceSyncRun = {
   failures?: SyncFailure[];
 };
 
-export type SyncFailure = { kind: "lines" | "customer"; id: string; reason: string };
+export type SyncFailure = {
+  kind: "lines" | "categories" | "payments" | "customer";
+  id: string;
+  reason: string;
+};
 
 export type InvoiceSyncStats = Omit<InvoiceSyncRun, "phase" | "cursor" | "seenCursors" | "startedAt"> & {
   removed: number;
@@ -293,15 +297,8 @@ async function linesBatch(db: Db, reader: InvoiceSyncReader, companyId: string, 
   for (const { invoiceId, draft, paid, status } of stale) {
     const base = `/customer_invoices/${encodeURIComponent(invoiceId)}`;
     let items: Raw[] = [];
-    let categoryItems: Raw[] = [];
-    let paidDate: string | null = null;
     try {
       items = await allItems(reader, `${base}/invoice_lines`);
-      // Brouillon : ni analytique ni paiement (Pennylane renvoie des listes vides).
-      if (!draft) categoryItems = await allItems(reader, `${base}/categories`);
-      if (!draft && (paid || status === "partially_paid")) {
-        paidDate = latestTransactionDate(await allItems(reader, `${base}/matched_transactions`));
-      }
     } catch (error) {
       // Facture supprimée entre la liste et la lecture des lignes : retirée.
       if (error instanceof PennylaneApiError && error.details.status === 404) {
@@ -325,6 +322,37 @@ async function linesBatch(db: Db, reader: InvoiceSyncReader, companyId: string, 
         .where(and(eq(pennylaneInvoice.companyId, companyId), eq(pennylaneInvoice.invoiceId, invoiceId)));
       continue;
     }
+    // Analytique et paiement : une erreur propre à la facture n'empêche pas d'enregistrer ses lignes ; la valeur
+    // précédente est gardée et la facture sera relue (`lines_synced_at` nul) à la prochaine synchronisation complète.
+    let complete = true;
+    const optional = async <T>(
+      kind: "categories" | "payments",
+      read: () => Promise<T>,
+    ): Promise<T | undefined> => {
+      try {
+        return await read();
+      } catch (error) {
+        if (!isRecordError(error)) throw error;
+        complete = false;
+        noteFailure(run, {
+          kind,
+          id: invoiceId,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+        return undefined;
+      }
+    };
+    // Brouillon : ni analytique ni paiement (Pennylane renvoie des listes vides).
+    const categoryItems = draft
+      ? []
+      : await optional("categories", () => allItems(reader, `${base}/categories`));
+    // Date de paiement comme l'export CSV historique : dernier paiement de la facture payée.
+    const paidDate =
+      draft || !(paid || status === "partially_paid")
+        ? null
+        : await optional("payments", async () =>
+            latestPaymentDate(await allItems(reader, `${base}/payments`)),
+          );
     // Un identifiant de ligne en double dans la réponse ferait échouer l'insertion : la dernière occurrence gagne.
     const byId = new Map<string, InvoiceLineValues>();
     items.forEach((item, index) => {
@@ -333,7 +361,7 @@ async function linesBatch(db: Db, reader: InvoiceSyncReader, companyId: string, 
     });
     const lines = [...byId.values()].map((values) => ({ ...values, companyId, invoiceId }));
     const categoriesById = new Map<string, CategoryValues>();
-    for (const item of categoryItems) {
+    for (const item of categoryItems ?? []) {
       const values = toCategoryValues(item);
       if (values) categoriesById.set(values.categoryId, values);
     }
@@ -371,18 +399,24 @@ async function linesBatch(db: Db, reader: InvoiceSyncReader, companyId: string, 
             },
           });
       }
-      await tx
-        .delete(pennylaneInvoiceCategory)
-        .where(
-          and(
-            eq(pennylaneInvoiceCategory.companyId, companyId),
-            eq(pennylaneInvoiceCategory.invoiceId, invoiceId),
-          ),
-        );
-      if (categories.length > 0) await tx.insert(pennylaneInvoiceCategory).values(categories);
+      if (categoryItems !== undefined) {
+        await tx
+          .delete(pennylaneInvoiceCategory)
+          .where(
+            and(
+              eq(pennylaneInvoiceCategory.companyId, companyId),
+              eq(pennylaneInvoiceCategory.invoiceId, invoiceId),
+            ),
+          );
+        if (categories.length > 0) await tx.insert(pennylaneInvoiceCategory).values(categories);
+      }
       await tx
         .update(pennylaneInvoice)
-        .set({ linesStale: false, linesSyncedAt: new Date(), paidDate })
+        .set({
+          linesStale: false,
+          linesSyncedAt: complete ? new Date() : null,
+          ...(paidDate === undefined ? {} : { paidDate }),
+        })
         .where(and(eq(pennylaneInvoice.companyId, companyId), eq(pennylaneInvoice.invoiceId, invoiceId)));
     });
     run.linesRead += 1;

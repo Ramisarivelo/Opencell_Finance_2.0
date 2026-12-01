@@ -200,13 +200,16 @@ export function toCategoryValues(raw: Raw): CategoryValues | null {
 }
 
 /**
- * Date de paiement approchée : la plus récente des transactions bancaires rapprochées
- * (`/matched_transactions`, champ `date`). `null` sans transaction datée.
+ * Date de paiement, comme l'export CSV historique : le plus récent des paiements de la facture
+ * (`/customer_invoices/:id/payments`), daté par `date`, à défaut `paid_at`, à défaut `created_at`
+ * (l'API v2 ne documente que `created_at`). `null` sans paiement daté.
  */
-export function latestTransactionDate(transactions: Raw[]): string | null {
+export function latestPaymentDate(payments: Raw[]): string | null {
   let latest: string | null = null;
-  for (const transaction of transactions) {
-    const day = dateOnly(transaction.date);
+  for (const payment of payments) {
+    const raw = [payment.date, payment.paid_at, payment.created_at].find((v) => text(v) !== null);
+    // Jour tel qu'écrit par Pennylane (« AAAA-MM-JJ… ») : pas de conversion de fuseau.
+    const day = dateOnly(raw);
     if (day && (latest === null || day > latest)) latest = day;
   }
   return latest;

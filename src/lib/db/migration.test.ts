@@ -35,6 +35,7 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
       "pennylane_customer_powerbi",
       "pennylane_invoice_category_powerbi",
       "pennylane_invoice_line_category_powerbi",
+      "pennylane_customer_invoice_powerbi",
     ]) {
       const result = await client.query(`SELECT count(*)::int AS n FROM ${name}`);
       expect((result.rows[0] as { n: number }).n).toBe(0);
@@ -90,6 +91,41 @@ it("applique les migrations versionnées sur une base vide et peut les rejouer",
     ]);
     // Les vues de la première version ont été remplacées.
     await expect(client.query("SELECT 1 FROM customer_powerbi")).rejects.toThrow();
+    // Factures Pennylane : une ligne par facture × ligne × catégorie, au moins une par facture.
+    await client.query(
+      `INSERT INTO pennylane_invoice (company_id, invoice_id, invoice_number, raw, paid, paid_date)
+       VALUES ('c', '1', 'F-1', '{}', true, '2026-11-15'), ('c', '2', 'F-2', '{}', false, null)`,
+    );
+    await client.query(
+      `INSERT INTO pennylane_invoice_line (company_id, invoice_id, line_id, position, amount_ex_vat, raw)
+       VALUES ('c', '1', '11', 0, 100, '{}'), ('c', '1', '12', 1, 10.01, '{}')`,
+    );
+    await client.query(
+      `INSERT INTO pennylane_invoice_category (company_id, invoice_id, category_id, label, weight, category_group_id, raw)
+       VALUES ('c', '1', 'a', 'SU-ACM-FR-001', 0.75, '809382', '{}'), ('c', '1', 'b', 'New', 1, '1891778', '{}')`,
+    );
+    const invoices = await client.query(
+      `SELECT invoice_number, line_id, category_label, weighted_amount_ex_vat::text AS w, paid_date::text AS paid
+       FROM pennylane_customer_invoice_powerbi WHERE category_group_id = '809382' OR invoice_id = '2'
+       ORDER BY invoice_id, line_id`,
+    );
+    expect(invoices.rows).toEqual([
+      {
+        invoice_number: "F-1",
+        line_id: "11",
+        category_label: "SU-ACM-FR-001",
+        w: "75.00",
+        paid: "2026-11-15",
+      },
+      {
+        invoice_number: "F-1",
+        line_id: "12",
+        category_label: "SU-ACM-FR-001",
+        w: "7.51",
+        paid: "2026-11-15",
+      },
+      { invoice_number: "F-2", line_id: null, category_label: null, w: null, paid: null },
+    ]);
   } finally {
     await client.close();
   }
