@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 722.602 760" width="722.602" height="760" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Calcul synchrone et export du rapport client</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="opt" data-label="Export demandé">
+  <rect x="30" y="620" width="152.503" height="60" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="620" width="127.21000000000002" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="629" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">opt [Export demandé]</text>
+</g>
+<g class="block" data-type="alt" data-label="Sources absentes ou instantané modifié">
+  <rect x="30" y="228" width="662.602" height="452" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="228" width="244.02999999999997" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="237" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">alt [Sources absentes ou instantané modifié]</text>
+  <line x1="30" y1="304" x2="692.602" y2="304" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="318" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">[Sources disponibles et cohérentes]</text>
+</g>
+<line class="lifeline" data-actor="B" x1="106.2515" y1="70" x2="106.2515" y2="730" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="A" x1="267.6395" y1="70" x2="267.6395" y2="730" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="430.139" y1="70" x2="430.139" y2="730" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="M" x1="610.052" y1="70" x2="610.052" y2="730" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="B" data-to="A" data-label="POST sans date explicite" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="106.2515" y1="90" x2="267.6395" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="186.94549999999998" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">POST sans date explicite</text>
+</g>
+<g class="message" data-from="A" data-to="A" data-label="Contrôler rôle éditeur, origine et corps JSON" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="267.6395,130 297.6395,130 297.6395,150 267.6395,150" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="305.6395" y="140" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Contrôler rôle éditeur, origine et corps JSON</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Lire historique et dernier mois publié admissible" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="267.6395" y1="200" x2="430.139" y2="200" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="348.88925" y="190" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Lire historique et dernier mois publié admissible</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="HTTP 422 ou 409 selon la cause" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="267.6395" y1="268" x2="106.2515" y2="268" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="186.94549999999998" y="258" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">HTTP 422 ou 409 selon la cause</text>
+</g>
+<g class="message" data-from="D" data-to="A" data-label="Historique et événements dédoublonnés" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="430.139" y1="332" x2="267.6395" y2="332" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="348.88925" y="322" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Historique et événements dédoublonnés</text>
+</g>
+<g class="message" data-from="A" data-to="M" data-label="calculatePaymentDelays" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="267.6395" y1="372" x2="610.052" y2="372" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="438.84575" y="362" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">calculatePaymentDelays</text>
+</g>
+<g class="message" data-from="M" data-to="A" data-label="Estimations par événement et scénario" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="610.052" y1="412" x2="267.6395" y2="412" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="438.84575" y="402" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Estimations par événement et scénario</text>
+</g>
+<g class="message" data-from="A" data-to="A" data-label="Construire le rapport par client, catégorie et méthode" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="267.6395,452 297.6395,452 297.6395,472 267.6395,472" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="305.6395" y="462" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Construire le rapport par client, catégorie et méthode</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="JSON de synthèse et de couverture" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="267.6395" y1="522" x2="106.2515" y2="522" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="186.94549999999998" y="512" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">JSON de synthèse et de couverture</text>
+</g>
+<g class="message" data-from="B" data-to="B" data-label="Vérifier le schéma et afficher le rapport" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="106.2515,562 136.2515,562 136.2515,582 106.2515,582" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="144.2515" y="572" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier le schéma et afficher le rapport</text>
+</g>
+<g class="message" data-from="B" data-to="B" data-label="Construire et télécharger le classeur Excel" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="106.2515,660 136.2515,660 136.2515,680 106.2515,680" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="144.2515" y="670" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Construire et télécharger le classeur Excel</text>
+</g>
+<g class="actor" data-id="B" data-label="Écran Prédiction" data-type="participant">
+  <rect x="40" y="30" width="132.503" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="106.2515" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Écran Prédiction</text>
+</g>
+<g class="actor" data-id="A" data-label="API calculate" data-type="participant">
+  <rect x="212.503" y="30" width="110.273" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="267.6395" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">API calculate</text>
+</g>
+<g class="actor" data-id="D" data-label="Sources en base" data-type="participant">
+  <rect x="362.776" y="30" width="134.726" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="430.139" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Sources en base</text>
+</g>
+<g class="actor" data-id="M" data-label="Moteur TypeScript" data-type="participant">
+  <rect x="537.5020000000001" y="30" width="145.1" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="610.052" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Moteur TypeScript</text>
+</g>
+</svg>

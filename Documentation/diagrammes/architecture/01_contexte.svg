@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 731.4469166666665 387.3" width="731.4469166666665" height="387.3" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Contexte de l’application</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="U" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Pages et actions" points="126.33749999999998,70.9 126.33749999999998,163.2 266.4416666666666,163.2 266.4416666666666,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Connexion utilisateur et jeton applicatif" points="279.58006666666665,212.10000000000002 279.58006666666665,248.10000000000002 143.18049999999994,248.10000000000002 143.18049999999994,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Requêtes DAX et actualisation" points="318.9952666666666,175.2 318.9952666666666,163.2 281.7259166666666,163.2 281.7259166666666,94.9 335.9537333333333,94.9 335.9537333333333,70.9" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Lecture HTTPS de vues autorisées" points="384.0230666666666,70.9 384.0230666666666,94.9 456.96591666666654,94.9 456.96591666666654,151.2 371.5488666666666,151.2 371.5488666666666,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Factures et écritures autorisées" points="345.2720666666666,212.10000000000002 345.2720666666666,248.10000000000002 329.8425,248.10000000000002 329.8425,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Accès Drizzle" points="410.96406666666655,212.10000000000002 410.96406666666655,224.10000000000002 537.6184999999999,224.10000000000002 537.6184999999999,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Synchronisation des factures" points="631.6239166666666,70.9 631.6239166666666,163.2 424.1024666666666,163.2 424.1024666666666,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="U" data-to="A" data-label="Pages et actions">
+  <rect x="78.83749999999998" y="125.9" width="94.87" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="126.27249999999998" y="141.05" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Pages et actions</text>
+</g>
+<g class="edge-label" data-from="A" data-to="E" data-label="Connexion utilisateur et jeton applicatif">
+  <rect x="45.68049999999995" y="255.1" width="194.662" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="143.01149999999996" y="270.25" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Connexion utilisateur et jeton applicatif</text>
+</g>
+<g class="edge-label" data-from="A" data-to="P" data-label="Requêtes DAX et actualisation">
+  <rect x="202.7259166666666" y="101.9" width="157.23999999999998" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="281.3459166666666" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Requêtes DAX et actualisation</text>
+</g>
+<g class="edge-label" data-from="P" data-to="A" data-label="Lecture HTTPS de vues autorisées">
+  <rect x="363.96591666666654" y="101.9" width="185.158" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="456.54491666666655" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Lecture HTTPS de vues autorisées</text>
+</g>
+<g class="edge-label" data-from="A" data-to="L" data-label="Factures et écritures autorisées">
+  <rect x="244.34249999999994" y="255.1" width="170.30800000000005" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="329.49649999999997" y="270.25" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Factures et écritures autorisées</text>
+</g>
+<g class="edge-label" data-from="A" data-to="B" data-label="Accès Drizzle">
+  <rect x="495.11849999999987" y="231.10000000000002" width="84.77200000000002" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="537.5044999999999" y="246.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Accès Drizzle</text>
+</g>
+<g class="edge-label" data-from="C" data-to="A" data-label="Synchronisation des factures">
+  <rect x="553.1239166666666" y="125.9" width="156.64600000000002" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="631.4469166666665" y="141.05" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Synchronisation des factures</text>
+</g>
+<g class="node" data-id="U" data-label="Équipe Finance · navigateur" data-shape="rectangle">
+  <rect x="22" y="34" width="208.67499999999998" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="126.33749999999999" y="52.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Équipe Finance · navigateur</text>
+</g>
+<g class="node" data-id="A" data-label="Opencell Finance · application Next.js" data-shape="rectangle">
+  <rect x="213.88806666666665" y="175.2" width="262.7679999999999" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="345.2720666666666" y="193.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Opencell Finance · application Next.js</text>
+</g>
+<g class="node" data-id="E" data-label="Microsoft Entra ID" data-shape="rectangle">
+  <rect x="69.96499999999992" y="316.40000000000003" width="146.43099999999998" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="143.1804999999999" y="334.85" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Microsoft Entra ID</text>
+</g>
+<g class="node" data-id="P" data-label="Service Power BI" data-shape="rectangle">
+  <rect x="287.8843999999999" y="34" width="144.208" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="359.9883999999999" y="52.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Service Power BI</text>
+</g>
+<g class="node" data-id="L" data-label="API Pennylane" data-shape="rectangle">
+  <rect x="265.51899999999995" y="316.40000000000003" width="128.647" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="329.8425" y="334.85" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">API Pennylane</text>
+</g>
+<g class="node" data-id="B" data-label="PostgreSQL · données Finance" data-shape="rectangle">
+  <rect x="422.16599999999994" y="316.40000000000003" width="230.90499999999997" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="537.6184999999999" y="334.85" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL · données Finance</text>
+</g>
+<g class="node" data-id="C" data-label="Cron Vercel" data-shape="rectangle">
+  <rect x="574.7104166666666" y="34" width="113.827" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="631.6239166666666" y="52.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Cron Vercel</text>
+</g>
+</svg>

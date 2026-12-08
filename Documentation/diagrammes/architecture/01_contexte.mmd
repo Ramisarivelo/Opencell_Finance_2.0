@@ -1,0 +1,8 @@
+flowchart TB
+    U["Équipe Finance · navigateur"] -->|Pages et actions| A["Opencell Finance · application Next.js"]
+    A -->|Connexion utilisateur et jeton applicatif| E["Microsoft Entra ID"]
+    A -->|Requêtes DAX et actualisation| P["Service Power BI"]
+    P -->|Lecture HTTPS de vues autorisées| A
+    A -->|Factures et écritures autorisées| L["API Pennylane"]
+    A -->|Accès Drizzle| B["PostgreSQL · données Finance"]
+    C["Cron Vercel"] -->|Synchronisation des factures| A

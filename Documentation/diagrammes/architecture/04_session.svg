@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 664.437 728" width="664.437" height="728" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Connexion et résolution des droits</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="opt" data-label="Adresse absente de cette liste">
+  <rect x="159.15800000000002" y="538" width="475.279" height="100" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="159.15800000000002" y="538" width="197.82999999999998" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="165.15800000000002" y="547" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">opt [Adresse absente de cette liste]</text>
+</g>
+<line class="lifeline" data-actor="B" x1="79.57900000000001" y1="70" x2="79.57900000000001" y2="698" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="W" x1="233.55700000000002" y1="70" x2="233.55700000000002" y2="698" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="E" x1="407.17150000000004" y1="70" x2="407.17150000000004" y2="698" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="570.412" y1="70" x2="570.412" y2="698" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="B" data-to="W" data-label="Demander une page protégée" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="79.57900000000001" y1="90" x2="233.55700000000002" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Demander une page protégée</text>
+</g>
+<g class="message" data-from="W" data-to="B" data-label="Redirection vers /login si session absente" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="233.55700000000002" y1="130" x2="79.57900000000001" y2="130" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Redirection vers /login si session absente</text>
+</g>
+<g class="message" data-from="B" data-to="W" data-label="Démarrer la connexion" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="79.57900000000001" y1="170" x2="233.55700000000002" y2="170" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Démarrer la connexion</text>
+</g>
+<g class="message" data-from="W" data-to="B" data-label="Redirection vers le fournisseur" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="233.55700000000002" y1="210" x2="79.57900000000001" y2="210" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Redirection vers le fournisseur</text>
+</g>
+<g class="message" data-from="B" data-to="E" data-label="Authentification Microsoft" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="79.57900000000001" y1="250" x2="407.17150000000004" y2="250" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="243.37525000000002" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Authentification Microsoft</text>
+</g>
+<g class="message" data-from="E" data-to="B" data-label="Retour vers le callback" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="407.17150000000004" y1="290" x2="79.57900000000001" y2="290" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="243.37525000000002" y="280" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Retour vers le callback</text>
+</g>
+<g class="message" data-from="B" data-to="W" data-label="Présenter le retour de connexion" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="79.57900000000001" y1="330" x2="233.55700000000002" y2="330" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="320" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Présenter le retour de connexion</text>
+</g>
+<g class="message" data-from="W" data-to="W" data-label="Vérifier le tenant et établir la session JWT" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="233.55700000000002,370 263.557,370 263.557,390 233.55700000000002,390" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="271.557" y="380" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier le tenant et établir la session JWT</text>
+</g>
+<g class="message" data-from="B" data-to="W" data-label="Reprendre la page avec la session" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="79.57900000000001" y1="440" x2="233.55700000000002" y2="440" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="430" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Reprendre la page avec la session</text>
+</g>
+<g class="message" data-from="W" data-to="W" data-label="Vérifier les administrateurs configurés" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="233.55700000000002,480 263.557,480 263.557,500 233.55700000000002,500" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="271.557" y="490" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier les administrateurs configurés</text>
+</g>
+<g class="message" data-from="W" data-to="D" data-label="Chercher le rôle dans app_user" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="233.55700000000002" y1="578" x2="570.412" y2="578" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="401.9845" y="568" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Chercher le rôle dans app_user</text>
+</g>
+<g class="message" data-from="D" data-to="W" data-label="Rôle ou absence de rôle" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="570.412" y1="618" x2="233.55700000000002" y2="618" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="401.9845" y="608" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Rôle ou absence de rôle</text>
+</g>
+<g class="message" data-from="W" data-to="B" data-label="Espace autorisé ou écran de refus" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="233.55700000000002" y1="658" x2="79.57900000000001" y2="658" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="156.568" y="648" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Espace autorisé ou écran de refus</text>
+</g>
+<g class="actor" data-id="B" data-label="Navigateur" data-type="participant">
+  <rect x="30.000000000000007" y="30" width="99.158" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="79.57900000000001" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Navigateur</text>
+</g>
+<g class="actor" data-id="W" data-label="Next.js et Auth.js" data-type="participant">
+  <rect x="169.15800000000002" y="30" width="128.798" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="233.55700000000002" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Next.js et Auth.js</text>
+</g>
+<g class="actor" data-id="E" data-label="Microsoft Entra ID" data-type="participant">
+  <rect x="337.956" y="30" width="138.43099999999998" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="407.17150000000004" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Microsoft Entra ID</text>
+</g>
+<g class="actor" data-id="D" data-label="PostgreSQL" data-type="participant">
+  <rect x="516.3870000000001" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="570.412" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

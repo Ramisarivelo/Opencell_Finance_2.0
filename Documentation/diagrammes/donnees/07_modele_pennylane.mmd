@@ -1,0 +1,20 @@
+erDiagram
+    PENNYLANE_INVOICE {
+        text company_id PK
+        text invoice_id PK
+        text customer_id
+        text status
+    }
+    PENNYLANE_INVOICE_LINE {
+        text company_id PK, FK
+        text line_id PK
+        text invoice_id FK
+    }
+    PENNYLANE_INVOICE_CATEGORY {
+        text company_id PK, FK
+        text invoice_id PK, FK
+        text category_id PK
+    }
+
+    PENNYLANE_INVOICE ||--o{ PENNYLANE_INVOICE_LINE : contient
+    PENNYLANE_INVOICE ||--o{ PENNYLANE_INVOICE_CATEGORY : porte

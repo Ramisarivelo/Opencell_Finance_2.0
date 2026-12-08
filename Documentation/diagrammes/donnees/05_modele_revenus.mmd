@@ -1,0 +1,25 @@
+erDiagram
+    FACT_REVENUE_SNAPSHOT {
+        uuid id PK
+        text dataset_id
+        int row_count
+    }
+    FACT_REVENUE_LINE {
+        uuid snapshot_id PK, FK
+        text invoice_id PK
+        text invoice_line_id PK
+        int seq PK
+    }
+    BILLING_REVENUE_RUN {
+        uuid id PK
+        text closing_month
+        text status
+    }
+    BILLING_REVENUE_LINE {
+        uuid run_id FK
+        int line_no
+        text scenario
+    }
+
+    FACT_REVENUE_SNAPSHOT ||--o{ FACT_REVENUE_LINE : contient
+    BILLING_REVENUE_RUN ||--o{ BILLING_REVENUE_LINE : publie

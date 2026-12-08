@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1245.0905833333336 387.3" width="1245.0905833333336" height="387.3" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Déploiement et processus d’exécution</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="CI" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="vercel build puis deploy --prebuilt" points="920.2241666666667,58.900000000000006 920.2241666666667,94.9 964.4601666666669,94.9 964.4601666666669,163.2 1045.0195,163.2 1045.0195,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CI" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Migration au build de production" points="824.4838333333335,58.900000000000006 824.4838333333335,179.8 825.604,179.8 825.604,280.40000000000003 863.5772083333334,280.40000000000003 863.5772083333334,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="V" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="DATABASE_URL" points="1083.5036666666667,212.10000000000002 1083.5036666666667,292.40000000000003 900.9259583333335,292.40000000000003 900.9259583333335,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="GET toutes les 15 minutes" points="1143.9470833333335,58.900000000000006 1143.9470833333335,163.2 1121.9878333333336,163.2 1121.9878333333336,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DEV" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sans URL de base" points="348.1925000000001,58.900000000000006 348.1925000000001,175.2" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TEST" data-to="MEM" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="PGLITE_MEMORY" points="122.63249999999994,58.900000000000034 122.63250000000016,175.20000000000005" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Base partagée" points="645.92825,143.8 645.92825,224.10000000000002 747.1651250000001,224.10000000000002 747.1651250000001,292.40000000000003 826.2284583333335,292.40000000000003 826.2284583333335,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W" data-to="PY" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Option locale" points="573.7525,143.8 573.7525,260.1" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W" data-to="HTTP" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Option distante" points="501.57675000000006,143.8 501.57675000000006,248.10000000000002 353.00900000000024,248.10000000000002 353.0090000000001,316.40000000000003" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="CI" data-to="V" data-label="vercel build puis deploy --prebuilt">
+  <rect x="877.9601666666669" y="101.9" width="172.09" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="964.0051666666668" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">vercel build puis deploy --prebuilt</text>
+</g>
+<g class="edge-label" data-from="CI" data-to="N" data-label="Migration au build de production">
+  <rect x="742.104" y="186.8" width="166.74400000000003" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="825.4760000000001" y="201.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Migration au build de production</text>
+</g>
+<g class="edge-label" data-from="V" data-to="N" data-label="DATABASE_URL">
+  <rect x="1032.5036666666667" y="255.1" width="101.99799999999999" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="1083.5026666666668" y="270.25" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">DATABASE_URL</text>
+</g>
+<g class="edge-label" data-from="C" data-to="V" data-label="GET toutes les 15 minutes">
+  <rect x="1077.4470833333335" y="101.9" width="132.886" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="1143.8900833333335" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">GET toutes les 15 minutes</text>
+</g>
+<g class="edge-label" data-from="DEV" data-to="P" data-label="Sans URL de base">
+  <rect x="295.6925000000001" y="101.9" width="104.96800000000002" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="348.17650000000015" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Sans URL de base</text>
+</g>
+<g class="edge-label" data-from="TEST" data-to="MEM" data-label="PGLITE_MEMORY">
+  <rect x="68.63250000000016" y="101.90000000000003" width="107.93799999999999" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="122.60150000000016" y="117.05000000000004" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">PGLITE_MEMORY</text>
+</g>
+<g class="edge-label" data-from="W" data-to="N" data-label="Base partagée">
+  <rect x="703.1651250000001" y="231.10000000000002" width="87.14800000000001" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="746.7391250000001" y="246.25000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Base partagée</text>
+</g>
+<g class="edge-label" data-from="W" data-to="PY" data-label="Option locale">
+  <rect x="534.7525" y="186.8" width="77.644" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="573.5745000000001" y="201.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Option locale</text>
+</g>
+<g class="edge-label" data-from="W" data-to="HTTP" data-label="Option distante">
+  <rect x="310.00900000000024" y="255.1" width="85.96000000000001" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="352.98900000000026" y="270.25" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Option distante</text>
+</g>
+<g class="node" data-id="CI" data-label="GitHub Actions · workflow manuel confirmé" data-shape="rectangle">
+  <rect x="728.7435000000002" y="22" width="287.22099999999995" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="872.3540000000002" y="40.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">GitHub Actions · workflow manuel confirmé</text>
+</g>
+<g class="node" data-id="V" data-label="Vercel · application Next.js · fra1" data-shape="rectangle">
+  <rect x="968.0511666666669" y="175.2" width="230.90499999999994" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1083.5036666666667" y="193.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Vercel · application Next.js · fra1</text>
+</g>
+<g class="node" data-id="N" data-label="PostgreSQL Neon" data-shape="rectangle">
+  <rect x="788.8797083333334" y="316.40000000000003" width="149.39499999999998" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="863.5772083333334" y="334.85" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL Neon</text>
+</g>
+<g class="node" data-id="C" data-label="Planificateur Vercel" data-shape="rectangle">
+  <rect x="1064.8035833333336" y="22" width="158.287" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1143.9470833333335" y="40.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Planificateur Vercel</text>
+</g>
+<g class="node" data-id="DEV" data-label="Développement · next dev" data-shape="rectangle">
+  <rect x="251.2650000000001" y="22" width="193.85500000000002" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="348.1925000000001" y="40.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Développement · next dev</text>
+</g>
+<g class="node" data-id="P" data-label="PGlite local" data-shape="rectangle">
+  <rect x="294.98400000000015" y="175.2" width="106.417" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="348.19250000000017" y="193.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">PGlite local</text>
+</g>
+<g class="node" data-id="TEST" data-label="Vitest · configuration locale" data-shape="rectangle">
+  <rect x="22" y="22.00000000000003" width="201.265" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="122.6325" y="40.45000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Vitest · configuration locale</text>
+</g>
+<g class="node" data-id="MEM" data-label="PGlite en mémoire" data-shape="rectangle">
+  <rect x="50.52850000000012" y="175.20000000000005" width="144.20799999999997" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="122.6325000000001" y="193.65000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">PGlite en mémoire</text>
+</g>
+<g class="node" data-id="W" data-label="Worker Node hors Vercel · si provisionné" data-shape="rectangle">
+  <rect x="429.40100000000007" y="106.90000000000002" width="288.703" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="573.7525" y="125.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Worker Node hors Vercel · si provisionné</text>
+</g>
+<g class="node" data-id="PY" data-label="Python · serving.cli" data-shape="rectangle">
+  <rect x="494.9795000000001" y="260.1" width="157.546" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="573.7525" y="278.55" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Python · serving.cli</text>
+</g>
+<g class="node" data-id="HTTP" data-label="Service moteur HTTP configuré" data-shape="rectangle">
+  <rect x="239.0385000000001" y="316.40000000000003" width="227.94099999999995" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="353.00900000000007" y="334.85" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Service moteur HTTP configuré</text>
+</g>
+</svg>

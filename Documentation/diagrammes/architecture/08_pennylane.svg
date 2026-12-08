@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 706.3 590" width="706.3" height="590" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Synchronisation planifiée des factures Pennylane</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="loop" data-label="Tant que le budget le permet">
+  <rect x="175.827" y="228" width="500.47299999999996" height="140" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="175.827" y="228" width="191.89" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="181.827" y="237" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">loop [Tant que le budget le permet]</text>
+</g>
+<g class="block" data-type="alt" data-label="Il reste des lots">
+  <rect x="30" y="376" width="646.3" height="164" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="376" width="115.33000000000001" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="385" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">alt [Il reste des lots]</text>
+  <line x1="30" y1="452" x2="676.3" y2="452" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="466" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">[Synchronisation terminée]</text>
+</g>
+<line class="lifeline" data-actor="C" x1="92.9135" y1="70" x2="92.9135" y2="560" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="S" x1="271.715" y1="70" x2="271.715" y2="560" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="P" x1="457.9265" y1="70" x2="457.9265" y2="560" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="612.275" y1="70" x2="612.275" y2="560" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="C" data-to="S" data-label="GET /api/pennylane/invoices/sync" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="92.9135" y1="90" x2="271.715" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="182.31425" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">GET /api/pennylane/invoices/sync</text>
+</g>
+<g class="message" data-from="S" data-to="S" data-label="Vérifier le jeton du cron" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="271.715,130 301.715,130 301.715,150 271.715,150" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="309.715" y="140" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier le jeton du cron</text>
+</g>
+<g class="message" data-from="S" data-to="D" data-label="Ouvrir ou reprendre l’état de la société" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="200" x2="612.275" y2="200" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="441.995" y="190" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Ouvrir ou reprendre l’état de la société</text>
+</g>
+<g class="message" data-from="S" data-to="P" data-label="Lire la page ou le lot de la phase courante" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="268" x2="457.9265" y2="268" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="364.82075" y="258" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Lire la page ou le lot de la phase courante</text>
+</g>
+<g class="message" data-from="P" data-to="S" data-label="Factures, changements, lignes ou clients" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="457.9265" y1="308" x2="271.715" y2="308" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="364.82075" y="298" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Factures, changements, lignes ou clients</text>
+</g>
+<g class="message" data-from="S" data-to="D" data-label="Enregistrer les données et l’avancement" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="348" x2="612.275" y2="348" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="441.995" y="338" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Enregistrer les données et l’avancement</text>
+</g>
+<g class="message" data-from="S" data-to="C" data-label="complete = false" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="416" x2="92.9135" y2="416" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="182.31425" y="406" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">complete = false</text>
+</g>
+<g class="message" data-from="S" data-to="D" data-label="Finaliser le suivi" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="480" x2="612.275" y2="480" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="441.995" y="470" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Finaliser le suivi</text>
+</g>
+<g class="message" data-from="S" data-to="C" data-label="complete = true et statistiques" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="271.715" y1="520" x2="92.9135" y2="520" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="182.31425" y="510" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">complete = true et statistiques</text>
+</g>
+<g class="actor" data-id="C" data-label="Cron Vercel" data-type="participant">
+  <rect x="40" y="30" width="105.827" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="92.9135" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Cron Vercel</text>
+</g>
+<g class="actor" data-id="S" data-label="Route et synchroniseur" data-type="participant">
+  <rect x="185.827" y="30" width="171.77599999999998" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="271.715" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Route et synchroniseur</text>
+</g>
+<g class="actor" data-id="P" data-label="API Pennylane" data-type="participant">
+  <rect x="397.60299999999995" y="30" width="120.647" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="457.9265" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">API Pennylane</text>
+</g>
+<g class="actor" data-id="D" data-label="PostgreSQL" data-type="participant">
+  <rect x="558.25" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="612.275" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

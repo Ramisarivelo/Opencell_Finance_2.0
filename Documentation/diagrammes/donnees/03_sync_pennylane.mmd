@@ -1,0 +1,45 @@
+sequenceDiagram
+    actor U as Éditeur
+    participant C as Cron Vercel
+    participant A as API sync Pennylane
+    participant P as Pennylane API
+    participant D as Neon PostgreSQL
+
+    alt Cron planifié
+        C->>A: GET avec CRON_SECRET
+    else Lancement manuel
+        U->>A: POST avec session éditeur et origine vérifiée
+    end
+    A->>A: Valide la configuration et la société
+    A->>D: Charge le filigrane, le run et le curseur
+    alt Run running
+        A->>D: Reprend au curseur et à l'étape enregistrés
+    else Nouveau run
+        A->>D: Initialise une synchronisation incrémentale ou complète
+    end
+    loop Pages jusqu'à la limite de l'appel
+        A->>P: GET /customer_invoices avec curseur
+        P-->>A: Factures de la page
+        A->>D: Insère ou met à jour les en-têtes
+    end
+    A->>P: GET /changelogs/customer_invoices
+    P-->>A: Modifications et suppressions
+    A->>D: Met à jour les factures concernées
+    loop Factures dont les lignes doivent être relues
+        A->>P: GET invoice_lines, categories et payments si pertinents
+        P-->>A: Données détaillées
+        A->>D: Remplace les détails de la facture en transaction
+    end
+    loop Clients Pennylane absents ou à relire
+        A->>P: GET /customers/{id}
+        P-->>A: Détails client
+        A->>D: Insère ou met à jour le client
+    end
+    A->>D: Enregistre le curseur, l'état et les statistiques
+    alt Synchronisation terminée
+        A-->>C: complete = true
+        A-->>U: complete = true
+    else Budget de temps atteint
+        A-->>C: complete = false, prochain appel reprend
+        A-->>U: complete = false, rappeler la route
+    end

@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant B as Écran Prédiction
+    participant A as API calculate
+    participant D as Sources en base
+    participant M as Moteur TypeScript
+    B->>A: POST sans date explicite
+    A->>A: Contrôler rôle éditeur, origine et corps JSON
+    A->>D: Lire historique et dernier mois publié admissible
+    alt Sources absentes ou instantané modifié
+        A-->>B: HTTP 422 ou 409 selon la cause
+    else Sources disponibles et cohérentes
+        D-->>A: Historique et événements dédoublonnés
+        A->>M: calculatePaymentDelays
+        M-->>A: Estimations par événement et scénario
+        A->>A: Construire le rapport par client, catégorie et méthode
+        A-->>B: JSON de synthèse et de couverture
+        B->>B: Vérifier le schéma et afficher le rapport
+        opt Export demandé
+            B->>B: Construire et télécharger le classeur Excel
+        end
+    end

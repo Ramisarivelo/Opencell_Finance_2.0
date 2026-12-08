@@ -1,0 +1,33 @@
+erDiagram
+    MRR {
+        uuid id PK
+        text closing_month
+    }
+    MRR_VERSION {
+        uuid id PK
+        uuid mrr_id FK
+        int revision
+        text status
+    }
+    MRR_SCENARIO {
+        uuid id PK
+        uuid version_id FK
+        text code
+    }
+    MRR_LINE {
+        uuid id PK
+        uuid version_id FK
+        uuid scenario_id FK
+    }
+    MRR_VALUE {
+        uuid line_id FK
+        uuid version_id FK
+        text month
+        numeric amount
+    }
+
+    MRR ||--o{ MRR_VERSION : contient
+    MRR_VERSION ||--o{ MRR_SCENARIO : contient
+    MRR_VERSION ||--o{ MRR_LINE : contient
+    MRR_SCENARIO ||--o{ MRR_LINE : regroupe
+    MRR_LINE ||--o{ MRR_VALUE : valeurs

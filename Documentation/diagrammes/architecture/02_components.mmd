@@ -1,0 +1,27 @@
+flowchart LR
+    Browser["Navigateur"] --> Proxy["Proxy Next.js<br/>protège les pages; bypass /api"]
+    Proxy --> UI["Layouts, Server Components<br/>et workspaces client"]
+    UI --> Actions["Server Actions"]
+    UI --> Routes["Route Handlers /api"]
+
+    subgraph Application["Garde et logique applicative"]
+        RoleGuards["requireUser / requireEditor / requireAdmin"]
+        TokenGuards["Gardes dédiées<br/>CRON_SECRET / POWERBI_EXPORT_TOKEN"]
+        Modules["Modules métier<br/>MRR · Facturation · Cut-off · Retards<br/>Clients · Prédiction · Admin · Données"]
+    end
+
+    Actions --> RoleGuards
+    Routes -->|selon la route| RoleGuards
+    Routes -->|routes dédiées| TokenGuards
+    RoleGuards --> Modules
+    TokenGuards --> Modules
+
+    Modules --> Drizzle["getDb / Drizzle"]
+    Drizzle --> Storage["Neon en production / PGlite en local<br/>tables métier et audit_log"]
+    Worker["Worker prédictif optionnel<br/>hors Vercel"] -->|PostgreSQL partagé| Storage
+
+    Modules --> Integrations["Clients d'intégration<br/>Microsoft · Power BI / DAX · Pennylane"]
+    Proxy --> Entra["Microsoft Entra ID"]
+    Integrations --> Entra
+    Integrations --> PowerBI["Power BI"]
+    Integrations --> Pennylane["Pennylane API v2"]

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1364.914 488.80000000000007" width="1364.914" height="488.80000000000007" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Composants du parcours facturation et prédiction</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="#245780" stroke="#245780" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="F" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Version MRR validée" points="284.16775,58.900000000000006 284.16775,94.9 103.36650000000002,94.9 103.36650000000002,171.5" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="M" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="103.36650000000002,208.40000000000003 103.3665,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="103.3665,293.30000000000007 103.3665,307.15000000000003 508.70875000000007,307.15000000000003 508.70875000000007,321" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Calcul local" points="339.671,58.900000000000006 339.671,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Lots confirmés" points="395.17425000000003,58.900000000000006 395.17425000000003,70.9 579.31,70.9 579.31,171.5" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="579.31,208.40000000000003 579.31,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="579.31,293.30000000000007 579.31,307.15000000000003 508.70875000000007,307.15000000000003 508.70875000000007,321" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="UI" data-to="API" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="POST calculate" points="1065.9383333333333,58.90000000000002 1065.9383333333333,111.50000000000003 1026.725,111.50000000000003 1026.725,171.5" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1026.725,208.4 1026.725,232.40000000000003 799.683,232.40000000000003 799.683,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="799.683,293.30000000000007 799.683,307.15000000000003 508.70875000000007,307.15000000000003 508.70875000000007,321" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="K" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1026.725,208.4 1026.725,232.40000000000003 1026.7250000000001,232.40000000000003 1026.7250000000001,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K" data-to="COX" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Profil admissible" points="1026.725,293.30000000000007 1026.725,429.9000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1026.725,208.4 1026.725,232.40000000000003 1245.616,232.40000000000003 1245.616,256.4000000000001" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="UI" data-to="X" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1160.6906666666666,58.90000000000002 1160.6906666666666,94.90000000000002 1199.9040000000002,94.90000000000002 1199.9040000000002,106.90000000000002" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="F" data-to="A" data-label="Version MRR validée">
+  <rect x="44.86650000000001" y="101.9" width="116.848" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="103.29050000000001" y="117.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Version MRR validée</text>
+</g>
+<g class="edge-label" data-from="F" data-to="G" data-label="Calcul local">
+  <rect x="303.67099999999994" y="162.8" width="71.70400000000001" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="339.52299999999997" y="177.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Calcul local</text>
+</g>
+<g class="edge-label" data-from="F" data-to="S" data-label="Lots confirmés">
+  <rect x="535.31" y="77.9" width="87.14800000000002" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="578.884" y="93.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Lots confirmés</text>
+</g>
+<g class="edge-label" data-from="UI" data-to="API" data-label="POST calculate">
+  <rect x="981.2250000000001" y="118.50000000000003" width="90.71200000000002" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="1026.5810000000001" y="133.65000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">POST calculate</text>
+</g>
+<g class="edge-label" data-from="K" data-to="COX" data-label="Profil admissible">
+  <rect x="979.225" y="356.6000000000001" width="94.27600000000001" height="30.3" rx="2" ry="2" fill="#ffffff" stroke="#b6c9d7" stroke-width="1" />
+  <text x="1026.363" y="371.75000000000006" text-anchor="middle" font-size="11" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Profil admissible</text>
+</g>
+<g class="node" data-id="F" data-label="BillingWorkspace · navigateur" data-shape="rectangle">
+  <rect x="228.6645" y="22" width="222.013" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="339.671" y="40.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">BillingWorkspace · navigateur</text>
+</g>
+<g class="node" data-id="A" data-label="Action billingVersion" data-shape="rectangle">
+  <rect x="22" y="171.5" width="162.73300000000003" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="103.36650000000002" y="189.95" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Action billingVersion</text>
+</g>
+<g class="node" data-id="M" data-label="Adaptateur MRR" data-shape="rectangle">
+  <rect x="34.2265" y="256.4000000000001" width="138.28" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="103.3665" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Adaptateur MRR</text>
+</g>
+<g class="node" data-id="DB" data-label="PostgreSQL via Drizzle" data-shape="rectangle">
+  <rect x="418.0797500000001" y="321" width="181.25799999999995" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="508.70875000000007" y="339.45" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL via Drizzle</text>
+</g>
+<g class="node" data-id="G" data-label="generateBilling et generateForecast" data-shape="rectangle">
+  <rect x="212.733" y="256.4000000000001" width="253.87599999999998" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="339.671" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">generateBilling et generateForecast</text>
+</g>
+<g class="node" data-id="S" data-label="Actions de publication" data-shape="rectangle">
+  <rect x="494.609" y="171.5" width="169.402" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="579.31" y="189.95" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Actions de publication</text>
+</g>
+<g class="node" data-id="R" data-label="Dépôt des publications" data-shape="rectangle">
+  <rect x="492.38599999999997" y="256.4000000000001" width="173.848" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="579.31" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Dépôt des publications</text>
+</g>
+<g class="node" data-id="UI" data-label="ClientCalculationWorkspace · navigateur" data-shape="rectangle">
+  <rect x="971.186" y="22.000000000000014" width="284.25699999999995" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1113.3145" y="40.45000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">ClientCalculationWorkspace · navigateur</text>
+</g>
+<g class="node" data-id="API" data-label="Route de prédiction" data-shape="rectangle">
+  <rect x="949.434" y="171.5" width="154.582" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1026.725" y="189.95" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Route de prédiction</text>
+</g>
+<g class="node" data-id="D" data-label="Adaptateur database-source" data-shape="rectangle">
+  <rect x="694.234" y="256.4000000000001" width="210.898" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="799.683" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">Adaptateur database-source</text>
+</g>
+<g class="node" data-id="K" data-label="calculatePaymentDelays" data-shape="rectangle">
+  <rect x="933.1320000000001" y="256.4000000000001" width="187.18599999999998" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1026.7250000000001" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">calculatePaymentDelays</text>
+</g>
+<g class="node" data-id="COX" data-label="predictCox et artefact JSON" data-shape="rectangle">
+  <rect x="924.6105" y="429.9000000000001" width="204.229" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1026.725" y="448.3500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">predictCox et artefact JSON</text>
+</g>
+<g class="node" data-id="T" data-label="buildPaymentDelayReport" data-shape="rectangle">
+  <rect x="1148.318" y="256.4000000000001" width="194.59599999999995" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1245.616" y="274.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">buildPaymentDelayReport</text>
+</g>
+<g class="node" data-id="X" data-label="ExcelJS · export du rapport" data-shape="rectangle">
+  <rect x="1095.9370000000001" y="106.90000000000002" width="207.934" height="36.900000000000006" rx="0" ry="0" fill="#edf4fa" stroke="#7590a6" stroke-width="0.75" />
+  <text x="1199.9040000000002" y="125.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="#182c41" dy="4.55">ExcelJS · export du rapport</text>
+</g>
+</svg>

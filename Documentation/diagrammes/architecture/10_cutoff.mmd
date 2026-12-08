@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant B as Panneau Écriture
+    participant A as Actions de cut-off
+    participant D as Base et registre
+    participant P as API Pennylane
+    B->>A: prepareEntryAction
+    A-->>B: Aperçu et contrôles de préparation
+    B->>A: publishEntryAction après confirmation
+    A->>D: Relire les informations de clôture
+    A->>P: Identifier la société pour la publication
+    A->>D: Consulter le registre et préparer ou reprendre
+    alt Aperçu préparé et écriture désactivée
+        A->>D: Journaliser la simulation
+        A-->>B: dry_run
+    else Préparation valide et écriture autorisée
+        A->>P: Effectuer une étape de publication
+        A->>D: Enregistrer état et trace
+        A-->>B: En cours, publiée ou déjà publiée
+    end

@@ -288,7 +288,7 @@ export function calculatePaymentDelays({
       estimate = client;
       confidence = "high";
       reason = null;
-    } else if (
+    +} else if (
       categoryDistribution &&
       categoryDistribution.paymentCount >= PAYMENT_DELAY_RULES.minCategoryPayments
     ) {

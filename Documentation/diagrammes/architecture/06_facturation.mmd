@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant B as Écran Facturation
+    participant A as Actions de facturation
+    participant D as PostgreSQL
+    participant R as API refresh
+    alt Version MRR validée
+        B->>A: billingVersion
+        A->>D: Charger la version et ses contrôles
+        A-->>B: BillingSource
+    else Classeur importé
+        B->>B: Lire le fichier avec readMrrFile
+    end
+    B->>B: Générer et revoir le prévisionnel
+    B->>A: publishBegin après confirmation
+    A->>D: Créer ou retrouver le traitement
+    loop Lots de lignes
+        B->>A: publishChunk
+        A->>D: Ajouter les lignes avec contrôle des doublons
+    end
+    B->>A: publishCommit avec le nombre attendu
+    A->>D: Vérifier le nombre et activer la publication en transaction
+    A-->>B: Résultat de publication
+    opt Actualisation demandée
+        B->>R: POST puis GET du statut Power BI
+        R-->>B: Résultat de la demande et état du modèle
+    end

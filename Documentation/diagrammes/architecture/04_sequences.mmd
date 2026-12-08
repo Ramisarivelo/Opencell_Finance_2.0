@@ -1,0 +1,41 @@
+sequenceDiagram
+    actor U as Utilisateur
+    participant B as Navigateur
+    participant N as Next.js
+    participant A as Auth.js
+    participant E as Entra ID
+    participant D as Drizzle / PostgreSQL
+    participant P as Power BI
+
+    U->>B: Ouvre une page
+    B->>N: Requête HTTPS
+    N->>A: Vérifie la session
+    alt Session absente
+        A-->>B: Redirection /login
+        B->>E: Connexion Microsoft
+        E-->>A: Profil tenant vérifié
+        A-->>N: Session JWT
+    end
+    N->>D: Résout le rôle depuis app_user / ADMIN_EMAILS
+    D-->>N: viewer / editor / admin / null
+    N-->>B: Page ou écran refusé
+
+    opt Actualisation Fact_Revenue
+        B->>N: POST /api/fact-revenue
+        N->>N: Vérifie le rôle éditeur et la configuration
+        N->>E: Demande un jeton applicatif
+        E-->>N: Jeton Power BI
+        N->>P: Exécute la requête DAX
+        P-->>N: Lignes Fact_Revenue
+        N->>D: Enregistre l'instantané
+        N-->>B: Progression NDJSON puis résultat
+    end
+
+    opt Calcul rapide du délai de règlement
+        B->>N: POST /api/prediction/calculate
+        N->>N: Vérifie éditeur, origine et entrée
+        N->>D: Lit les sources disponibles
+        D-->>N: Fact_Revenue et prévision publiée
+        N->>N: Calcule le rapport par client
+        N-->>B: Rapport sans autorisation de publication
+    end

@@ -1,0 +1,23 @@
+sequenceDiagram
+    actor E as Éditeur
+    participant B as Navigateur
+    participant A as API Next.js
+    participant D as PostgreSQL partagé
+    participant W as Worker hors Vercel
+    participant M as Artefact moteur approuvé
+
+    Note over E,M: Parcours optionnel, PAYMENT_PREDICTION_ENABLED et PAYMENT_PREDICTION_WORKSPACE_ENABLED sont false par défaut.
+    E->>B: Lance un run depuis l'espace prédictif activé
+    B->>A: POST /api/prediction/runs
+    A->>A: Vérifie rôle, origine, configuration et entrée
+    A->>D: Crée ou retrouve le run et le job idempotent
+    A-->>B: 202 QUEUED (ou run réutilisé)
+    W->>D: Réclame un job avec bail
+    W->>D: Lit les sources et met à jour la progression
+    W->>M: Vérifie et exécute l'artefact
+    M-->>W: Résultats
+    W->>D: Enregistre état, archives et résultats
+    B->>A: GET /api/prediction/runs/{runId} et /results
+    A->>D: Lit l'état et les résultats autorisés
+    D-->>A: Données du run
+    A-->>B: Statut et résultats

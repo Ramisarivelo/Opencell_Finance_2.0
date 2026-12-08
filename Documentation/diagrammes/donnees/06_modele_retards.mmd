@@ -1,0 +1,27 @@
+erDiagram
+    OVERDUE_INVOICE {
+        text company_id PK
+        text invoice_id PK
+    }
+    OVERDUE_CORRECTION {
+        text company_id PK
+        text invoice_id PK
+        date expected_date
+        int revision
+    }
+    OVERDUE_DATE_CHANGE {
+        bigint id PK
+        text company_id
+        text invoice_id
+        int revision
+    }
+    OVERDUE_PAYMENT_DATE {
+        text company_id PK
+        text pennylane_invoice_id PK
+        text invoice_line_id PK
+        date expected_payment_date
+    }
+
+    OVERDUE_INVOICE ||--o| OVERDUE_CORRECTION : rapprochement_logique
+    OVERDUE_INVOICE ||--o{ OVERDUE_DATE_CHANGE : historique_logique
+    OVERDUE_INVOICE ||--o{ OVERDUE_PAYMENT_DATE : rapprochement_logique

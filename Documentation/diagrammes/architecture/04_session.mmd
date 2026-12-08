@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant B as Navigateur
+    participant W as Next.js et Auth.js
+    participant E as Microsoft Entra ID
+    participant D as PostgreSQL
+    B->>W: Demander une page protégée
+    W-->>B: Redirection vers /login si session absente
+    B->>W: Démarrer la connexion
+    W-->>B: Redirection vers le fournisseur
+    B->>E: Authentification Microsoft
+    E-->>B: Retour vers le callback
+    B->>W: Présenter le retour de connexion
+    W->>W: Vérifier le tenant et établir la session JWT
+    B->>W: Reprendre la page avec la session
+    W->>W: Vérifier les administrateurs configurés
+    opt Adresse absente de cette liste
+        W->>D: Chercher le rôle dans app_user
+        D-->>W: Rôle ou absence de rôle
+    end
+    W-->>B: Espace autorisé ou écran de refus

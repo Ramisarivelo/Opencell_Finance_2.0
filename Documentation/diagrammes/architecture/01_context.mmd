@@ -1,0 +1,27 @@
+flowchart LR
+    User["Utilisateur métier"]
+    Admin["Administrateur"]
+    Browser["Navigateur web"]
+    App["Opencell Finance<br/>Next.js 16 / React 19"]
+    Entra["Microsoft Entra ID"]
+    Neon["Neon PostgreSQL"]
+    PGlite["PGlite local"]
+    Pennylane["Pennylane API v2"]
+    PowerBI["Power BI / modèle sémantique"]
+    Worker["Worker prédictif optionnel<br/>hors Vercel; désactivé par défaut"]
+
+    User --> Browser
+    Admin --> Browser
+    Browser -->|HTTPS| App
+
+    App -->|SSO OAuth / OpenID| Entra
+    Entra -->|identité / jeton| App
+    App <-->|SQL avec DATABASE_URL| Neon
+    App <-->|mode local sans DATABASE_URL| PGlite
+    App -->|requêtes DAX / API Power BI| PowerBI
+    PowerBI -->|résultats DAX / états| App
+    PowerBI -->|GET export HTTPS avec jeton, si activé| App
+    App -->|JSON paginé des vues autorisées| PowerBI
+    App -->|API v2; écritures protégées par configuration| Pennylane
+    Pennylane -->|données synchronisées| App
+    Worker <-->|PostgreSQL partagé| Neon

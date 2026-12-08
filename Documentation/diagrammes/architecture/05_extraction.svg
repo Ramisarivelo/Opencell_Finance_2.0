@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 873.616 630" width="873.616" height="630" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Actualisation de l’historique Fact_Revenue</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="loop" data-label="Lots DAX">
+  <rect x="30" y="228" width="665.566" height="180" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="228" width="98.16999999999997" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="237" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">loop [Lots DAX]</text>
+</g>
+<g class="block" data-type="alt" data-label="Extraction terminée">
+  <rect x="30" y="416" width="813.616" height="164" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="416" width="139.09000000000003" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="425" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">alt [Extraction terminée]</text>
+  <line x1="30" y1="524" x2="843.616" y2="524" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="538" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">[Erreur après ouverture du flux]</text>
+</g>
+<line class="lifeline" data-actor="B" x1="102.54650000000001" y1="70" x2="102.54650000000001" y2="600" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="A" x1="270.97400000000005" y1="70" x2="270.97400000000005" y2="600" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="P" x1="443.10650000000004" y1="70" x2="443.10650000000004" y2="600" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="E" x1="617.462" y1="70" x2="617.462" y2="600" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="779.591" y1="70" x2="779.591" y2="600" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="B" data-to="A" data-label="POST /api/fact-revenue" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="102.54650000000001" y1="90" x2="270.97400000000005" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="186.76025000000004" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">POST /api/fact-revenue</text>
+</g>
+<g class="message" data-from="A" data-to="A" data-label="Vérifier session, rôle et configuration" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="270.97400000000005,130 300.97400000000005,130 300.97400000000005,150 270.97400000000005,150" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="308.97400000000005" y="140" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier session, rôle et configuration</text>
+</g>
+<g class="message" data-from="A" data-to="P" data-label="fetchFactRevenueInvoices" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="270.97400000000005" y1="200" x2="443.10650000000004" y2="200" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="357.04025" y="190" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">fetchFactRevenueInvoices</text>
+</g>
+<g class="message" data-from="P" data-to="E" data-label="Exécuter la requête DAX" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="443.10650000000004" y1="268" x2="617.462" y2="268" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="530.28425" y="258" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Exécuter la requête DAX</text>
+</g>
+<g class="message" data-from="E" data-to="P" data-label="Lignes ou erreur" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="617.462" y1="308" x2="443.10650000000004" y2="308" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="530.28425" y="298" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Lignes ou erreur</text>
+</g>
+<g class="message" data-from="P" data-to="A" data-label="Progression" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="443.10650000000004" y1="348" x2="270.97400000000005" y2="348" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="357.04025" y="338" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Progression</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="Message NDJSON progress" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="270.97400000000005" y1="388" x2="102.54650000000001" y2="388" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="186.76025000000004" y="378" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Message NDJSON progress</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Stocker les lignes et remplacer l’instantané en transaction" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="270.97400000000005" y1="456" x2="779.591" y2="456" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="525.2825" y="446" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Stocker les lignes et remplacer l’instantané en transaction</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="Message done et bilan" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="270.97400000000005" y1="496" x2="102.54650000000001" y2="496" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="186.76025000000004" y="486" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Message done et bilan</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="Message NDJSON error" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="270.97400000000005" y1="560" x2="102.54650000000001" y2="560" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="186.76025000000004" y="550" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Message NDJSON error</text>
+</g>
+<g class="actor" data-id="B" data-label="Écran Données" data-type="participant">
+  <rect x="40.00000000000001" y="30" width="125.093" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="102.54650000000001" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Écran Données</text>
+</g>
+<g class="actor" data-id="A" data-label="API fact-revenue" data-type="participant">
+  <rect x="205.09300000000005" y="30" width="131.762" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="270.97400000000005" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">API fact-revenue</text>
+</g>
+<g class="actor" data-id="P" data-label="Connecteur DAX" data-type="participant">
+  <rect x="376.855" y="30" width="132.503" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="443.10650000000004" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Connecteur DAX</text>
+</g>
+<g class="actor" data-id="E" data-label="Service Power BI" data-type="participant">
+  <rect x="549.358" y="30" width="136.208" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="617.462" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Service Power BI</text>
+</g>
+<g class="actor" data-id="D" data-label="PostgreSQL" data-type="participant">
+  <rect x="725.566" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="779.591" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

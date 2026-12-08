@@ -1,0 +1,30 @@
+flowchart LR
+    Browser["Navigateur / ExcelJS"]
+    Workbook["Fichier Excel généré localement"]
+    App["Opencell Finance"]
+    Neon["Neon PostgreSQL"]
+    PGlite["PGlite local"]
+    PowerBI["Power BI"]
+    Pennylane["Pennylane API"]
+    Entra["Microsoft Entra"]
+
+    Browser -->|Données structurées après lecture locale du classeur| App
+    App -->|Données de page / résultats JSON| Browser
+    Browser -->|Génération ExcelJS sans transfert du classeur| Workbook
+    App <-->|SQL selon l'environnement| Neon
+    App <-->|Mode local sans DATABASE_URL| PGlite
+
+    App -->|Demande de jeton OAuth| Entra
+    Entra -->|Identité / jeton applicatif| App
+    App -->|DAX, actualisation et état| PowerBI
+    PowerBI -->|Lignes DAX / états| App
+    App -->|Stocke Fact_Revenue| Neon
+
+    App -->|Requêtes API v2 paginées| Pennylane
+    Pennylane -->|Factures / lignes / catégories / clients| App
+    App -->|Miroirs et états de synchronisation| Neon
+    App -->|Écritures seulement si les garde-fous le permettent| Pennylane
+
+    PowerBI -->|GET export HTTPS avec bearer token| App
+    App -->|Lit les vues autorisées| Neon
+    App -->|Réponse JSON paginée| PowerBI

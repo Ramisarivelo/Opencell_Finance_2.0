@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant C as Cron Vercel
+    participant S as Route et synchroniseur
+    participant P as API Pennylane
+    participant D as PostgreSQL
+    C->>S: GET /api/pennylane/invoices/sync
+    S->>S: Vérifier le jeton du cron
+    S->>D: Ouvrir ou reprendre l’état de la société
+    loop Tant que le budget le permet
+        S->>P: Lire la page ou le lot de la phase courante
+        P-->>S: Factures, changements, lignes ou clients
+        S->>D: Enregistrer les données et l’avancement
+    end
+    alt Il reste des lots
+        S-->>C: complete = false
+    else Synchronisation terminée
+        S->>D: Finaliser le suivi
+        S-->>C: complete = true et statistiques
+    end

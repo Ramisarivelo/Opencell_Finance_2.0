@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant B as Écran Données
+    participant A as API fact-revenue
+    participant P as Connecteur DAX
+    participant E as Service Power BI
+    participant D as PostgreSQL
+    B->>A: POST /api/fact-revenue
+    A->>A: Vérifier session, rôle et configuration
+    A->>P: fetchFactRevenueInvoices
+    loop Lots DAX
+        P->>E: Exécuter la requête DAX
+        E-->>P: Lignes ou erreur
+        P-->>A: Progression
+        A-->>B: Message NDJSON progress
+    end
+    alt Extraction terminée
+        A->>D: Stocker les lignes et remplacer l’instantané en transaction
+        A-->>B: Message done et bilan
+    else Erreur après ouverture du flux
+        A-->>B: Message NDJSON error
+    end

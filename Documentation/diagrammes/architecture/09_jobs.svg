@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 714.458 562" width="714.458" height="562" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Cycle d’un job de prédiction distinct du calcul écran</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="alt" data-label="Réponse valide et bail détenu">
+  <rect x="145.079" y="388" width="367.984" height="124" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="145.079" y="388" width="188.58999999999997" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="151.079" y="397" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">alt [Réponse valide et bail détenu]</text>
+  <line x1="145.079" y1="456" x2="513.063" y2="456" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="153.079" y="470" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">[Erreur ou bail perdu]</text>
+</g>
+<line class="lifeline" data-actor="A" x1="72.5395" y1="70" x2="72.5395" y2="532" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="233.1865" y1="70" x2="233.1865" y2="532" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="W" x1="427.1785" y1="70" x2="427.1785" y2="532" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="M" x1="613.7605" y1="70" x2="613.7605" y2="532" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="A" data-to="D" data-label="Créer ou réutiliser le job de l’arrêté" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="72.5395" y1="90" x2="233.1865" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="152.863" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Créer ou réutiliser le job de l’arrêté</text>
+</g>
+<g class="message" data-from="W" data-to="D" data-label="Prendre le job avec bail" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="130" x2="233.1865" y2="130" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="330.1825" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Prendre le job avec bail</text>
+</g>
+<g class="message" data-from="W" data-to="M" data-label="Vérifier le moteur configuré" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="170" x2="613.7605" y2="170" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="520.4694999999999" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier le moteur configuré</text>
+</g>
+<g class="message" data-from="W" data-to="D" data-label="Préparer ou relire la demande archivée" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="210" x2="233.1865" y2="210" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="330.1825" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Préparer ou relire la demande archivée</text>
+</g>
+<g class="message" data-from="W" data-to="M" data-label="Exécuter la prédiction" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="250" x2="613.7605" y2="250" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="520.4694999999999" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Exécuter la prédiction</text>
+</g>
+<g class="message" data-from="M" data-to="W" data-label="Réponse du moteur" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="613.7605" y1="290" x2="427.1785" y2="290" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="520.4694999999999" y="280" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Réponse du moteur</text>
+</g>
+<g class="message" data-from="W" data-to="W" data-label="Vérifier le contrat et les champs interdits" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="427.1785,330 457.1785,330 457.1785,350 427.1785,350" fill="none" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="465.1785" y="340" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Vérifier le contrat et les champs interdits</text>
+</g>
+<g class="message" data-from="W" data-to="D" data-label="Persister les résultats et terminer" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="428" x2="233.1865" y2="428" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="330.1825" y="418" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Persister les résultats et terminer</text>
+</g>
+<g class="message" data-from="W" data-to="D" data-label="Enregistrer l’échec si le bail le permet ou relire l’état" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="427.1785" y1="492" x2="233.1865" y2="492" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="330.1825" y="482" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Enregistrer l’échec si le bail le permet ou relire l’état</text>
+</g>
+<g class="actor" data-id="A" data-label="API runs" data-type="participant">
+  <rect x="30.000000000000007" y="30" width="85.079" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="72.5395" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">API runs</text>
+</g>
+<g class="actor" data-id="D" data-label="PostgreSQL partagé" data-type="participant">
+  <rect x="155.079" y="30" width="156.21499999999997" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="233.1865" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">PostgreSQL partagé</text>
+</g>
+<g class="actor" data-id="W" data-label="Worker hors Vercel" data-type="participant">
+  <rect x="351.294" y="30" width="151.769" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="427.1785" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Worker hors Vercel</text>
+</g>
+<g class="actor" data-id="M" data-label="Adaptateur moteur" data-type="participant">
+  <rect x="543.063" y="30" width="141.395" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="613.7605" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Adaptateur moteur</text>
+</g>
+</svg>

@@ -1,0 +1,29 @@
+erDiagram
+    PREDICTION_RUN {
+        uuid id PK
+        text scope_id
+    }
+    PREDICTION_JOB {
+        uuid id PK
+        uuid prepared_run_id FK
+        text state
+    }
+    PREDICTION_EVENT {
+        uuid run_id PK, FK
+        text event_id PK
+    }
+    PREDICTION_EVENT_SCENARIO {
+        uuid run_id PK, FK
+        text event_id PK, FK
+        text scenario PK
+    }
+    PREDICTION_RESULT {
+        uuid run_id PK, FK
+        text event_id PK, FK
+        text scenario PK, FK
+    }
+
+    PREDICTION_RUN o|--o{ PREDICTION_JOB : run_prepare
+    PREDICTION_RUN ||--o{ PREDICTION_EVENT : contient
+    PREDICTION_EVENT ||--o{ PREDICTION_EVENT_SCENARIO : scenarios
+    PREDICTION_EVENT_SCENARIO ||--o| PREDICTION_RESULT : resultat

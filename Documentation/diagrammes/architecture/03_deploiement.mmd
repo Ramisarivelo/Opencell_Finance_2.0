@@ -1,0 +1,10 @@
+flowchart TB
+    CI["GitHub Actions · workflow manuel confirmé"] -->|vercel build puis deploy --prebuilt| V["Vercel · application Next.js · fra1"]
+    CI -->|Migration au build de production| N["PostgreSQL Neon"]
+    V -->|DATABASE_URL| N
+    C["Planificateur Vercel"] -->|GET toutes les 15 minutes| V
+    DEV["Développement · next dev"] -->|Sans URL de base| P["PGlite local"]
+    TEST["Vitest · configuration locale"] -->|PGLITE_MEMORY| MEM["PGlite en mémoire"]
+    W["Worker Node hors Vercel · si provisionné"] -->|Base partagée| N
+    W -->|Option locale| PY["Python · serving.cli"]
+    W -->|Option distante| HTTP["Service moteur HTTP configuré"]

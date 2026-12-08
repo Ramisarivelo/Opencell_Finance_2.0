@@ -1,0 +1,32 @@
+erDiagram
+    BILLABLE_CUSTOMER {
+        uuid id PK
+        text name
+    }
+    BILLABLE_CUSTOMER_ALIAS {
+        uuid id PK
+        uuid billable_customer_id FK
+        text alias
+    }
+    END_CUSTOMER {
+        uuid id PK
+        uuid billable_customer_id FK
+        text name
+    }
+    END_CUSTOMER_ALIAS {
+        uuid id PK
+        uuid end_customer_id FK
+        text alias
+    }
+    BILLING_LINE {
+        uuid id PK
+        uuid end_customer_id FK
+        uuid billable_customer_id FK
+        text long_code
+    }
+
+    BILLABLE_CUSTOMER ||--o{ BILLABLE_CUSTOMER_ALIAS : aliases
+    END_CUSTOMER ||--o{ END_CUSTOMER_ALIAS : aliases
+    END_CUSTOMER ||--o{ BILLING_LINE : porte
+    BILLABLE_CUSTOMER o|--o{ END_CUSTOMER : principal
+    BILLABLE_CUSTOMER o|--o{ BILLING_LINE : remplacement

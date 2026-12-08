@@ -1,0 +1,15 @@
+flowchart TB
+    F["BillingWorkspace · navigateur"] -->|Version MRR validée| A["Action billingVersion"]
+    A --> M["Adaptateur MRR"]
+    M --> DB["PostgreSQL via Drizzle"]
+    F -->|Calcul local| G["generateBilling et generateForecast"]
+    F -->|Lots confirmés| S["Actions de publication"]
+    S --> R["Dépôt des publications"]
+    R --> DB
+    UI["ClientCalculationWorkspace · navigateur"] -->|POST calculate| API["Route de prédiction"]
+    API --> D["Adaptateur database-source"]
+    D --> DB
+    API --> K["calculatePaymentDelays"]
+    K -->|Profil admissible| COX["predictCox et artefact JSON"]
+    API --> T["buildPaymentDelayReport"]
+    UI --> X["ExcelJS · export du rapport"]

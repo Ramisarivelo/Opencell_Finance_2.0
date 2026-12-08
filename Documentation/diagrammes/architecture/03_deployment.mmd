@@ -1,0 +1,48 @@
+flowchart TD
+    subgraph Validation["GitHub Actions — validation"]
+        Checkout["Checkout"]
+        Validate["Node.js 22<br/>lint / typecheck / tests / build"]
+    end
+
+    subgraph ManualDeployment["GitHub Actions — workflow manuel production"]
+        Pull["Récupère la configuration Vercel production"]
+        Build["vercel build --prod<br/>migrations puis pnpm build"]
+        Deploy["vercel deploy --prebuilt --prod"]
+    end
+
+    subgraph Vercel["Production Vercel"]
+        Next["Fonctions Next.js"]
+        Cron["Cron toutes les 15 min<br/>/api/pennylane/invoices/sync"]
+    end
+
+    subgraph Local["Développement / tests"]
+        NextLocal["Next.js local"]
+        PGlite["PGlite local persistant"]
+        Vitest["Vitest / PGlite en mémoire"]
+    end
+
+    subgraph External["Services externes"]
+        Neon["Neon PostgreSQL"]
+        Entra["Microsoft Entra ID"]
+        PowerBI["Power BI"]
+        Pennylane["Pennylane"]
+    end
+
+    subgraph OptionalWorker["Hors Vercel — composant optionnel"]
+        Worker["Worker prédictif<br/>activation et PostgreSQL partagé requis"]
+    end
+
+    Checkout --> Validate
+    Pull --> Build
+    Build --> Deploy
+    Deploy --> Next
+    Build -->|applique les migrations| Neon
+    Next --> Neon
+    Cron -->|GET avec CRON_SECRET| Next
+    Next --> Entra
+    Next --> PowerBI
+    Next --> Pennylane
+    Worker <-->|DATABASE_URL partagé| Neon
+
+    NextLocal --> PGlite
+    Vitest -->|base de test éphémère| PGlite

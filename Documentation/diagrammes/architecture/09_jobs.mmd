@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant A as API runs
+    participant D as PostgreSQL partagé
+    participant W as Worker hors Vercel
+    participant M as Adaptateur moteur
+    A->>D: Créer ou réutiliser le job de l’arrêté
+    W->>D: Prendre le job avec bail
+    W->>M: Vérifier le moteur configuré
+    W->>D: Préparer ou relire la demande archivée
+    W->>M: Exécuter la prédiction
+    M-->>W: Réponse du moteur
+    W->>W: Vérifier le contrat et les champs interdits
+    alt Réponse valide et bail détenu
+        W->>D: Persister les résultats et terminer
+    else Erreur ou bail perdu
+        W->>D: Enregistrer l’échec si le bail le permet ou relire l’état
+    end

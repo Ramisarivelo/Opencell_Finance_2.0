@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 717.415 612" width="717.415" height="612" style="background:#ffffff" role="img" aria-labelledby="titre"><title id="titre">Préparation et envoi contrôlé des écritures PCA et FAE</title>
+<rect width="100%" height="100%" fill="#ffffff" />
+<style>text { font-family: Arial, Helvetica, sans-serif; }</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="#245780" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="#245780" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="alt" data-label="Aperçu préparé et écriture désactivée">
+  <rect x="30" y="318" width="657.415" height="244" rx="0" ry="0" fill="none" stroke="#7590a6" stroke-width="1" />
+  <rect x="30" y="318" width="238.75" height="18" fill="#e8f0f5" stroke="#7590a6" stroke-width="1" />
+  <text x="36" y="327" font-size="11" font-weight="600" fill="#465b6c" dy="3.8499999999999996">alt [Aperçu préparé et écriture désactivée]</text>
+  <line x1="30" y1="434" x2="687.415" y2="434" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="448" font-size="11" text-anchor="start" font-weight="400" fill="#465b6c" dy="3.8499999999999996">[Préparation valide et écriture autorisée]</text>
+</g>
+<line class="lifeline" data-actor="B" x1="108.4745" y1="70" x2="108.4745" y2="582" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="A" x1="283.20050000000003" y1="70" x2="283.20050000000003" y2="582" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="453.11" y1="70" x2="453.11" y2="582" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="P" x1="617.0915" y1="70" x2="617.0915" y2="582" stroke="#55728a" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="B" data-to="A" data-label="prepareEntryAction" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="108.4745" y1="90" x2="283.20050000000003" y2="90" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="195.83750000000003" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">prepareEntryAction</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="Aperçu et contrôles de préparation" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="130" x2="108.4745" y2="130" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="195.83750000000003" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Aperçu et contrôles de préparation</text>
+</g>
+<g class="message" data-from="B" data-to="A" data-label="publishEntryAction après confirmation" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="108.4745" y1="170" x2="283.20050000000003" y2="170" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="195.83750000000003" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">publishEntryAction après confirmation</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Relire les informations de clôture" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="210" x2="453.11" y2="210" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="368.15525" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Relire les informations de clôture</text>
+</g>
+<g class="message" data-from="A" data-to="P" data-label="Identifier la société pour la publication" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="250" x2="617.0915" y2="250" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="450.146" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Identifier la société pour la publication</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Consulter le registre et préparer ou reprendre" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="290" x2="453.11" y2="290" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="368.15525" y="280" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Consulter le registre et préparer ou reprendre</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Journaliser la simulation" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="358" x2="453.11" y2="358" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="368.15525" y="348" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Journaliser la simulation</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="dry_run" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="398" x2="108.4745" y2="398" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="195.83750000000003" y="388" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">dry_run</text>
+</g>
+<g class="message" data-from="A" data-to="P" data-label="Effectuer une étape de publication" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="462" x2="617.0915" y2="462" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="450.146" y="452" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Effectuer une étape de publication</text>
+</g>
+<g class="message" data-from="A" data-to="D" data-label="Enregistrer état et trace" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="502" x2="453.11" y2="502" stroke="#55728a" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="368.15525" y="492" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">Enregistrer état et trace</text>
+</g>
+<g class="message" data-from="A" data-to="B" data-label="En cours, publiée ou déjà publiée" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="283.20050000000003" y1="542" x2="108.4745" y2="542" stroke="#55728a" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="195.83750000000003" y="532" font-size="11" text-anchor="middle" font-weight="400" fill="#465b6c" dy="3.8499999999999996">En cours, publiée ou déjà publiée</text>
+</g>
+<g class="actor" data-id="B" data-label="Panneau Écriture" data-type="participant">
+  <rect x="40" y="30" width="136.949" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="108.4745" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Panneau Écriture</text>
+</g>
+<g class="actor" data-id="A" data-label="Actions de cut-off" data-type="participant">
+  <rect x="216.949" y="30" width="132.50300000000001" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="283.20050000000003" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Actions de cut-off</text>
+</g>
+<g class="actor" data-id="D" data-label="Base et registre" data-type="participant">
+  <rect x="389.452" y="30" width="127.316" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="453.11" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">Base et registre</text>
+</g>
+<g class="actor" data-id="P" data-label="API Pennylane" data-type="participant">
+  <rect x="556.768" y="30" width="120.647" height="40" rx="4" ry="4" fill="#edf4fa" stroke="#7590a6" stroke-width="1" />
+  <text x="617.0915" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="#182c41" dy="4.55">API Pennylane</text>
+</g>
+</svg>
